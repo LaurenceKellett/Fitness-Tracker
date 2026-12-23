@@ -194,7 +194,7 @@ const LEAFLET_STUB = `
   function chainable(extra) {
     const o = Object.assign({
       addTo() { return o; }, remove() { return o; }, setOpacity() { return o; },
-      on() { return o; }, setLatLngs() { return o; }, setStyle() { return o; },
+      on() { return o; }, setLatLngs() { return o; }, setLatLng() { return o; }, setStyle() { return o; },
       bringToFront() { return o; }, getBounds() { return { isValid: () => true }; },
     }, extra || {});
     return o;
@@ -211,6 +211,7 @@ const LEAFLET_STUB = `
     circleMarker: () => chainable(),
     marker: () => chainable(),
     canvas: () => ({}),
+    divIcon: (o) => o || {},
     latLngBounds: (pts) => ({ isValid: () => !!(pts && pts.length), pad: () => ({}) }),
     latLng: (a, b) => ({ lat: a, lng: b }),
     control: { layers: () => chainable() },
@@ -243,7 +244,7 @@ let failed = 0;
 // `npm run smoke -- main touch` runs only those parts. Each part opens its own browser
 // context, so they can also be run side by side in separate processes; with no names
 // everything runs, which is what CI does.
-const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch', 'motion', 'days'];
+const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch', 'motion', 'days', 'reads'];
 const ONLY = process.argv.slice(2);
 const unknown = ONLY.filter((p) => !PARTS.includes(p));
 if (unknown.length) { console.error(`No such part: ${unknown.join(', ')}. There is ${PARTS.join(', ')}.`); process.exit(2); }
@@ -3238,6 +3239,79 @@ async function main() {
     await check('and none of that logged an error', async () => {
       assert(errors.length === 0, errors.join(' | '));
     });
+    await ctx.close();
+  }
+
+  // ── What the newer cards say, and a page left open ──
+  if (runs('reads')) {
+    const { ctx, page, errors } = await open();
+    await page.waitForFunction(() => typeof ALL_DATA !== 'undefined' && ALL_DATA.length > 0 && document.getElementById('sumBand').textContent.length > 20, null, { timeout: 15000 });
+    await page.evaluate(() => setTab('charts')); await page.waitForTimeout(400); await page.evaluate(() => setTab('summary'));
+    await check('hours or effort: the first card, its sentence and the load chart all follow, and it is remembered', async () => {
+      const read = () => page.evaluate(() => ({ unit: document.querySelector('#sumWeekHours .sum-big-unit').textContent, band: document.getElementById('sumBand').textContent, sub: document.getElementById('sumLoadSub').textContent }));
+      const before = await read();
+      await page.click('.sum-hero .hero-measure-ctl [data-measure="effort"]');
+      const after = await read();
+      assert(before.unit === 'hours' && / hours so far/.test(before.band), JSON.stringify(before));
+      assert(after.unit === 'effort' && / effort so far/.test(after.band) && /^Effort/.test(after.sub), JSON.stringify(after));
+      await page.evaluate(() => setTab('charts')); await page.waitForTimeout(500);
+      assert(/^Effort per week/.test(await page.textContent('#loadSub')), await page.textContent('#loadSub'));
+      assert(await page.evaluate(() => localStorage.getItem('fitness_hero_measure_v1')) === 'effort', 'not remembered');
+      await page.click('[data-panel="load"] [data-measure="hours"]');
+      assert(/^Hours per week/.test(await page.textContent('#loadSub')), 'the load chart did not go back');
+    });
+    await check('the temperature chart and Strava\'s score are gone, and effort says where it comes from', async () => {
+      const r = await page.evaluate(() => ({ temp: !!document.getElementById('chartTemp'), sub: document.getElementById('effortSub').textContent, title: document.querySelector('[data-panel="effort"] .chart-title').textContent, verdict: document.getElementById('effortVerdict').textContent }));
+      assert(!r.temp && r.title === 'Effort' && /rather than by Strava/.test(r.sub) && r.verdict.length > 20, JSON.stringify(r));
+      await page.evaluate(() => openActivityModal(ALL_DATA.find((a) => a.hr).id));
+      const m = await page.textContent('#actModal'); await page.evaluate(() => closeActivityModal());
+      assert(/Effort/.test(m) && !/Relative Effort/.test(m), 'the activity window does not show the new effort');
+    });
+    await check('a regular route shows every outing, and a dot opens its activity', async () => {
+      const n = await page.locator('.rt-tile').count();
+      assert(n > 0, 'no routes drawn: ' + await page.textContent('#routesGrid'));
+      const id = await page.getAttribute('.rt-dots circle', 'data-act');
+      await page.evaluate(() => document.querySelector('.rt-dots circle').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await page.waitForSelector('#actModalBackdrop.open');
+      const name = await page.evaluate((i) => actById(i).name, id);
+      assert((await page.textContent('#actModal')).includes(name), 'a different activity opened');
+      await page.evaluate(() => closeActivityModal());
+      await page.click('#routesCtl button:nth-child(2)');
+      // Nothing ridden outdoors has a line in the fixture, and an empty card has to say so.
+      assert(/No route here has been covered five times yet/.test(await page.textContent('#routesGrid')), await page.textContent('#routesGrid'));
+    });
+    await check('a chart with too little behind it says so rather than guessing', async () => {
+      const r = await page.evaluate(() => ({ eff: document.getElementById('chartEff').parentElement.textContent + document.getElementById('effVerdict').textContent, link: document.getElementById('chartLink').parentElement.textContent }));
+      assert(r.eff.trim().length > 20, r.eff); assert(/at least 150 runs/.test(r.link), r.link);
+    });
+    await check('shoes are held to the general figure until three pairs are retired, then to your own', async () => {
+      const r = await page.evaluate(() => {
+        const was = ALL_DATA, meta = GEAR_META, head = (n) => { const g = gearLife(n), d = document.createElement('div'); d.innerHTML = gearForecast('Run', g, '', n, 'shoe'); return (d.querySelector('.gear-forecast-head') || {}).textContent || ''; };
+        const first = shoeLife().mi;
+        const pair = (gear, mi) => Array.from({ length: 10 }, (_, i) => ({ id: gear + i, date: '2024-0' + (1 + i % 9) + '-01', type: 'Run', name: 'x', dist_mi: mi / 10, mt: 3000, gear }));
+        ALL_DATA = [...pair('Nike A', 900), ...pair('Nike B', 1000), ...pair('Nike C', 600), ...pair('Nike Now', 450), ...pair('Hunter Wellies', 700)]; _dataGen++;
+        GEAR_META = { 'Nike A': { retired: true, kind: 'shoe' }, 'Nike B': { retired: true, kind: 'shoe' }, 'Nike C': { retired: true, kind: 'shoe' }, 'Nike Now': { kind: 'shoe' }, 'Hunter Wellies': { kind: 'shoe' } };
+        const out = { first, now: shoeLife().mi, head: head('Nike Now'), wellies: head('Hunter Wellies') };
+        ALL_DATA = was; GEAR_META = meta; _dataGen++; return out;
+      });
+      assert(r.first === 750 && r.now === 900 && /50% of your usual 900/.test(r.head) && r.wellies === '', JSON.stringify(r));
+    });
+    await check('a page left open fetches what is new when you come back to it, and not before', async () => {
+      const more = { ...ENVELOPE, updatedAt: new Date(Date.now() + 1000).toISOString(), data: [...ENVELOPE.data, { ...ENVELOPE.data[0], id: 99001, name: 'Uploaded since' }] };
+      let asked = 0;
+      await page.route(ACTIVITIES_ROUTE, (r) => { asked++; return r.fulfill({ json: more, headers: { 'access-control-allow-origin': '*' } }); });
+      const back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      const n = () => page.evaluate(() => ALL_DATA.length), was = await n();
+      await back(); await page.waitForTimeout(200);
+      assert(asked === 0, 'it asked again straight away');
+      await page.evaluate(() => { setTab('summary'); openActivityModal(ALL_DATA[0].id); _askedAt = 0; });
+      await back(); await page.waitForTimeout(400);
+      assert(asked === 1 && await n() === was, `with a window open: asked ${asked}, ${await n()} of ${was}`);
+      await page.evaluate(() => closeActivityModal()); await page.waitForTimeout(300);
+      await back(); await page.waitForTimeout(300);
+      assert(asked === 1 && await n() === was + 1, `once it closed: asked ${asked}, ${await n()} of ${was + 1}`);
+    });
+    await check('and none of that logged an error', async () => { assert(errors.length === 0, errors.join(' | ')); });
     await ctx.close();
   }
 

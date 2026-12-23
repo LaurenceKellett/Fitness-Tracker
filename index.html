@@ -614,6 +614,7 @@ a{color:inherit;text-decoration:none}
    right. Wraps rather than shrinks: below about 440px the three buttons drop to
    their own line instead of squeezing the title into two words a line. */
 .chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hero-ctls{display:flex;flex-wrap:wrap;gap:8px;flex-shrink:0}
 .chart-head-text{min-width:min(220px,100%);flex:1}
 .chart-ctl{display:flex;flex-shrink:0;border:1px solid var(--border-strong);border-radius:0;overflow:hidden}
 .chart-ctl-btn{padding:5px 9px;font-size:11px;font-weight:600;color:var(--text-muted);
@@ -621,11 +622,26 @@ a{color:inherit;text-decoration:none}
 .chart-ctl-btn+.chart-ctl-btn{border-left:1px solid var(--border)}
 .chart-ctl-btn:hover:not(.active){color:var(--text)}
 .chart-ctl-btn.active{color:var(--text);box-shadow:inset 0 -2px 0 var(--text)}
+/* Regular routes: small multiples on one scale, so they can be read against each other. */
+.rt-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:26px 28px;margin-top:18px}
+.rt-head{display:flex;align-items:center;gap:14px;color:var(--text)}
+.rt-n{font-size:24px;font-weight:700;line-height:1.1}
+.rt-n small{font-size:13px;font-weight:500}
+.rt-times{font-size:12px;color:var(--text-muted);margin-top:2px}
+.rt-dots{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
+.rt-dots line{stroke:var(--border);stroke-width:1}
+.rt-dots circle{fill-opacity:.5;cursor:pointer;stroke:transparent;stroke-width:8;transition:fill-opacity .15s}
+.rt-dots circle:hover{fill-opacity:1}
+.rt-dots text{font-size:9px;fill:var(--text-muted);text-anchor:end}
+.rt-axis{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--text-muted);margin-top:4px}
+.rt-best,.rt-more{background:none;border:0;padding:6px 0;font:inherit;font-size:12px;font-weight:600;color:var(--text);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--border-strong)}
+.rt-best:hover,.rt-more:hover{text-decoration-color:currentColor}
+.rt-more{grid-column:1/-1}
 .chart-chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
 /* Text wears the text colours; the chip's colour is the square beside it. A tinted
    pill made every figure a coloured word, and a light hue is unreadable as text. */
 .chart-chip{display:flex;align-items:baseline;gap:7px;padding:0;margin-right:6px;font-size:11px;font-weight:500;color:var(--text-muted)}
-.chart-chip strong{font-size:13px;font-weight:700;color:var(--text)}
+.chart-chip strong{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}
 .chip-sw{display:inline-block;width:7px;height:7px;flex-shrink:0;align-self:center}
 /* ── THE KEY ──
    Chart.js draws its legend on the canvas: small, centred underneath, a few pixels tall
@@ -2154,7 +2170,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=53195161"></script>
+<script src="calc.js?v=b9f62059"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -2180,7 +2196,7 @@ body.is-loading .stats-grid *{visibility:hidden}
   <!-- From 15 December to the end of January, on the owner's own devices: the year in
        review is nearly ready, then ready. See reviewNudge. -->
   <section class="rv-nudge" id="rvNudge" aria-label="Year in review" hidden></section>
-  <div class="sum-hero chart-card span-full" data-panel="sum-load" data-panel-label="This week — hours">
+  <div class="sum-hero chart-card span-full" data-panel="sum-load" data-panel-label="This week — hours or effort">
     <div class="sum-hero-row">
       <div class="sum-hero-fig">
         <div class="stat-label sum-hero-label">This week</div>
@@ -2191,10 +2207,16 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="sum-hero-chart">
         <div class="chart-head sum-hero-head">
           <div class="chart-sub" id="sumLoadSub">Rolling 7-day and 28-day moving time</div>
+          <div class="hero-ctls">
+          <div class="chart-ctl hero-measure-ctl" role="group" aria-label="Measure training by">
+            <button type="button" class="chart-ctl-btn" data-measure="hours" onclick="setHeroMeasure('hours')">Hours</button>
+            <button type="button" class="chart-ctl-btn" data-measure="effort" onclick="setHeroMeasure('effort')">Effort</button>
+          </div>
           <div class="chart-ctl hero-unit-ctl" role="group" aria-label="Read this card by">
             <button type="button" class="chart-ctl-btn" data-unit="week" onclick="setHeroUnit('week')">Week</button>
             <button type="button" class="chart-ctl-btn" data-unit="month" onclick="setHeroUnit('month')">Month</button>
             <button type="button" class="chart-ctl-btn" data-unit="year" onclick="setHeroUnit('year')">Year</button>
+          </div>
           </div>
         </div>
         <div class="chart-wrap"><canvas id="chartSumLoad"></canvas></div>
@@ -2359,8 +2381,16 @@ body.is-loading .stats-grid *{visibility:hidden}
   <div class="section-header"><h2>Volume</h2><span class="badge">How much — miles, feet, and whether you're ahead of yourself</span></div>
   <div class="charts-grid chart-zone" data-zone="volume" data-zone-label="Volume">
     <div class="chart-card span-full" data-panel="load">
-      <div class="chart-title">Training load</div>
-      <div class="chart-sub" id="loadSub">Rolling 7-day and 28-day moving time</div>
+      <div class="chart-head">
+        <div class="chart-head-text">
+          <div class="chart-title">Training load</div>
+          <div class="chart-sub" id="loadSub">Rolling 7-day and 28-day moving time</div>
+        </div>
+        <div class="chart-ctl hero-measure-ctl" role="group" aria-label="Measure training by">
+          <button type="button" class="chart-ctl-btn" data-measure="hours" onclick="setHeroMeasure('hours')">Hours</button>
+          <button type="button" class="chart-ctl-btn" data-measure="effort" onclick="setHeroMeasure('effort')">Effort</button>
+        </div>
+      </div>
       <div class="chart-wrap tall"><canvas id="chartLoad"></canvas></div>
       <div id="loadChips" class="chart-chips"></div>
       <div id="loadVerdict" class="chart-verdict"></div>
@@ -2612,8 +2642,8 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div id="maxhrVerdict" class="chart-verdict"></div>
     </div>
     <div class="chart-card" id="effortCard" data-panel="effort">
-      <div class="chart-title">Relative effort</div>
-      <div class="chart-sub" id="effortSub">Strava's suffer score, totalled per month</div>
+      <div class="chart-title">Effort</div>
+      <div class="chart-sub" id="effortSub">Time and heart rate together, per month</div>
       <div class="chart-wrap"><canvas id="chartEffort"></canvas></div>
       <div id="effortChips" class="chart-chips"></div>
       <div id="effortVerdict" class="chart-verdict"></div>
@@ -2626,11 +2656,18 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div id="paceVerdict" class="chart-verdict"></div>
     </div>
     <div class="chart-card" id="powerCard" data-panel="eff">
-      <div class="chart-title">Speed per heartbeat</div>
-      <div class="chart-sub" id="effSub">How fast you go at a given heart rate</div>
+      <div class="chart-title" id="effTitle">Pace at the same heart rate</div>
+      <div class="chart-sub" id="effSub">What your runs come to with the heart rate held level</div>
       <div class="chart-wrap"><canvas id="chartEff"></canvas></div>
       <div id="effChips" class="chart-chips"></div>
       <div id="effVerdict" class="chart-verdict"></div>
+    </div>
+    <div class="chart-card" data-panel="link">
+      <div class="chart-title">Does riding help your running?</div>
+      <div class="chart-sub" id="linkSub">Run pace against the riding that came before it</div>
+      <div class="chart-wrap"><canvas id="chartLink"></canvas></div>
+      <div id="linkChips" class="chart-chips"></div>
+      <div id="linkVerdict" class="chart-verdict"></div>
     </div>
     <div class="chart-card" data-panel="power">
       <div class="chart-title">Power trend</div>
@@ -2677,12 +2714,17 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div id="raceChips" class="chart-chips"></div>
       <div id="raceVerdict" class="chart-verdict"></div>
     </div>
-    <div class="chart-card" id="tempCard" data-panel="temp">
-      <div class="chart-title">The weather you actually train in</div>
-      <div class="chart-sub" id="tempSub">Average speed by temperature band</div>
-      <div class="chart-wrap"><canvas id="chartTemp"></canvas></div>
-      <div id="tempChips" class="chart-chips"></div>
-      <div id="tempVerdict" class="chart-verdict"></div>
+    <div class="chart-card span-full" data-panel="routes">
+      <div class="chart-head">
+        <div class="chart-head-text">
+          <div class="chart-title">Your regular routes</div>
+          <div class="chart-sub" id="routesSub">The ground you go back to</div>
+        </div>
+        <div class="chart-ctl routes-ctl" role="group" aria-label="Which routes" id="routesCtl"></div>
+      </div>
+      <div id="routesGrid"></div>
+      <div id="routesChips" class="chart-chips"></div>
+      <div id="routesVerdict" class="chart-verdict"></div>
     </div>
   </div>
   <div id="yearCalDayDetail"></div>
@@ -2789,6 +2831,13 @@ body.is-loading .stats-grid *{visibility:hidden}
         </div>
       </div>
       <div id="gearCards"></div>
+    </div>
+    <div class="chart-card span-full" data-panel="gear-life" id="gearLifeCard">
+      <div class="chart-title">How long your shoes really last</div>
+      <div class="chart-sub" id="gearLifeSub">Miles on each pair</div>
+      <div class="chart-wrap" id="gearLifeWrap"><canvas id="chartGearLife"></canvas></div>
+      <div id="gearlifeChips" class="chart-chips"></div>
+      <div id="gearlifeVerdict" class="chart-verdict"></div>
     </div>
     <div class="chart-card" data-panel="gear-dist">
       <div class="chart-title">Top gear by distance</div>
@@ -4685,7 +4734,25 @@ function setHeroUnit(u){
   try{localStorage.setItem(HERO_UNIT_KEY,u);}catch(e){}
   renderSummary();
 }
+// Hours or effort, for the first card, its sentence and the Charts tab's training load.
+// Hours count a dog walk and a race the same; effort counts the heart rate too.
+const HERO_MEASURE_KEY='fitness_hero_measure_v1';
+let heroMeasure='hours';
+try{if(localStorage.getItem(HERO_MEASURE_KEY)==='effort')heroMeasure='effort';}catch(e){}
+function setHeroMeasure(m){
+  if(!HERO_MEASURES[m]||m===heroMeasure)return;
+  heroMeasure=m;
+  try{localStorage.setItem(HERO_MEASURE_KEY,m);}catch(e){}
+  renderSummary();
+  if(activeTab==='charts')renderLoad(getFiltered());
+  paintHeroUnitCtl();
+}
 function paintHeroUnitCtl(){
+  document.querySelectorAll('.hero-measure-ctl .chart-ctl-btn').forEach(b=>{
+    const on=b.dataset.measure===heroMeasure;
+    b.classList.toggle('active',on);
+    b.setAttribute('aria-pressed',on?'true':'false');
+  });
   document.querySelectorAll('.hero-unit-ctl .chart-ctl-btn').forEach(b=>{
     const on=b.dataset.unit===heroUnit;
     b.classList.toggle('active',on);
@@ -4703,15 +4770,15 @@ function renderSummaryNow(data){
   // rolling seven days. The chart below stays rolling and stays labelled that way;
   // this figure is the one that ought to read zero on a Monday morning, because it
   // does. See calendarWeek in calc.js for why the base is a part-week too.
-  const cw=calendarPeriod(data,a=>(a.mt||0)/3600,{today,unit:heroUnit});
+  const HM=HERO_MEASURES[heroMeasure],cw=calendarPeriod(data,HM.pick,{today,unit:heroUnit});
   const ratio=cw.ratio;
   paintHeroUnitCtl();
 
   // ── Hero figure ──
   const bigEl=document.getElementById('sumWeekHours');
-  if(bigEl)bigEl.innerHTML=`${heroHours(cw.total)}<span class="sum-big-unit">hours</span>`;
+  if(bigEl)bigEl.innerHTML=`${HM.big(cw.total)}<span class="sum-big-unit">${HM.unit}</span>`;
   const baseEl=document.getElementById('sumWeekBase');
-  if(baseEl)baseEl.textContent=periodBaseText(cw,'h');
+  if(baseEl)baseEl.textContent=periodBaseText(cw,HM.base);
   const ratioEl=document.getElementById('sumWeekRatio');
   if(ratioEl){
     if(!(cw.pace>0)||!(cw.total>0)){ratioEl.innerHTML='';}
@@ -4819,9 +4886,18 @@ function renderSummaryNow(data){
       const sportBit=(moved&&moved.wkDist<moved.base*0.7)
         ? ` This week it is the <span style="color:${groupColor(moved.g)}">${SPORT_PLURAL[moved.g]||moved.g.toLowerCase()}</span> that ${moved.g==='Swim'||SPORT_PLURAL[moved.g]?'are':'is'} missing.`
         : '';
+      // Hours and effort can say different things about the same weeks, usually because of
+      // how much of the time was walking. When they do, say both.
+      const O=heroMeasure==='hours'?'effort':'hours',co=calendarPeriod(data,HERO_MEASURES[O].pick,{today,unit:heroUnit});
+      const inPeriod=data.filter(a=>a.date>=periodStartISO(today,heroUnit)),hrs=inPeriod.reduce((t,a)=>t+(a.mt||0),0);
+      const walked=hrs?Math.round(inPeriod.filter(a=>typeGroup(a.type)==='Walk').reduce((t,a)=>t+(a.mt||0),0)/hrs*100):0;
+      const gapPc=Math.round((co.ratio-1)*100);
+      const otherBit=co.pace>0&&cw.total>0&&Math.abs(co.ratio-ratio)>=.15
+        ? ` By ${O} it is ${Math.abs(gapPc)<3?'about usual':`${Math.abs(gapPc)}% ${gapPc>0?'above':'below'} usual`}${walked>=35?`, with walking ${walked}% of the hours`:''}.`
+        : '';
       band.innerHTML=`<span class="ms">insights</span><div class="sum-band-text">You are `+
-        `<span style="color:${stateCol}">${state}</span> — ${cw.total.toFixed(1)} hours so far this ${HERO_UNITS[heroUnit].noun} `+
-        `against ${cw.pace.toFixed(1)} by the same point in an average ${HERO_UNITS[heroUnit].noun}${yearBit}.${sportBit}</div>`;
+        `<span style="color:${stateCol}">${state}</span> — ${HM.big(cw.total)} ${HM.unit} so far this ${HERO_UNITS[heroUnit].noun} `+
+        `against ${HM.big(cw.pace)} by the same point in an average ${HERO_UNITS[heroUnit].noun}${yearBit}.${otherBit}${sportBit}</div>`;
     }
   }
 }
@@ -5170,6 +5246,7 @@ function renderChartKey(chart,wanted){
   if(typeof gen!=='function'||typeof chart.isDatasetVisible!=='function'){host.innerHTML='';host.hidden=true;return;}
   let items=[];
   try{items=gen(chart)||[];}catch(e){items=[];}
+  if(!isPie&&Array.isArray(items))items=items.filter(it=>!(chart.data.datasets[it.datasetIndex]||{}).noKey);
   if(!Array.isArray(items)||!items.length){host.innerHTML='';host.hidden=true;return;}
   host.hidden=false;
   const clear=c=>{const v=String(c==null?'':c);return v&&v!=='transparent'&&!/^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\)$/.test(v);};
@@ -5323,7 +5400,7 @@ function renderCharts(){
   // promotion is about its partner being gone, not about which row it started in.
   document.getElementById('donutChartCard').classList.toggle('is-hidden',isSpecificType);
   document.getElementById('yoyChartCard').classList.toggle('span-full',isSpecificType);
-  // Run pace only means something for runs. When it goes, Relative Effort takes
+  // Run pace only means something for runs. When it goes, Effort takes
   // the whole row rather than sitting half-width beside a hole.
   const showPace=(activeType==='All'||activeType==='Run');
   document.getElementById('paceCard').classList.toggle('is-hidden',!showPace);
@@ -5402,7 +5479,9 @@ function renderCharts(){
   renderRecovery();
   renderCumulative(data);
   renderPaceScatter(data);
-  renderEfficiency(data);
+  renderSameHr(data);
+  renderRideRunLink();
+  renderRoutes(data);
   renderMixByYear();
   renderMaxHr(data,monthKeys);
   renderMonotony(data);
@@ -6044,84 +6123,8 @@ function renderRaceChart(data){
   chartSummary('race',chips,verdict);
 }
 
-// ── TEMPERATURE ──
-// average_temp comes off a head unit sensor, so indoor and phone-recorded
-// activities have none. The card says its own coverage rather than quietly
-// drawing a chart of the quarter of your rides that happen to carry it.
-const TEMP_BANDS=[[-99,4,'under 4°'],[4,8,'4–8°'],[8,12,'8–12°'],[12,16,'12–16°'],[16,20,'16–20°'],[20,24,'20–24°'],[24,99,'24°+']];
-function renderTempChart(data){
-  const withTemp=data.filter(a=>a.temp!=null&&isFinite(a.temp)&&a.temp>-40&&a.temp<60);
-  const sub=document.getElementById('tempSub');
-  if(withTemp.length<10){
-    setChartEmpty('chartTemp',withTemp.length
-      ? `Only ${withTemp.length} activit${withTemp.length===1?'y has':'ies have'} a temperature reading, which is too few to compare bands.`
-      : 'No activities here carry a temperature. It comes off a head unit sensor, so indoor rides and phone-recorded sessions have none — and it only arrives from the next Strava refresh onward.');
-    if(sub)sub.textContent='Average speed by temperature band';
-    chartSummary('temp',[],'');
-    return;
-  }
-  setChartEmpty('chartTemp');
-  const cov=Math.round(withTemp.length/Math.max(1,data.length)*100);
-  if(sub)sub.textContent=`Average speed by temperature band — ${withTemp.length.toLocaleString('en-GB')} of ${data.length.toLocaleString('en-GB')} activities carry a reading (${cov}%), so this describes the sessions your head unit recorded, not all of them`;
-  const bands=TEMP_BANDS.map(([lo,hi,label])=>{
-    const inBand=withTemp.filter(a=>a.temp>=lo&&a.temp<hi);
-    const sp=inBand.map(a=>unit==='mi'?a.speed_mph:a.speed_kph).filter(v=>v>0&&isFinite(v));
-    return{label,n:inBand.length,
-      speed:sp.length?sp.reduce((s,v)=>s+v,0)/sp.length:null,
-      dist:inBand.reduce((s,a)=>s+(a.dist_mi||0),0)};
-  }).filter(b=>b.n>=3);
-  // A band keeps its count even when none of its activities carry a usable speed,
-  // so `bands` can be non-empty while every entry's speed is null. The summary
-  // below reduces over the rated subset and indexes rated[0], which in that case
-  // is undefined — and the exception takes the whole Charts tab down with it.
-  if(!bands.filter(b=>b.speed!=null).length){
-    setChartEmpty('chartTemp','Activities here carry a temperature but no usable speed, so there is nothing to compare across bands.');
-    chartSummary('temp',[],'');
-    return;
-  }
-  if(bands.length<2){
-    setChartEmpty('chartTemp','Your temperature readings all fall in one band, so there is nothing to compare.');
-    chartSummary('temp',[],'');return;
-  }
-  destroyChart('temp');
-  charts.temp=upsertChart('temp',document.getElementById('chartTemp').getContext('2d'),{
-    type:'bar',
-    data:{labels:bands.map(b=>b.label),datasets:[{
-      data:bands.map(b=>b.speed!=null?+b.speed.toFixed(1):null),
-      backgroundColor:bands.map(b=>{
-        const t=parseFloat(b.label)||0;
-        return t<8?'#0ea5e9':t<16?'#22c55e':t<24?'#f59e0b':'#ef4444';
-      }),borderRadius:0}]},
-    options:{plugins:{legend:{display:false},
-      tooltip:{callbacks:{label:c=>c.parsed.y+(unit==='mi'?' mph':' km/h')+' · '+bands[c.dataIndex].n+' activities'}}},
-      responsive:true,maintainAspectRatio:false,
-      scales:{x:{grid:{display:false},ticks:{font:{size:11}}},
-        y:{grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v+(unit==='mi'?' mph':' km/h')}}}}
-  });
-  const rated=bands.filter(b=>b.speed!=null);
-  const fastest=rated.reduce((b,x)=>x.speed>b.speed?x:b,rated[0]);
-  const busiest=bands.reduce((b,x)=>x.n>b.n?x:b,bands[0]);
-  const spread=Math.max(...rated.map(b=>b.speed))-Math.min(...rated.map(b=>b.speed));
-  chartSummary('temp',[
-    {n:busiest.label,label:'where you ride most · '+busiest.n,col:'#1d4ed8'},
-    {n:fastest.label,label:'your fastest band',col:'#16a34a'},
-    {n:spread.toFixed(1),label:(unit==='mi'?'mph':'km/h')+' between best and worst',col:'#ff385c'},
-  ],
-  (()=>{
-    const sp=unit==='mi'?'mph':'km/h';
-    if(spread<1.5)return `Speed barely moves with temperature — ${spread.toFixed(1)} ${sp} across every band. Weather changes how it feels far more than how fast you go.`;
-    const i=rated.indexOf(fastest),mid=i>0&&i<rated.length-1;
-    const slowest=rated.reduce((b,x)=>x.speed<b.speed?x:b,rated[0]);
-    // Only claim the extremes are slowest when the quickest band is actually in
-    // the middle. If your best band is the coldest one, say that instead.
-    return mid
-      ? `You are quickest in the ${fastest.label} band and slower at both ends of the range — ${spread.toFixed(1)} ${sp} separates best from worst, which is more than most people would guess.`
-      : `Your quickest riding is in the ${fastest.label} band and your slowest in ${slowest.label}, ${spread.toFixed(1)} ${sp} apart. With your best band at the edge of the range, this is as likely to be which rides you do in that weather as the weather itself.`;
-  })());
-}
-
 // ── THREE CHARTS OVER DATA THAT WAS ALREADY BEING FETCHED ──
-// Heart-rate zones, Relative Effort and time of day were all sitting in the
+// Heart-rate zones, effort and time of day were all sitting in the
 // activity payload with nothing drawing them.
 
 // Replaced by the Worker's envelope on load; the fallback keeps the chart honest
@@ -6209,48 +6212,8 @@ function renderExtraCharts(data,monthKeys){
   renderPowerChart(data,monthKeys);
   renderCadenceChart(data,monthKeys);
   renderRaceChart(data);
-  renderTempChart(data);
 
-  // ── Relative Effort ──
-  const monthEff={};let effTot=0;
-  data.forEach(a=>{const s=a.score||0;if(!s)return;effTot+=s;const m=a.date.slice(0,7);monthEff[m]=(monthEff[m]||0)+s;});
-  if(!effTot){
-    setChartEmpty('chartEffort','No Relative Effort recorded for these activities. Strava only scores activities with heart-rate data.');
-    chartSummary('effort',[],'');
-  }else{
-    // Recent three months against the rest, which is the question a load chart is
-    // actually being asked: am I building or backing off?
-    const withVals=monthKeys.filter(m=>monthEff[m]>0);
-    const recent=withVals.slice(-3),earlier=withVals.slice(0,-3);
-    const mean=ms=>ms.length?ms.reduce((s,m)=>s+monthEff[m],0)/ms.length:0;
-    const rAvg=mean(recent),eAvg=mean(earlier);
-    const best=withVals.reduce((b,m)=>monthEff[m]>monthEff[b]?m:b,withVals[0]);
-    chartSummary('effort',[
-      {n:chipNum(effTot),label:'total effort',col:'#ff385c'},
-      {n:chipNum(rAvg),label:'recent 3-month average',col:'#f59e0b'},
-      {n:chipNum(monthEff[best]),label:'peak · '+monthLabel(best),col:'#8b5cf6'},
-    ],
-    (()=>{
-      if(!earlier.length||!eAvg)return `Peaked in ${monthLabel(best)}. Strava scores an activity only when it has heart-rate data, so a gap here is usually a flat battery rather than a rest week.`;
-      const d=Math.round((rAvg-eAvg)/eAvg*100);
-      if(d>=20)return `The last three months are running ${d}% above your earlier average. That is a real build — worth knowing whether it was deliberate.`;
-      if(d<=-20)return `The last three months are ${Math.abs(d)}% below your earlier average. Either a deliberate back-off, or the season got away from you.`;
-      return `The last three months sit within ${Math.abs(d)}% of your earlier average — steady, neither building nor backing off.`;
-    })());
-  }
-  if(effTot){
-    setChartEmpty('chartEffort');
-    const scored=data.filter(a=>a.score>0).length;
-    document.getElementById('effortSub').textContent=
-      `Strava's suffer score, totalled per month — ${scored.toLocaleString('en-GB')} of ${data.length.toLocaleString('en-GB')} activities are scored`;
-    destroyChart('effort');
-    charts.effort=upsertChart('effort',document.getElementById('chartEffort').getContext('2d'),{
-      type:'bar',
-      data:{labels:monthKeys.map(monthLabel),datasets:[{data:monthKeys.map(m=>Math.round(monthEff[m]||0)),backgroundColor:'#ff385c',borderRadius:0}]},
-      options:{plugins:{legend:{display:false}},responsive:true,maintainAspectRatio:false,
-        scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v.toLocaleString()}}}}
-    });
-  }
+  renderEffort(data,monthKeys);
 
   // ── Time of day ──
   // a.time only exists on activities cached since the Worker started keeping it,
@@ -6374,9 +6337,8 @@ function yearRamp(n,i){
 // ── TRAINING LOAD ──
 // Acute (7-day) against chronic (28-day), both expressed as hours per week so
 // they sit on one axis and the gap between them is readable directly. Moving
-// time, not Relative Effort: `score` only exists on activities with heart-rate
-// data, and a load chart that silently drops a third of your training is worse
-// than no load chart.
+// time unless Effort is picked: effort needs a heart rate, and a load chart that
+// silently drops the walks without one should be something you asked for.
 // ── RECOVERY ──
 // Asked for only with a key, and forgotten the moment the key is. A refused key (401)
 // or a Worker without GARMIN_API leaves HEALTH null and the section hidden.
@@ -7081,26 +7043,27 @@ function renderTrainingEffect(){
 }
 
 function renderLoad(data,t=LOAD_TARGET){
+  const M=HERO_MEASURES[heroMeasure],word=M.word;
   if(!data.length){
     setChartEmpty(t.canvas,'No activities in this filter.');
     chartSummary(t.chips,[],'');
     return;
   }
   // The Summary card can be read by month or by year; the Charts tab's copy stays weekly.
-  if(t.hero&&heroUnit!=='week'){renderHeroPeriod(data,t,HERO_MEASURE_HOURS);return;}
+  if(t.hero&&heroUnit!=='week'){renderHeroPeriod(data,t,M);return;}
   // The windowing is shared with the distance hero below it, and lives in calc.js
-  // where it can be tested. pick() returns hours, so the series comes back in them.
-  const w=rollingWeekly(data,a=>(a.mt||0)/3600,{today:_today()});
+  // where it can be tested. The series comes back in whatever the measure is.
+  const w=rollingWeekly(data,M.pick,{today:_today()});
   const {labels:label,acute,chronic,end,span:SPAN}=w;
   if(!w.hasData){
-    setChartEmpty(t.canvas,'No activities in the last year of this filter.');
+    setChartEmpty(t.canvas,heroMeasure==='effort'?'Nothing with a heart rate in the last year of this filter.':'No activities in the last year of this filter.');
     chartSummary(t.chips,[],'');
     return;
   }
   setChartEmpty(t.canvas);
 
   document.getElementById(t.sub).textContent=
-    `Hours per week — the last ${SPAN===365?'365 days':'year'}, ending ${fmtDate(end)}. The 28-day line is what you are conditioned for; the 7-day is what you just did.`;
+    `${word} per week — the last ${SPAN===365?'365 days':'year'}, ending ${fmtDate(end)}. The 28-day line is what you are conditioned for; the 7-day is what you just did.`;
 
   destroyChart(t.key);
   charts[t.key]=upsertChart(t.key,document.getElementById(t.canvas).getContext('2d'),{
@@ -7113,32 +7076,32 @@ function renderLoad(data,t=LOAD_TARGET){
       plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},
         tooltip:{mode:'index',intersect:false,callbacks:{
           title:c=>fmtDate(c[0].label),
-          label:c=>`${c.dataset.label}: ${c.parsed.y.toFixed(1)}h/week`}}},
+          label:c=>`${c.dataset.label}: ${M.fmt(c.parsed.y)}/week`}}},
       responsive:true,maintainAspectRatio:false,
       interaction:{mode:'index',intersect:false},
       scales:{
         x:{grid:{display:false},ticks:{font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:12,
           callback:function(v){const d=this.getLabelForValue(v);return d?monthLabel(d.slice(0,7)):'';}}},
-        y:{grid:{color:chartGrid()},beginAtZero:true,ticks:{font:{size:11},callback:v=>v+'h'}}}}
+        y:{grid:{color:chartGrid()},beginAtZero:true,ticks:{font:{size:11},callback:v=>M.tick(v)}}}}
   });
 
   const a7=w.latest.acute,c28=w.latest.chronic;
   const ratio=c28>0?a7/c28:0;
   const peak=w.peak;
   chartSummary(t.chips,[
-    {n:chipNum(a7,1)+'h',label:'last 7 days',col:heroColor()},
-    {n:chipNum(c28,1)+'h',label:'28-day average',col:'#94a3b8'},
+    {n:M.fmt(a7),label:'last 7 days',col:heroColor()},
+    {n:M.fmt(c28),label:'28-day average',col:'#94a3b8'},
     {n:c28>0?ratio.toFixed(2)+'×':'—',label:'acute vs chronic',col:ratio>1.5?'#ef4444':ratio<0.8?'#f59e0b':'#22c55e'},
-    {n:chipNum(peak,1)+'h',label:'biggest week in view',col:cssVar('--other','#94a3b8')},
+    {n:M.fmt(peak),label:'biggest week in view',col:cssVar('--other','#94a3b8')},
   ],
   (()=>{
     if(!c28)return 'Not enough recent training to have a baseline to compare against.';
-    if(a7===0)return `Nothing in the last seven days, against a ${c28.toFixed(1)}h/week base. A gap this size is either deliberate or the start of one.`;
+    if(a7===0)return `Nothing in the last seven days, against a ${M.fmt(c28)} a week base. A gap this size is either deliberate or the start of one.`;
     if(ratio>1.5)return `The last seven days are ${ratio.toFixed(1)}× your 28-day base. Spells that far above the line are where injuries come from — the number worth watching is not the total, it is the jump.`;
     if(ratio>1.3)return `Building: the last seven days are ${Math.round((ratio-1)*100)}% above your 28-day base. That is a real step up, and a sustainable one if it does not repeat.`;
     if(ratio<0.6)return `The last seven days are ${Math.round((1-ratio)*100)}% below your base. Fine as a taper or a rest week, worth noticing if it was not planned.`;
-    if(ratio<0.8)return `Backing off slightly — ${a7.toFixed(1)}h against a ${c28.toFixed(1)}h base.`;
-    return `Steady: ${a7.toFixed(1)}h over the last seven days against a ${c28.toFixed(1)}h base. Neither building nor letting go.`;
+    if(ratio<0.8)return `Backing off slightly — ${M.fmt(a7)} against a ${M.fmt(c28)} base.`;
+    return `Steady: ${M.fmt(a7)} over the last seven days against a ${M.fmt(c28)} base. Neither building nor letting go.`;
   })());
 }
 
@@ -7173,7 +7136,10 @@ function weekBaseText(cw,unitWord){return periodBaseText(Object.assign({unit:'we
 // average of the twelve months before each point — the "what you have been holding"
 // line the weekly view has in its 28-day average, filled the same way. Chips and
 // verdict use the figure's own arithmetic (calendarPeriod), so the card says one thing.
-const HERO_MEASURE_HOURS={pick:a=>(a.mt||0)/3600,fmt:v=>chipNum(v,1)+'h',word:'Hours',tick:v=>v+'h'};
+const HERO_MEASURES={
+  hours: {pick:a=>(a.mt||0)/3600,fmt:v=>chipNum(v,1)+'h',word:'Hours',tick:v=>v+'h',big:v=>heroHours(v),unit:'hours',base:'h'},
+  effort:{pick:a=>effort(a),fmt:v=>chipNum(v,0),word:'Effort',tick:v=>(+v).toLocaleString('en-GB'),big:v=>Math.round(v).toLocaleString('en-GB'),unit:'effort',base:'effort'},
+};
 const HERO_MEASURE_DIST=u=>({pick:a=>actDistIn(a),fmt:v=>chipNum(v,v<100?1:0)+' '+u,word:u==='mi'?'Miles':'Kilometres',tick:v=>chipNum(v,0)});
 function renderHeroPeriod(data,t,m,cp){
   const unit=heroUnit,noun=HERO_UNITS[unit].noun,adverb=HERO_UNITS[unit].adverb;
@@ -7614,15 +7580,6 @@ function renderCumulative(data,t=CUM_TARGET){
   })()+projNote);
 }
 
-// Which sport group to speak about when a chart can only honestly speak about one.
-// A ride and a run have nothing comparable to say about metres per heartbeat, and
-// averaging them produces a number that describes neither.
-function dominantGroup(acts){
-  const c={};acts.forEach(a=>{const g=typeGroup(a.type);c[g]=(c[g]||0)+1;});
-  const e=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];
-  return e?e[0]:null;
-}
-
 // ── PACE AGAINST DISTANCE ──
 // Replaces a monthly mean of every run in the month. That number moved with the
 // *mix* of sessions — one long run among four parkruns dragged the month — so it
@@ -7702,78 +7659,197 @@ function renderPaceScatter(data){
   })());
 }
 
-// ── SPEED PER HEARTBEAT ──
-// Metres covered per beat: speed divided by heart rate. Pace alone cannot tell a
-// fitness gain from simply trying harder on the day; this controls for effort, so
-// a line that climbs is a genuine improvement rather than a harder session.
-function renderEfficiency(data){
-  const withHr=data.filter(a=>a.hr>0&&a.speed_mph>0);
-  const grp=dominantGroup(withHr);
-  const acts=withHr.filter(a=>typeGroup(a.type)===grp);
-  if(acts.length<8){
-    setChartEmpty('chartEff',withHr.length?'Too few activities with heart-rate data in one sport to plot.':'No activities with heart-rate data in this filter.');
+// ── EFFORT ──
+// Worked out from time and heart rate (effortOf in calc.js) for the whole history, because
+// Strava's own score changed scale on 26 May 2026 and no comparison across that holds.
+const effort=a=>effortOf(a,HR_ZONE_META&&HR_ZONE_META.athleteMaxHr);
+function renderEffort(data,monthKeys){
+  // Only the months drawn, or the total would count years that are not on the chart.
+  data=data.filter(a=>a.date.slice(0,7)>=monthKeys[0]);
+  const by={};let total=0;
+  data.forEach(a=>{const e=effort(a);if(e){total+=e;const m=a.date.slice(0,7);by[m]=(by[m]||0)+e;}});
+  const moved=data.filter(a=>['Run','Ride','Virtual'].includes(typeGroup(a.type))),withHr=moved.filter(a=>a.hr>0).length;
+  if(!total){
+    setChartEmpty('chartEffort','Effort needs a heart rate, and nothing in this filter has one.');
+    chartSummary('effort',[],'');
+    return;
+  }
+  setChartEmpty('chartEffort');
+  document.getElementById('effortSub').textContent='Minutes, weighted by heart rate, per month. Worked out here rather than by Strava, whose own score changed scale in May 2026.'
+    +(moved.length?` ${withHr.toLocaleString('en-GB')} of ${moved.length.toLocaleString('en-GB')} runs and rides have a heart rate; the rest count for nothing.`:'');
+  // The month still running is hollow and stays out of the comparison.
+  const now=todayISO().slice(0,7),done=monthKeys.filter(m=>m<now&&by[m]>0);
+  destroyChart('effort');
+  charts.effort=upsertChart('effort',document.getElementById('chartEffort').getContext('2d'),{
+    type:'bar',
+    data:{labels:monthKeys.map(monthLabel),datasets:[{data:monthKeys.map(m=>Math.round(by[m]||0)),
+      backgroundColor:monthKeys.map(m=>m===now?'#ff385c55':'#ff385c'),borderRadius:0}]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toLocaleString('en-GB')} effort${monthKeys[c.dataIndex]===now?' so far':''}`}}},
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v.toLocaleString()}}}}
+  });
+  const best=(done.length?done:monthKeys.filter(m=>by[m])).reduce((b,m)=>by[m]>by[b]?m:b);
+  const recent=done.slice(-3),mean=ms=>ms.reduce((s,m)=>s+(by[m]||0),0)/ms.length;
+  const yearAgo=recent.map(m=>(+m.slice(0,4)-1)+m.slice(4)),like=recent.length===3&&yearAgo.every(m=>by[m]>0),rest=done.slice(0,-3);
+  const chips=[{n:chipNum(total),label:'total effort',col:'#ff385c'}];
+  if(recent.length===3)chips.push({n:chipNum(mean(recent)),label:'a month, last three finished',col:'#f59e0b'});
+  chips.push({n:chipNum(by[best]),label:'most · '+monthLabel(best),col:'#8b5cf6'});
+  chartSummary('effort',chips,(()=>{
+    const base=like?mean(yearAgo):rest.length>=3?mean(rest):0;
+    if(!base||recent.length<3)return `Most in ${monthLabel(best)}. An hour hard counts for several times an hour easy, which is what hours alone cannot say.`;
+    const d=Math.round((mean(recent)-base)/base*100),than=like?'the same three months a year before':'your average month before them';
+    if(d>=15)return `The last three finished months are ${d}% above ${than}. That is a real build, worth knowing whether it was deliberate.`;
+    if(d<=-15)return `The last three finished months are ${Math.abs(d)}% below ${than}. Either a deliberate back-off, or the season got away from you.`;
+    return `The last three finished months are within ${Math.max(1,Math.abs(d))}% of ${than}.`;
+  })());
+}
+
+// ── PACE AT THE SAME HEART RATE ──
+// Replaced speed per heartbeat, which rewards running easier: metres per beat go up when
+// you slow down, so the year with the most easy running always won.
+const sameHrName=k=>k[4]==='Q'?`${['January to March','April to June','July to September','October to December'][k[5]-1]} ${k.slice(0,4)}`:`the ${k[5]==='1'?'first':'second'} half of ${k.slice(0,4)}`;
+const paceIn=sec=>unit==='mi'?sec:sec/1.60934;
+const clock=sec=>{const s=Math.round(sec);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function renderSameHr(data){
+  const r=sameHeartRate(data)||sameHeartRate(data,'power'),title=document.getElementById('effTitle');
+  if(title)title.textContent=r&&r.power?'Power at the same heart rate':'Pace at the same heart rate';
+  if(!r){
+    setChartEmpty('chartEff','Needs a couple of dozen runs, or indoor rides, with a heart rate, spread over at least two quarters.');
     chartSummary('eff',[],'');
     return;
   }
   setChartEmpty('chartEff');
-  // Metres per beat: (m/s ÷ beats per second) — speed_mph converts to m/s, hr is
-  // per minute. Kept as one sport, because a ride and a run are not on one scale.
-  const mpb=a=>(a.speed_mph/2.23694)/(a.hr/60);
-  const byMonth={};
-  acts.forEach(a=>{const m=a.date.slice(0,7);(byMonth[m]=byMonth[m]||[]).push(mpb(a));});
-  const months=Object.keys(byMonth).sort().filter(m=>byMonth[m].length>=3);
-  if(months.length<6){
-    setChartEmpty('chartEff','Not enough months with heart-rate data to show a trend.');
-    chartSummary('eff',[],'');
-    return;
-  }
-  const mean=xs=>xs.reduce((s,v)=>s+v,0)/xs.length;
-  const vals=months.map(m=>+mean(byMonth[m]).toFixed(2));
-  // A twelve-month window, so the seasons cancel: metres per beat falls in summer
-  // heat and rises in the cold, and a raw monthly line is mostly that cycle.
-  const WIN=Math.min(12,Math.max(3,Math.round(months.length/4)));
-  const roll=vals.map((_,i)=>{
-    const from=Math.max(0,i-WIN+1);
-    return i<WIN-1?null:+mean(vals.slice(from,i+1)).toFixed(2);
-  });
-
-  document.getElementById('effSub').textContent=
-    `Metres per heartbeat for ${grp.toLowerCase()} activities — ${acts.length.toLocaleString('en-GB')} with heart-rate data, as a ${WIN}-month rolling average. Rising means more speed for the same effort.`;
-
+  const u=distUnit(),show=v=>r.power?Math.round(v)+'W':clock(paceIn(v))+'/'+u,val=v=>+(r.power?v:paceIn(v)).toFixed(1);
+  document.getElementById('effSub').textContent=r.power
+    ? `What ${r.n.toLocaleString('en-GB')} indoor rides come to at ${r.ref} bpm, by ${r.quarters?'quarter':'half year'}. The shading is how sure that is.`
+    : `What ${r.n.toLocaleString('en-GB')} runs come to at ${r.ref} bpm over your usual distance and hills, by ${r.quarters?'quarter':'half year'}. The shading is how sure that is.`;
+  const spread=r.rows.flatMap(x=>[val(x.lo),val(x.hi),val(x.raw)]),low=Math.min(...spread),high=Math.max(...spread),step=[5,10,15,20,30,60].find(v=>(high-low)/v<=6)||120;
+  const col=groupColor(r.power?'Virtual':'Run'),none={pointRadius:0,pointHoverRadius:0,borderWidth:0,borderColor:'transparent',tension:0,noKey:true};
   destroyChart('eff');
   charts.eff=upsertChart('eff',document.getElementById('chartEff').getContext('2d'),{
     type:'line',
-    data:{labels:months.map(monthLabel),datasets:[
-      {label:'Monthly',data:vals,borderColor:'rgba(148,163,184,.35)',backgroundColor:'transparent',
-       fill:false,tension:.25,pointRadius:1.5,pointBackgroundColor:'rgba(148,163,184,.5)',borderWidth:1,order:1},
-      {label:`${WIN}-month average`,data:roll,borderColor:groupColor(grp),backgroundColor:groupColor(grp)+'14',
-       fill:true,tension:.3,pointRadius:0,borderWidth:2.5,spanGaps:false,order:0},
+    data:{labels:r.rows.map(x=>x.key),datasets:[
+      {label:'Least',data:r.rows.map(x=>val(x.lo)),fill:false,backgroundColor:'transparent',...none},
+      {label:'Most',data:r.rows.map(x=>val(x.hi)),fill:'-1',backgroundColor:hexA(col,.14),...none},
+      {label:`At ${r.ref} bpm`,data:r.rows.map(x=>val(x.v)),borderColor:col,backgroundColor:col,fill:false,tension:0,pointRadius:r.rows.map((x,i)=>i===r.rows.length-1?4:0),pointHoverRadius:5,borderWidth:2.5},
+      {label:r.power?'As ridden':'As run',data:r.rows.map(x=>val(x.raw)),borderColor:'#94a3b8',backgroundColor:'#94a3b8',borderDash:[4,4],fill:false,tension:0,pointRadius:0,pointHoverRadius:4,borderWidth:1.5},
     ]},
-    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},
-      tooltip:{mode:'index',intersect:false,callbacks:{
-        label:c=>c.parsed.y==null?null:`${c.dataset.label}: ${c.parsed.y.toFixed(2)} m/beat`+
-          (c.datasetIndex===0?` · ${byMonth[months[c.dataIndex]].length} activities`:'')}}},
-      responsive:true,maintainAspectRatio:false,
-      interaction:{mode:'index',intersect:false},
-      scales:{x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:14,maxRotation:0}},
-        y:{grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v.toFixed(1)}}}}
+    options:{plugins:{legend:{position:'bottom'},
+      tooltip:{mode:'index',intersect:false,filter:i=>i.datasetIndex>1,callbacks:{
+        title:c=>{const n=sameHrName(c[0].label);return n[0].toUpperCase()+n.slice(1);},
+        label:c=>{const x=r.rows[c.dataIndex];return c.datasetIndex===2?`At ${r.ref} bpm: ${show(x.v)} (${show(x.lo)} to ${show(x.hi)})`:`${c.dataset.label}: ${show(x.raw)} at ${Math.round(x.hr)} bpm, ${x.n} ${r.power?'rides':'runs'}`;}}}},
+      responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      scales:{x:{grid:{display:false},ticks:{font:{size:10},maxRotation:0,autoSkip:false,callback:(v,i)=>{const k=r.rows[i].key;return r.quarters?k.slice(4)+(i===0||k[5]==='1'?' '+k.slice(0,4):''):k[5]==='1'||i===0&&r.rows.length<4?k.slice(0,4):'';}}},
+        y:{reverse:!r.power,min:Math.floor(low/step)*step,max:Math.ceil(high/step)*step,grid:{color:chartGrid()},ticks:{font:{size:11},stepSize:step,autoSkip:false,callback:v=>r.power?v+'W':clock(v)}}}}
   });
-
-  const half=Math.floor(months.length/2);
-  const early=mean(vals.slice(0,half)),late=mean(vals.slice(half));
-  const pct=early>0?Math.round((late-early)/early*100):0;
+  const last=r.rows[r.rows.length-1],better=(a,b)=>r.power?a.v>b.v:a.v<b.v,best=r.rows.reduce((b,x)=>better(x,b)?x:b);
   chartSummary('eff',[
-    {n:vals[vals.length-1].toFixed(2),label:'latest month, m/beat',col:groupColor(grp)},
-    {n:Math.max(...vals).toFixed(2),label:'best month · '+monthLabel(months[vals.indexOf(Math.max(...vals))]),col:'#8b5cf6'},
-    {n:(pct>=0?'+':'')+pct+'%',label:'second half vs first',col:pct>=0?'#22c55e':'#ef4444'},
-  ],
-  (()=>{
-    if(Math.abs(pct)<3)return `Flat across the period: you are covering about the same ground per heartbeat now as at the start. Pace alone would not tell you that — this controls for how hard you were going.`;
-    if(pct>0)return `Up ${pct}% over the period. More ground per beat is the one number here that separates getting fitter from simply working harder on the day.`;
-    return `Down ${Math.abs(pct)}% over the period. That can be fatigue, heat, hillier routes, or a strap reading high — it is a prompt to look, not a diagnosis.`;
+    {n:show(last.v),label:`now, at ${r.ref} bpm`,col},
+    {n:show(best.v),label:`best · ${best.key.slice(4)} ${best.key.slice(0,4)}`,col:'#8b5cf6'},
+    {n:show(last.raw),label:`as ${r.power?'ridden':'run'}, at ${Math.round(last.hr)} bpm`,col:'#94a3b8'},
+  ],(()=>{
+    const then=r.rows.find(x=>x.key===(+last.key.slice(0,4)-1)+last.key.slice(4))||(r.quarters&&r.rows.length>1?r.rows[0]:null);
+    if(!then||then===last)return `Your best was ${sameHrName(best.key)}.`;
+    const k=r.power?1:unit==='mi'?1:1/1.60934,d=(r.power?last.v-then.v:then.v-last.v)*k,raw=(r.power?last.raw-then.raw:then.raw-last.raw)*k;
+    // Two figures that could each be this far out are only different beyond this.
+    const noise=Math.hypot(last.hi-last.lo,then.hi-then.lo)/2*k,amt=v=>r.power?`${Math.round(Math.abs(v))}W`:`${Math.round(Math.abs(v))} seconds a ${unit==='mi'?'mile':'km'}`;
+    const up=r.power?'stronger':'faster',down=r.power?'weaker':'slower',since=sameHrName(then.key);
+    const top=best===last?` It is also your best on record here.`:` Your best was ${sameHrName(best.key)}, ${amt(last.v-best.v)} ${up} than now.`;
+    if(Math.abs(d)<=noise)return `At the same heart rate you are level with ${since}: the ${amt(d)} between them is inside what the ${r.power?'rides':'runs'} can tell apart.${top}`;
+    const head=`At the same heart rate you are ${amt(d)} ${d>0?up:down} than in ${since}`;
+    const easier=Math.abs(last.hr-then.hr)>=2?` You are ${r.power?'riding':'running'} ${last.hr<then.hr?'easier':'harder'}: ${Math.round(last.hr)} bpm on average, against ${Math.round(then.hr)}.`:'';
+    return (Math.sign(raw)!==Math.sign(d)&&Math.abs(raw)>=2?`${head}, though the ${r.power?'watts themselves':'runs themselves'} got ${amt(raw)} ${raw>0?up:down}.`:head+'.')+easier+top;
   })());
 }
 
+// ── DOES RIDING HELP THE RUNNING ──
+// Every run with a heart rate, whatever the header is on: six weeks of riding behind each
+// one, and an effect this small needs hundreds. The last sentence is the important one.
+let _link=null,_linkGen=-1;
+function renderRideRunLink(){
+  if(_linkGen!==_dataGen){_linkGen=_dataGen;_link=rideRunLink(ALL_DATA);}
+  const L=_link;
+  if(!L){setChartEmpty('chartLink','Needs at least 150 runs with a heart rate.');chartSummary('link',[],'');return;}
+  setChartEmpty('chartLink');
+  document.getElementById('linkSub').textContent=`Each dot is a run, at ${L.ref} bpm with hills, distance, season and running load held level. Further right, more riding in the six weeks before it. All ${L.n.toLocaleString('en-GB')} runs with a heart rate, whatever the filters say.`;
+  const run=groupColor('Run'),ys=L.points.map(p=>p.y).sort((a,b)=>a-b),lim=q=>paceIn(ys[Math.floor(q*(ys.length-1))]),u=unit==='mi'?'mile':'km',k=unit==='mi'?1:1/1.60934;
+  destroyChart('link');
+  charts.link=upsertChart('link',document.getElementById('chartLink').getContext('2d'),{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Middle of each fifth',type:'line',data:L.bins.map(b=>({x:+b.x.toFixed(2),y:+paceIn(b.y).toFixed(1),n:b.n})),borderColor:groupColor('Ride'),backgroundColor:groupColor('Ride'),pointRadius:5,pointHoverRadius:6,borderWidth:2,tension:0,order:0},
+      {label:'One run',data:L.points.map(p=>({x:+p.x.toFixed(2),y:+paceIn(p.y).toFixed(1),id:p.id})),backgroundColor:hexA(run,.28),borderColor:hexA(run,.6),pointRadius:2.5,pointHoverRadius:5,borderWidth:0,order:1},
+    ]},
+    options:{plugins:{legend:{position:'bottom'},tooltip:{callbacks:{title:()=>'',label:c=>{
+        const p=c.raw,a=p.id&&actById(p.id);
+        return a?[a.name||'Untitled',`${fmtDate(a.date)} · ${clock(p.y)}/${distUnit()} at ${L.ref} bpm · ${p.x.toFixed(1)}h riding a week`]:`About ${p.x.toFixed(1)}h riding a week: ${clock(p.y)}/${distUnit()}, middle of ${p.n} runs`;}}}},
+      onClick:(e,els)=>{const h=els.find(x=>x.datasetIndex===1);if(h)openActivityModal(L.points[h.index].id);},
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{min:0,grid:{color:chartGrid()},title:{display:true,text:'Hours ridden a week, over the six weeks before',font:{size:10},color:cssVar('--text-muted','#6b7280')},ticks:{font:{size:10}}},
+        // The odd outlier would flatten everyone else, so the plot holds all but the outermost 1%.
+        y:{reverse:true,min:Math.floor(lim(.005)/30)*30,max:Math.ceil(lim(.995)/30)*30,grid:{color:chartGrid()},ticks:{font:{size:10},stepSize:30,callback:v=>clock(v)}}}}
+  });
+  const s=v=>Math.abs(v)*k,one=v=>s(v)<1.5?'about a second':`about ${Math.round(s(v))} seconds`,r=L.ride,clear=r.lo>0||r.hi<0,gain=v=>`${Math.round(Math.abs(v)*k)}s ${v>=0?'faster':'slower'}`;
+  chartSummary('link',[
+    {n:gain(r.sec),label:`a ${u} per extra hour ridden a week`,col:groupColor('Ride')},
+    {n:gain(L.run.sec),label:'per extra hour run a week',col:run},
+    ...(L.after?[{n:gain(L.after.sec),label:'per hour ridden after the run, which cannot have helped',col:'#94a3b8'}]:[]),
+  ],(()=>{
+    if(!clear)return `No clear effect. Whatever riding does for these runs, it is too small to tell from chance.`;
+    if(r.sec<0)return `Runs that follow more riding are ${one(r.sec)} a ${u} slower for each extra weekly hour. That is what tired legs would look like.`;
+    const head=`Each extra weekly hour on the bike goes with running ${one(r.sec)} a ${u} faster at the same heart rate, somewhere between ${Math.max(0,Math.round(r.lo*k))} and ${Math.round(r.hi*k)}.`;
+    if(!L.after)return head+' That is a link, not proof: you may simply ride more when you are fit.';
+    const share=Math.max(0,L.after.sec/r.sec);
+    if(share<.25)return head+` Riding in the six weeks after a run shows almost none of it, which is the best sign here that the riding itself helps.`;
+    return head+` But riding in the six weeks after a run shows ${share>=.8?'nearly all':share>=.45?'about half':'some'} of the same link, and that cannot have helped. So ${share>=.8?'most':share>=.45?'at least half':'part'} of it is probably just being fit at the time.`;
+  })());
+}
+
+// ── REGULAR ROUTES ──
+// The same ground run again and again is the one comparison that needs no sums. Shape, how
+// often, and every outing as a dot; any dot opens its activity.
+const ROUTE_KINDS={Run:{least:2,noun:'run',plural:'runs'},Ride:{least:8,noun:'ride',plural:'rides'},Walk:{least:1,noun:'walk',plural:'walks'}};
+const ROUTES_FIRST=6;
+let routesKind='Run',routesAll=false,_routes={},_routesGen=-1;
+function setRoutesKind(k){routesKind=k;routesAll=false;renderRoutes(getFiltered());}
+function toggleRoutesAll(){routesAll=!routesAll;renderRoutes(getFiltered());}
+function routesOf(kind){
+  if(_routesGen!==_dataGen){_routes={};_routesGen=_dataGen;}
+  return _routes[kind]||(_routes[kind]=regularRoutes(ALL_DATA.filter(a=>typeGroup(a.type)===kind),{least:ROUTE_KINDS[kind].least}));
+}
+function renderRoutes(){
+  const grid=document.getElementById('routesGrid'),ctl=document.getElementById('routesCtl');if(!grid)return;
+  const kind=ROUTE_KINDS[activeType]?activeType:routesKind,K=ROUTE_KINDS[kind];
+  // A sport picked in the header has already answered this.
+  ctl.hidden=!!ROUTE_KINDS[activeType];
+  ctl.innerHTML=Object.keys(ROUTE_KINDS).map(k=>`<button type="button" class="chart-ctl-btn${k===kind?' active':''}" aria-pressed="${k===kind}" onclick="setRoutesKind('${k}')">${ROUTE_KINDS[k].plural[0].toUpperCase()+ROUTE_KINDS[k].plural.slice(1)}</button>`).join('');
+  const R=routesOf(kind),sub=document.getElementById('routesSub');
+  if(!R.routes.length){sub.textContent='The ground you go back to';grid.innerHTML=`<div class="chart-empty">No route here has been covered five times yet.</div>`;chartSummary('routes',[],'');return;}
+  const ride=kind==='Ride',list=routesAll?R.routes:R.routes.slice(0,ROUTES_FIRST),col=groupColor(kind);
+  sub.textContent=`The ${['','one','two','three','four','five','six'][list.length]||list.length} you ${routesAll?`have ${ride?'ridden':kind==='Run'?'run':'walked'} five times or more`:kind.toLowerCase()+' most'}, over every year. Each dot is one outing; higher is faster, on the same scale throughout. Choose a dot to open it.`;
+  const val=a=>ride?a.dist_mi/(a.mt/3600)*(unit==='mi'?1:1.60934):paceIn(a.mt/a.dist_mi),fmt=v=>ride?v.toFixed(1)+(unit==='mi'?' mph':' km/h'):clock(v)+'/'+distUnit();
+  // One scale for every route, or a flat year on one looks like a leap on another.
+  const all=list.flatMap(r=>r.acts.map(val)).sort((a,b)=>a-b),q=p=>all[Math.floor(p*(all.length-1))],lo=q(.02),hi=q(.98),span=hi-lo||1;
+  const years=[+list.reduce((m,r)=>r.acts[0].date<m?r.acts[0].date:m,'9').slice(0,4),+todayISO().slice(0,4)+1],W=300,H=92;
+  const X=a=>{const y=+a.date.slice(0,4);return 6+(y+dayOfYear(a.date)/366-years[0])/(years[1]-years[0])*(W-12);};
+  const Y=v=>{const t=Math.max(-.04,Math.min(1.04,(v-lo)/span));return ride?H-10-t*(H-20):10+t*(H-20);};
+  grid.className='rt-tiles';
+  grid.innerHTML=list.map(r=>{
+    const best=r.acts.reduce((b,a)=>(ride?val(a)>val(b):val(a)<val(b))?a:b),lately=r.acts[r.acts.length-1];
+    const ps=routesToSvgPaths(routePaths(r.shape,160),64,64,4);
+    return `<div class="rt-tile"><div class="rt-head"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">${ps.map(p=>`<path d="${p}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}</svg>`+
+      `<div><div class="rt-n">${fmtDist(r.dist)} <small>${distUnit()}</small></div><div class="rt-times">${r.n} times, last on ${fmtDate(lately.date)}</div></div></div>`+
+      `<svg class="rt-dots" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeAttr(`${r.n} ${K.plural}, ${fmt(val(best))} at best`)}"><line x1="0" x2="${W}" y1="10" y2="10"/><line x1="0" x2="${W}" y1="${H-10}" y2="${H-10}"/><text x="${W}" y="6">${fmt(ride?hi:lo)}</text><text x="${W}" y="${H-1}">${fmt(ride?lo:hi)}</text>`+
+      r.acts.map(a=>`<circle cx="${X(a).toFixed(1)}" cy="${Y(val(a)).toFixed(1)}" r="3.4" fill="${col}" data-act="${escapeAttr(a.id)}"><title>${escapeHtml(`${a.name||'Untitled'}, ${fmtDate(a.date)}: ${fmt(val(a))}`)}</title></circle>`).join('')+`</svg>`+
+      `<div class="rt-axis"><span>${years[0]}</span><span>${years[1]-1}</span></div>`+
+      `<button type="button" class="rt-best" data-act="${escapeAttr(best.id)}">Best ${fmt(val(best))}, ${fmtDate(best.date)}</button></div>`;}).join('')+
+    (R.routes.length>ROUTES_FIRST?`<button type="button" class="rt-more" aria-expanded="${routesAll}" onclick="toggleRoutesAll()">${routesAll?'Show the first six':`Show all ${R.routes.length}`}</button>`:'');
+  grid.onclick=e=>{const d=e.target.closest('[data-act]');if(d)openActivityModal(d.dataset.act);};
+  const top=R.routes[0],pct=Math.round(R.covered/R.total*100),since=top.acts[top.acts.length-1].date;
+  const stale=daysBetween(since,todayISO())>365;
+  chartSummary('routes',[{n:String(R.routes.length),label:`routes ${kind==='Walk'?'walked':ride?'ridden':'run'} five times or more`,col},{n:pct+'%',label:`of your ${K.plural}`,col:'#94a3b8'}],
+    `${R.routes.length} route${R.routes.length===1?'':'s'} make up ${pct}% of your ${K.plural}.`+(stale?` You have not been round the one you did most since ${new Date(since.slice(0,7)+'-15T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'})}, so it says nothing about now: read the ones with recent dots.`:' Same ground, so the comparison is fair, wind and company aside.'));
+}
 
 // ── HEATMAP ──
 const MNAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -9527,12 +9603,25 @@ function openPartnerModal(name){
 
 // ── GEAR ──
 
-// Shoes are the one piece of kit with a service life people actually agree on. The
-// usual guidance is 300 to 500 miles; this tracks to 750, which is nearer what these
-// pairs actually do, and the bar says which number it is holding them to. Bikes and
-// everything else get a usage rate instead of an invented wear figure, because a
-// made-up chain interval dressed up as a forecast is worse than no forecast.
-const SHOE_LIFE_MI=750;
+// Running shoes are the one piece of kit with a service life, and the best guide to it is
+// what the last ones did: the middle of your own retired pairs (shoeLimit in calc.js), and
+// 750 miles until there are three. The bar says which number it is holding them to. Bikes,
+// wellies and work shoes get a usage rate instead of an invented wear figure, because a
+// made-up interval dressed up as a forecast is worse than no forecast.
+let _shoeLimit=null,_shoeLimitGen=-1;
+function shoeLife(){
+  if(_shoeLimitGen!==_dataGen){
+    _shoeLimitGen=_dataGen;gearLife('');
+    _shoeLimit=shoeLimit(Object.keys(_gearLife).filter(n=>isRunningShoe(n)&&isRetiredGear(n)).map(n=>_gearLife[n].dist));
+  }
+  return _shoeLimit;
+}
+// A shoe made for running, whatever it has mostly been used for since.
+function isRunningShoe(name){
+  const s=gearLife(name);if(!s)return false;
+  const top=dominantType(s.acts.reduce((t,a)=>{const g=typeGroup(a.type);t[g]=(t[g]||0)+1;return t;},{})),kind=gearKind(name,top);
+  return kind==='shoe'&&gearSport(name,kind,top)==='Run';
+}
 
 // Which shelf a thing belongs on. Strava's id is the authority — b… is a bike, g… a
 // pair of shoes — and what you actually did in them is the fallback, for gear
@@ -9606,7 +9695,7 @@ function gearForecast(topType,s,col,name,kind){
   s=gearLife(name)||s;
   // Walking miles wear a midsole too, so the bar follows the shoe rather than the
   // sport: a pair mostly walked in is still a pair of shoes with a life.
-  const isShoe=(kind||gearKind(name,topType))==='shoe';
+  const isShoe=(kind||gearKind(name,topType))==='shoe'&&(!name||isRunningShoe(name)),lim=shoeLife(),LIFE=lim.mi;
   // A retired shoe does not need telling it is past its life. Report what it did
   // and stop nagging — the wear bar is advice, and the decision is already made.
   if(name&&isRetiredGear(name)){
@@ -9622,14 +9711,14 @@ function gearForecast(topType,s,col,name,kind){
   if(!isShoe){
     return`<div class="gear-forecast"><div class="gear-forecast-sub">${rate}</div></div>`;
   }
-  const pct=Math.round(s.dist/SHOE_LIFE_MI*100);
-  const left=Math.max(0,SHOE_LIFE_MI-s.dist);
+  const pct=Math.round(s.dist/LIFE*100);
+  const left=Math.max(0,LIFE-s.dist);
   // Deliberately NOT the sport colour: groupColor('Run') is #ef4444, so a
   // brand-new pair came out the same red as a worn-out one. Green, amber, red.
   const barCol=pct>=100?'#ef4444':pct>=80?'#f59e0b':'#22c55e';
   let when;
   // Past its life the bar is full and can say no more, so the words say by how much.
-  if(pct>=100)when=`${fmtDist(s.dist-SHOE_LIFE_MI)} ${distUnit()} past it.`;
+  if(pct>=100)when=`${fmtDist(s.dist-LIFE)} ${distUnit()} past it.`;
   else if(perWeek>0.05){
     const weeks=Math.ceil(left/perWeek);
     // A date three years out is not a forecast, it is arithmetic with a date on
@@ -9641,7 +9730,7 @@ function gearForecast(topType,s,col,name,kind){
     }
   }else when=`${fmtDist(left)} ${distUnit()} to go.`;
   return`<div class="gear-forecast">
-    <div class="gear-forecast-head"><span>Wear</span><span>${pct}% of ${fmtDist(SHOE_LIFE_MI)} ${distUnit()}</span></div>
+    <div class="gear-forecast-head"><span>Wear</span><span${lim.own?` title="What your ${lim.n} retired pairs did, in the middle"`:''}>${pct}% of ${lim.own?'your usual ':''}${fmtDist(LIFE)} ${distUnit()}</span></div>
     <div class="gear-forecast-bar"><span style="width:${Math.min(100,pct)}%;background:${barCol}"></span></div>
     <div class="gear-forecast-sub">${[when,rate].filter(Boolean).join(' ')}.</div>
   </div>`;
@@ -9682,6 +9771,7 @@ function gearCardHtml([name,s]){
 
 function renderGear(){
   const data=getFiltered();
+  renderGearLife();
   // Sync indicator — computes dynamically from today's date
   const _lastDate=ALL_DATA.map(a=>a.date).sort().slice(-1)[0];
   const _daysSince=_lastDate?Math.floor((new Date()-new Date(_lastDate+' 12:00:00'))/86400000):null;
@@ -9741,6 +9831,55 @@ function renderGear(){
   // cannot support a league table, but it can support a history: when each item
   // arrived, when it took over, and when it quietly stopped being used.
   renderGearTimeline(gm,GEAR_COLORS);
+}
+
+// ── HOW LONG THE SHOES LAST ──
+// Whole lives, so the year and sport in the header are left out of it. Retired pairs are
+// the evidence and pairs in use are the question, so both are here and the dashed line is
+// where the first says the second will end.
+function renderGearLife(){
+  const card=document.getElementById('gearLifeCard');if(!card)return;
+  gearLife('');
+  const pairs=Object.keys(_gearLife).filter(isRunningShoe).map(n=>{const g=_gearLife[n];
+    return{n,dist:g.dist,run:g.acts.reduce((t,a)=>t+(typeGroup(a.type)==='Run'?a.dist_mi||0:0),0),old:isRetiredGear(n),last:g.acts[g.acts.length-1].date};})
+    .filter(p=>p.dist>=(p.old?150:10)).sort((a,b)=>a.old-b.old||(a.last<b.last?1:-1));
+  card.hidden=pairs.length<2;if(card.hidden)return;
+  const lim=shoeLife(),conv=v=>+(unit==='mi'?v:v*1.60934).toFixed(0),run=groupColor('Run'),walk=groupColor('Walk');
+  document.getElementById('gearLifeSub').textContent='Miles on each pair of running shoes, over its whole life. Strong is in use, faint is retired.'.replace('Miles',unit==='mi'?'Miles':'Kilometres');
+  document.getElementById('gearLifeWrap').style.height=(pairs.length*32+50)+'px';
+  const ink=cssVar('--text','#111827'),muted=cssVar('--text-muted','#6b7280');
+  const marks={id:'shoeMarks',afterDatasetsDraw(ch){
+    const x=ch.scales&&ch.scales.x,a=ch.chartArea;if(!x||!a)return;
+    const c=ch.ctx,at=x.getPixelForValue(conv(lim.mi)),font=getComputedStyle(document.body).fontFamily;
+    c.save();c.strokeStyle=muted;c.lineWidth=1.5;c.setLineDash([5,4]);c.beginPath();c.moveTo(at,a.top);c.lineTo(at,a.bottom);c.stroke();c.setLineDash([]);
+    c.textBaseline='middle';c.font='700 12px '+font;c.lineJoin='round';c.strokeStyle=cssVar('--surface','#ffffff');c.lineWidth=5;
+    pairs.forEach((p,i)=>{const t=conv(p.dist).toLocaleString('en-GB'),y=ch.scales.y.getPixelForValue(i),left=x.getPixelForValue(conv(p.dist))+8;c.strokeText(t,left,y);c.fillStyle=p.old?muted:ink;c.fillText(t,left,y);});
+    c.restore();}};
+  const most=Math.max(lim.mi,...pairs.map(p=>p.dist));
+  destroyChart('gearlife');
+  charts.gearlife=upsertChart('gearlife',document.getElementById('chartGearLife').getContext('2d'),{
+    type:'bar',
+    data:{labels:pairs.map(p=>{const n=p.n.replace(/^Nike /,'').replace(/\s*\(?GORE-?TEX\)?/i,' GTX');const most=innerWidth<600?20:28;return n.length>most?n.slice(0,most-1).trimEnd()+'…':n;}),datasets:[
+      {label:'Running',data:pairs.map(p=>conv(p.run)),backgroundColor:pairs.map(p=>p.old?hexA(run,.4):run),borderRadius:0,barThickness:16,stack:'m'},
+      {label:'Everything else, mostly walking',data:pairs.map(p=>conv(p.dist-p.run)),backgroundColor:pairs.map(p=>p.old?hexA(walk,.4):walk),borderRadius:0,barThickness:16,stack:'m'}]},
+    options:{indexAxis:'y',layout:{padding:{right:46}},plugins:{legend:{position:'bottom'},tooltip:{mode:'index',intersect:false,callbacks:{title:c=>pairs[c[0].dataIndex].n,label:c=>`${c.dataset.label}: ${c.parsed.x.toLocaleString('en-GB')} ${distUnit()}`}}},
+      responsive:true,maintainAspectRatio:false,interaction:{mode:'index',axis:'y',intersect:false},
+      scales:{x:{stacked:true,max:conv(most*1.02),grid:{color:chartGrid()},ticks:{font:{size:11},maxRotation:0,callback:v=>v%250?'':v.toLocaleString(),stepSize:250}},y:{stacked:true,grid:{display:false},ticks:{font:{size:11}}}}},
+    plugins:[marks]
+  });
+  const cut=isoOf(Date.now()-90*86400000);
+  const soon=pairs.filter(p=>!p.old).map(p=>({...p,wk:_gearLife[p.n].acts.filter(a=>a.date>=cut).reduce((t,a)=>t+(a.dist_mi||0),0)/(90/7)})).filter(p=>p.wk>1)
+    .map(p=>({...p,left:(lim.mi-p.dist)/p.wk})).sort((a,b)=>a.left-b.left)[0];
+  const D=v=>`${fmtDist(v)} ${distUnit()}`;
+  chartSummary('gearlife',[
+    {n:D(lim.mi),label:lim.own?`your usual limit, from ${lim.n} retired pairs`:'the general figure, until three pairs of yours are retired',col:'#94a3b8'},
+    ...(lim.own?[{n:`${fmtDist(lim.lo)} to ${fmtDist(lim.hi)}`,label:'shortest and longest',col:'#94a3b8'}]:[]),
+  ],(()=>{
+    const range=lim.own?`Your retired pairs went anywhere from ${fmtDist(lim.lo)} to ${D(lim.hi)}, so the line is a middle, not a deadline. `:'';
+    if(!soon)return range+'Nothing in use is on course to reach it.';
+    const name=soon.n.replace(/^Nike /,'');
+    return range+(soon.left<=0?`The ${name} is ${D(soon.dist-lim.mi)} past it and still doing ${D(soon.wk)} a week.`:soon.left<=78?`The ${name} is doing ${D(soon.wk)} a week, so it gets there in about ${soon.left<1.5?'a week':Math.round(soon.left)+' weeks'}.`:`The ${name} is nearest, with well over a year to go.`);
+  })());
 }
 
 function renderGearTimeline(gm,COLORS){
@@ -9971,7 +10110,7 @@ function openActivityModal(id){
     a.max_pwr?{label:'Max power',value:fmtNum(a.max_pwr)+'W'}:null,
     a.cal?{label:'Calories',value:fmtCal(a.cal)+' kcal'}:null,
     (()=>{const sh=routeShape(a);return sh?{label:'Route shape',value:sh.label,title:sh.note}:null;})(),
-    a.score?{label:'Relative Effort',value:fmtNum(a.score)}:null,
+    effort(a)?{label:'Effort',value:fmtNum(effort(a)),title:'Worked out from time and average heart rate, not Strava\u2019s score'}:null,
     a.kudos?{label:'Kudos',value:a.kudos.toLocaleString('en-GB')}:null,
     (typeof a.athletes==='number'&&a.athletes>1)?{label:'Group size',value:a.athletes+' people'}:null,
     a.gear?{label:'Gear',value:escapeHtml(gearLabel(a.gear))}:null,
@@ -11343,8 +11482,9 @@ function renderAll(){
 }
 
 
-let _updatedText = '';
+let _updatedText = '',_updatedIso = null;
 function setUpdatedAt(isoString) {
+  _updatedIso = isoString || null;
   const text = formatUpdatedAt(isoString);
   _updatedText = text;
   const el = document.getElementById('lastUpdated');
@@ -11691,6 +11831,50 @@ async function loadData(forceRefresh = false) {
     clearLoadingState();
   }
 }
+
+// ── KEEPING AN OPEN PAGE CURRENT ──
+// The service refills itself every three hours, but a page only asked when it was opened,
+// so one left open on a desk or brought back from the background showed whatever it first
+// loaded. It asks again on coming back into view, and every quarter of an hour while it is
+// being looked at. Reading is free and asks Strava nothing. Nothing is redrawn unless there
+// is something new, nor over a dialogue, an edit or the story; those wait for the next look.
+const RECHECK_MS=15*60*1000;
+let _askedAt=Date.now(),_rechecking=false,_waiting=null;
+function pageBusy(){
+  const a=document.activeElement;
+  // The map counts: redrawing it goes back to the opening view from wherever you had got to.
+  return reorderOn||activeTab==='map'||!!document.querySelector('.gear-modal-backdrop.open,#rvPlay,dialog[open]')
+    ||!!(a&&a.matches('input:not([type=range]),textarea,select'))||!!(zwiftEditingId||zwiftSaving||Object.keys(zwiftMoving).length);
+}
+async function recheckData(){
+  if(document.visibilityState!=='visible'||_rechecking||_syncPoll||!ALL_DATA.length||!_viewApplied)return;
+  // Something newer is already here and was waiting for the page to be free.
+  if(_waiting&&!pageBusy()){const e=_waiting;_waiting=null;takeEnvelope(e);return;}
+  if(Date.now()-_askedAt<RECHECK_MS)return;
+  _askedAt=Date.now();_rechecking=true;
+  try{
+    const res=await fetch(API_BASE+'/activities');if(!res.ok)return;
+    const e=normaliseEnvelope(await res.json());
+    if(!e.data.length||!e.updatedAt||e.updatedAt===_updatedIso)return;
+    if(pageBusy())_waiting=e;else takeEnvelope(e);
+  }catch(e){/* what is on screen still stands, and the next look asks again */}
+  finally{_rechecking=false;}
+}
+function takeEnvelope(e){
+  noteFresh(ALL_DATA,e.data);
+  const same=JSON.stringify(e.data)===JSON.stringify(ALL_DATA);
+  if(e.hrZones)HR_ZONE_META=e.hrZones;
+  if(e.gearMeta)GEAR_META=e.gearMeta;
+  setUpdatedAt(e.updatedAt);
+  if(same)return;
+  ALL_DATA=e.data;_dataGen++;
+  cacheActivities(e.updatedAt);
+  renderFromData();
+}
+document.addEventListener('visibilitychange',recheckData);
+// Once a minute: the "Updated 5m ago" in the header, which used to be written once and
+// then stay true for ever, and whether it is time to ask again.
+setInterval(()=>{if(document.visibilityState!=='visible')return;if(_updatedIso&&!_syncPoll&&!/offline/.test(document.getElementById('lastUpdated').textContent))setUpdatedAt(_updatedIso);recheckData();},60000);
 
 // Trying again after a failed load is not a refresh from Strava: a device without a key
 // reads again, and only a key holder asks Strava.

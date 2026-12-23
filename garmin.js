@@ -72,6 +72,9 @@ const refused = (err) => err && err.status >= 400 && err.status < 500 && err.sta
 // a few days rather than one; anything older is settled.
 export const GARMIN_RECENT_DAYS = 4;
 const RECENT_ACT_DAYS = 7;
+// After an outage the recent read starts where the last good one ended, up to this many
+// days in one run; a longer gap is closed over the runs that follow.
+export const CATCH_UP_DAYS = 56;
 // Each activity's own record carries what the list does not: your RPE and feel, workout
 // compliance, recovery heart rate. Garmin added the first two around 2021, so there is
 // no point reading further back than that, a request at a time.
@@ -104,6 +107,18 @@ export function windows(from, to, max) {
   return out;
 }
 const maxDay = (a, b) => (a > b ? a : b);
+const minDay = (a, b) => (a < b ? a : b);
+// For a store from before `through` was kept: the day before the first gap of two days or
+// more in the last eight weeks, which is what an outage leaves. One missing day is a watch
+// on a bedside table. Null when there is none, or nothing stored to have a gap in.
+export function firstHole(days, now) {
+  const start = addDays(now, -CATCH_UP_DAYS);
+  if (!Object.keys(days || {}).some((d) => d <= start)) return null;
+  for (let d = start; addDays(d, 1) < addDays(now, -1); d = addDays(d, 1)) {
+    if (!days[d] && !days[addDays(d, 1)]) return addDays(d, -1);
+  }
+  return null;
+}
 
 // Garmin sends a date as 'YYYY-MM-DD', as epoch milliseconds, or as
 // { date, localDate }, and a date-time as an ISO string or epoch milliseconds whose
@@ -468,14 +483,34 @@ export async function refreshGarmin(env, { today, budget = GARMIN_BUDGET } = {})
   const skipped = [];
   try {
     const auth = await newAuth(env);
-    days = mergeDays(days, await pullDays(auth, addDays(now, -(GARMIN_RECENT_DAYS - 1)), now, { sumWin: WINDOW.sleep, skipped }));
-    acts = mergeActs(acts, (await pullActivityPage(auth, addDays(now, -(RECENT_ACT_DAYS - 1)), now, 0)).acts);
+    // `through` is the last day a recent read reached. Reading a fixed four days whatever
+    // had gone before meant that anything longer than a four-day outage was a hole for
+    // good: the history below only ever works backwards from where it started.
+    const usual = addDays(now, -(GARMIN_RECENT_DAYS - 1));
+    const through = back.through || firstHole(days, now);
+    const from = through && through < now ? minDay(usual, addDays(through, -(GARMIN_RECENT_DAYS - 1))) : usual;
+    const to = minDay(now, addDays(from, CATCH_UP_DAYS - 1));
+    days = mergeDays(days, await pullDays(auth, from, to, { sumWin: WINDOW.sleep, skipped }));
+    // Still catching up: the last few days are wanted today regardless.
+    if (to < usual) days = mergeDays(days, await pullDays(auth, usual, now, { sumWin: WINDOW.sleep, skipped }));
+    const actsFrom = minDay(addDays(now, -(RECENT_ACT_DAYS - 1)), addDays(from, -(RECENT_ACT_DAYS - GARMIN_RECENT_DAYS)));
+    for (let page = 0; page < 12; page++) {
+      const got = await pullActivityPage(auth, actsFrom, now, page * ACT_PAGE);
+      acts = mergeActs(acts, got.acts);
+      if (!got.more) break;
+    }
+    back.through = to;
+    if (from < usual) report.caughtUp = { from, to };
 
     // What you said about the last week's activities: a few requests, every run, so a
     // ride's RPE shows the same day.
+    // An activity is usually read within hours, and how it felt is often typed in later. So
+    // one from the last week with no effort rating is asked for again, once a day.
+    const again = (a) => a.det && a.rpe == null && a.start.slice(0, 10) >= addDays(now, -(RECENT_ACT_DAYS - 1)) && a.detOn !== now;
     const detailIds = (from, cap) => Object.entries(acts)
-      .filter(([, a]) => !a.det && a.start && a.start.slice(0, 10) >= from)
-      .sort((x, y) => (x[1].start < y[1].start ? 1 : -1))
+      .filter(([, a]) => a.start && a.start.slice(0, 10) >= from && (!a.det || again(a)))
+      // Never read comes before read again, newest first within each.
+      .sort((x, y) => (x[1].det || 0) - (y[1].det || 0) || (x[1].start < y[1].start ? 1 : -1))
       .slice(0, cap).map(([id]) => id);
     const readDetails = async (ids) => {
       for (const id of ids) {
@@ -486,7 +521,7 @@ export async function refreshGarmin(env, { today, budget = GARMIN_BUDGET } = {})
           const w = workoutName(await garminGet(auth, `/activity-service/activity/${encodeURIComponent(id)}/workouts`));
           if (w) d.workout = w;
         }
-        acts = { ...acts, [id]: { ...acts[id], ...d, det: 1 } };
+        acts = { ...acts, [id]: { ...acts[id], ...d, det: 1, detOn: now } };
         report.details = (report.details || 0) + 1;
       }
     };

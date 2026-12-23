@@ -1580,6 +1580,162 @@ function reviewPrompt(today,seen){
   return null;
 }
 
+/* ── EFFORT ──
+ * One number for how hard a session was: minutes, weighted by how far the average heart
+ * rate sat between resting and maximum (Banister's TRIMP, men's weighting). Strava's own
+ * score was used until its scale fell to about a third on 26 May 2026 and took every
+ * comparison across that date with it. This one is worked out the same way for the whole
+ * history. No heart rate, no effort: nothing is guessed.
+ */
+const EFFORT_REST=50,EFFORT_MAX=190;
+function effortOf(a,max){
+  const hr=a&&a.hr,top=max>EFFORT_REST+60?max:EFFORT_MAX;
+  if(!(hr>EFFORT_REST)||!(a.mt>0))return 0;
+  const h=Math.min(1,(hr-EFFORT_REST)/(top-EFFORT_REST));
+  return a.mt/60*h*.64*Math.exp(1.92*h);
+}
+
+/* ── LEAST SQUARES ──
+ * Coefficients for y on the columns of X, plus the inverse the errors are built from.
+ * Null when the columns cannot be told apart.
+ */
+function leastSquares(X,y){
+  const n=X.length,p=n?X[0].length:0;if(n<=p)return null;
+  const A=Array.from({length:p},(_,i)=>Array.from({length:2*p},(_,j)=>j===p+i?1:0)),c=new Array(p).fill(0);
+  for(let r=0;r<n;r++)for(let i=0;i<p;i++){c[i]+=X[r][i]*y[r];for(let j=0;j<p;j++)A[i][j]+=X[r][i]*X[r][j];}
+  for(let i=0;i<p;i++){
+    let m=i;for(let r=i+1;r<p;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;
+    if(Math.abs(A[m][i])<1e-9)return null;
+    [A[i],A[m]]=[A[m],A[i]];
+    const d=A[i][i];for(let j=0;j<2*p;j++)A[i][j]/=d;
+    for(let r=0;r<p;r++)if(r!==i){const f=A[r][i];if(f)for(let j=0;j<2*p;j++)A[r][j]-=f*A[i][j];}
+  }
+  const inv=A.map(r=>r.slice(p)),b=inv.map(r=>r.reduce((s,v,j)=>s+v*c[j],0));
+  const res=y.map((v,r)=>v-X[r].reduce((s,x,j)=>s+x*b[j],0));
+  return{b,inv,res};
+}
+// The error on coefficient k when activities in the same month are not independent.
+function clusteredSe(X,fit,groups,k){
+  const sums={};
+  X.forEach((row,r)=>{let w=0;for(let j=0;j<row.length;j++)w+=fit.inv[k][j]*row[j];sums[groups[r]]=(sums[groups[r]]||0)+w*fit.res[r];});
+  const g=Object.values(sums);if(g.length<2)return Infinity;
+  return Math.sqrt(g.reduce((s,v)=>s+v*v,0)*g.length/(g.length-1));
+}
+const medianOf=xs=>{if(!xs.length)return null;const s=[...xs].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+
+/* ── PACE AT THE SAME HEART RATE ──
+ * What each half year's runs come to with heart rate, climbing and distance held level.
+ * Pace alone reads easy running as decline, and speed per heartbeat reads it as fitness;
+ * holding the heart rate still is what separates the two. Quarters when the period is too
+ * short for halves. For indoor rides the same sum is done on watts.
+ */
+const steadyRuns=acts=>(acts||[]).filter(a=>typeGroup(a.type)==='Run'&&a.hr>90&&a.hr<200&&a.dist_mi>=2&&a.mt/60/a.dist_mi>5&&a.mt/60/a.dist_mi<14);
+const steadyRides=acts=>(acts||[]).filter(a=>typeGroup(a.type)==='Virtual'&&a.hr>80&&a.hr<200&&a.pwr>0&&a.mt>1200);
+const mPerMin=a=>a.dist_mi*1609.344/(a.mt/60);
+// Fixed, so the figure means the same thing whatever year is on screen.
+const STEADY_BPM=145,STEADY_BPM_POWER=135;
+function sameHeartRate(acts,kind){
+  const power=kind==='power',use=power?steadyRides(acts):steadyRuns(acts);
+  if(use.length<24)return null;
+  const months=new Set(use.map(a=>a.date.slice(0,7))).size,q=months<=18,least=q?6:12;
+  const keyOf=a=>a.date.slice(0,4)+(q?'Q'+Math.ceil(+a.date.slice(5,7)/3):a.date.slice(5,7)<'07'?'H1':'H2');
+  const by={};use.forEach(a=>{(by[keyOf(a)]=by[keyOf(a)]||[]).push(a);});
+  const keys=Object.keys(by).filter(k=>by[k].length>=least).sort();
+  if(keys.length<2)return null;
+  const rows=keys.flatMap(k=>by[k].map(a=>[k,a])),ref=power?STEADY_BPM_POWER:STEADY_BPM;
+  // A normal outing for this person: the figures below are what one would have been.
+  const mid=f=>medianOf(rows.map(r=>f(r[1])));
+  const cov=power?[a=>a.mt/3600]:[a=>(a.elv||0)/a.dist_mi,a=>a.dist_mi],at=cov.map(mid);
+  const X=rows.map(([k,a])=>[...keys.map(x=>x===k?1:0),a.hr-ref,...cov.map((f,i)=>f(a)-at[i])]);
+  const y=rows.map(r=>power?r[1].pwr:mPerMin(r[1])),fit=leastSquares(X,y);
+  if(!fit)return null;
+  const sd=Math.sqrt(fit.res.reduce((s,v)=>s+v*v,0)/fit.res.length),sec=v=>1609.344/v*60,out=power?v=>v:sec;
+  return{power,ref,quarters:q,n:rows.length,rows:keys.map((k,i)=>{
+    const v=fit.b[i],e=1.96*sd/Math.sqrt(by[k].length),raw=medianOf(by[k].map(a=>power?a.pwr:mPerMin(a)));
+    // lo and hi are the slower and faster (or weaker and stronger) ends of what the runs allow.
+    return{key:k,n:by[k].length,v:out(v),lo:out(v-e),hi:out(v+e),raw:out(raw),hr:by[k].reduce((s,a)=>s+a.hr,0)/by[k].length};})};
+}
+
+/* ── DOES RIDING HELP THE RUNNING ──
+ * Run speed at the same heart rate against the weekly hours ridden over the six weeks
+ * before, with running load, climbing, distance, season and year held level. `after` is the
+ * same sum on the six weeks that follow a run. Riding that has not happened yet cannot
+ * have helped, so whatever shows up there is only the sort of time it was.
+ */
+const LINK_DAYS=42;
+function rideRunLink(acts){
+  const runs=steadyRuns(acts);if(runs.length<150)return null;
+  const day=d=>Math.round(Date.parse(d+'T12:00:00Z')/86400000),ride={},run={};
+  acts.forEach(a=>{const g=typeGroup(a.type),to=g==='Run'?run:g==='Ride'||g==='Virtual'?ride:null;if(to){const d=day(a.date);to[d]=(to[d]||0)+(a.mt||0)/3600;}});
+  const week=(h,d,s)=>{let t=0;for(let i=1;i<=LINK_DAYS;i++)t+=h[d+s*i]||0;return t/(LINK_DAYS/7);};
+  const last=Math.max(...acts.map(a=>day(a.date)));
+  const ref=STEADY_BPM;
+  const work=(use,cols)=>{
+    const years=[...new Set(use.map(a=>a.date.slice(0,4)))].sort().slice(1);
+    const X=use.map(a=>{const d=day(a.date),t=2*Math.PI*dayOfYear(a.date)/365;
+      return[1,...cols.map(f=>f(d)),a.hr-ref,a.elv/a.dist_mi,a.dist_mi,Math.sin(t),Math.cos(t),...years.map(y=>a.date.slice(0,4)===y?1:0)];});
+    const y=use.map(mPerMin),fit=leastSquares(X,y);if(!fit)return null;
+    const months=use.map(a=>a.date.slice(0,7)),mean=y.reduce((s,v)=>s+v,0)/y.length;
+    // Seconds a mile quicker for each extra weekly hour, at this person's usual speed.
+    const per=k=>{const s=1609.344*60/(mean*mean),e=1.96*clusteredSe(X,fit,months,k);return{sec:fit.b[k]*s,lo:(fit.b[k]-e)*s,hi:(fit.b[k]+e)*s};};
+    return{X,y,fit,mean,per};
+  };
+  const rideB=d=>week(ride,d,-1),runB=d=>week(run,d,-1),main=work(runs,[rideB,runB]);
+  if(!main)return null;
+  const before=runs.filter(a=>day(a.date)<=last-LINK_DAYS),ahead=before.length>=150?work(before,[d=>week(ride,d,1),rideB,runB]):null;
+  const meanX=main.X.reduce((s,r)=>s+r[1],0)/main.X.length;
+  const points=runs.map((a,i)=>({id:a.id,x:main.X[i][1],y:1609.344*60/(main.mean+main.fit.b[1]*(main.X[i][1]-meanX)+main.fit.res[i])}));
+  const sorted=[...points].sort((a,b)=>a.x-b.x),bins=[];
+  for(let i=0;i<5;i++){const p=sorted.slice(Math.round(i*sorted.length/5),Math.round((i+1)*sorted.length/5));
+    bins.push({x:medianOf(p.map(q=>q.x)),y:medianOf(p.map(q=>q.y)),n:p.length});}
+  return{n:runs.length,ref,ride:main.per(1),run:main.per(2),after:ahead?ahead.per(1):null,points,bins};
+}
+
+/* ── HOW LONG A PAIR LASTS ──
+ * The middle of what this person's own retired pairs did, to the nearest ten miles. Under
+ * three pairs is an anecdote, so the general figure stands until then.
+ */
+const SHOE_LIFE_MI=750,SHOE_MIN_MI=150;
+function shoeLimit(retired){
+  const d=(retired||[]).filter(v=>v>=SHOE_MIN_MI).sort((a,b)=>a-b);
+  return d.length<3?{mi:SHOE_LIFE_MI,n:d.length,own:false}:{mi:Math.round(medianOf(d)/10)*10,n:d.length,own:true,lo:d[0],hi:d[d.length-1]};
+}
+
+/* ── REGULAR ROUTES ──
+ * Outings gathered by the ground they covered. Each is reduced to the 120-metre squares it
+ * passed through; two are the same route when over 60% of the squares either one touched
+ * are shared and the distances agree within 8%. Direction does not matter. Most repeated
+ * first. Each route keeps the squares of its first outing, so it cannot drift.
+ */
+function routeCells(a){
+  const out=new Set(),segs=a.polylines||(a.polyline?[a.polyline]:[]);
+  segs.forEach(seg=>{let pts;try{pts=typeof seg==='string'?decodePolylinePts(seg):seg;}catch(e){return;}
+    for(let i=1;i<(pts||[]).length;i++){
+      const[a1,b1]=pts[i-1],[a2,b2]=pts[i],k=Math.max(1,Math.floor(Math.hypot((a2-a1)*111,(b2-b1)*70)/.06));
+      if(k>400)continue;               // miles with no point between them were not travelled
+      for(let j=0;j<=k;j++)out.add(Math.round((a1+(a2-a1)*j/k)*925)*1e6+Math.round((b1+(b2-b1)*j/k)*583.3));
+    }});
+  return out;
+}
+function regularRoutes(acts,opts){
+  const {min=5,least=2}=opts||{},groups=[];let total=0;
+  (acts||[]).filter(a=>a.dist_mi>=least&&a.mt>0).forEach(a=>{
+    const c=routeCells(a);if(c.size<6)return;
+    total++;let best=null,top=.6;
+    for(const g of groups){
+      if(Math.abs(g.dist-a.dist_mi)/g.dist>.08)continue;
+      const small=Math.min(g.cells.size,c.size),big=Math.max(g.cells.size,c.size);
+      if(small/big<=top)continue;
+      let both=0;const[s,l]=c.size<g.cells.size?[c,g.cells]:[g.cells,c];s.forEach(v=>{if(l.has(v))both++;});
+      const j=both/(c.size+g.cells.size-both);if(j>top){top=j;best=g;}
+    }
+    if(best)best.acts.push(a);else groups.push({cells:c,dist:a.dist_mi,acts:[a]});
+  });
+  const routes=groups.filter(g=>g.acts.length>=min).sort((a,b)=>b.acts.length-a.acts.length)
+    .map(g=>({n:g.acts.length,dist:medianOf(g.acts.map(a=>a.dist_mi)),acts:g.acts,shape:g.acts[g.acts.length-1]}));
+  return{routes,total,covered:routes.reduce((s,r)=>s+r.n,0)};
+}
+
 /* ── TEST HOOKS ──
  * Browser-invisible: `module` is undefined in a classic script, so this whole
  * block is skipped there. In Node it exposes the functions plus a setter for the
@@ -1604,6 +1760,7 @@ if (typeof module !== 'undefined' && module.exports) {
     healthNight,restingHrTrend,hrvRecent,recoveryVerdict,respTrend,healthRange,healthAutoUnit,healthBuckets,nightMinutes,nightClock,sdOf,garminMatch,teLabel,TE_ORDER,
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,FEEL_WORDS,feelWord,rpeWord,
+    effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     localISO,streakUpTo,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     setScope(s){
       if(s.unit!==undefined)unit=s.unit;

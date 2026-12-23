@@ -240,13 +240,13 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 |-----|---------------|
 | Summary | Leads with the present tense — this calendar week's hours (Monday to today) against the same point in your last four weeks, with the rolling 7-day/28-day load chart beside it; then the same week in distance with its own rolling chart and a per-sport split of the week so far; a one-line read across load/year/sport; cumulative distance — or time, or activity count, switchable on the card — against the same day last year; consistency over the last 12 weeks; and a per-sport row. Career totals sit on one line at the bottom. Then activity breakdown, year-by-year table, location pills, top gear and recent activities (see below) |
 | Map | Route heatmap — all GPS routes rendered as semi-transparent polylines on a dark basemap, coloured by sport type — plus **route replay** and **Ground covered** (see below) |
-| Charts | Three sections. **Volume** — training load, cumulative against last year, monthly distance, rolling twelve months, activity mix, elevation. **Intensity** — heart-rate zones, Relative Effort, pace against distance, speed per heartbeat, power, cadence. **Habits** — time of day, moving vs stopped, race day, temperature |
+| Charts | Three sections. **Volume** — training load, cumulative against last year, monthly distance, rolling twelve months, activity mix, elevation. **Intensity** — heart-rate zones, effort, pace against distance, pace at the same heart rate, whether riding helps your running, power, cadence. **Habits** — regular routes, time of day, moving vs stopped, race day. Training load can count hours or effort |
 | Heatmap | GitHub-style activity calendar, coloured by the sport you spent most time on each day, with every prior year listed beneath |
 | Records | A hero row of records that stand clear, then per-sport tables with a Standing column, then all-time totals (see below) |
 | Mex | Mex score — the ladder of whole-unit distance buckets, the first gap, which gaps are worth most, and the distance distribution the ladder reduces to a yes/no (see below) |
 | Eddington | Eddington number — the curve the figure comes from, what each of the next five steps actually costs in qualifying days, each year counted on its own, and a per-sport breakdown. Switchable between counting by day and by activity (see below) |
 | Social | One count of who you train with, the named partners as a table, and the solo-vs-company chart (see below). Anyone you have not been out with in the last six weeks — Occasional and Lapsed alike — is folded into one collapsed group at the foot of the table, so the people you actually train with are not pushed off the screen by a long tail. The group opens by itself when nobody is current, and remembers its state across re-renders |
-| Gear | Bike and shoe mileage, shelved by kind, with a wear bar on shoes (see below) |
+| Gear | Bike and shoe mileage, shelved by kind, with each pair's life drawn out and a wear bar held to the pairs you have already retired (see below) |
 | Activity Log | Searchable, sortable full activity table — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
 | Zwift Routes | Live two-way view of the "Zwift Routes" Notion database, grouped by map. Route catalog (name, map, distance, elevation, links) is read-only, managed in Notion; Status/Date completed/Time can be edited from the app and are written straight back to Notion |
 | Year in Review | Any year as a set of cards: played as a story, or saved as Instagram pictures (see **Year in review**) |
@@ -339,6 +339,11 @@ list from Strava counts as an answer. A rate-limit message used to be read as th
 history, which could save an empty one over both. The fallback copy is read only when a refresh fails, and the response then
 carries `X-Cache: STALE` rather than `HIT` or `MISS`. Only a Worker that has never
 completed a single refresh can now fail the request.
+
+**An open page keeps itself current** (`recheckData`): it asks `/activities` again when it
+comes back into view, and every fifteen minutes while it is being looked at. That reads the
+cache and costs Strava nothing. It redraws only if something changed, and waits if a window,
+the story, an edit or the map is open. ↻ is still the only thing that makes the Worker pull.
 
 The scheduled refresh does **not** regenerate the AI summary. The dashboard no longer
 renders it, so regenerating it on every scheduled run would be paying Workers AI for output nobody
@@ -485,7 +490,7 @@ the floor, and three more have been added since; they are kept now:
 | `wtype` | `workout_type` — 1 = race (run), 11 = race (ride) | The Log's RACE marker |
 | `np` | `weighted_average_watts` | Charts → Power trend |
 | `pwr_real` | `device_watts` — true only for a real power meter, false for Strava's estimate | Lets the power chart say whether its numbers were measured or modelled |
-| `temp` | `average_temp` — degrees C, from the recording device's own thermometer | Charts → the weather chart; the activity modal. **Empty wherever the device has no sensor**, which is most phone-recorded activities, so the chart states its own coverage rather than implying the gap is a temperature of zero. `0 °C` is a real reading, which is why this uses an explicit null check instead of the usual `\|\| null` idiom |
+| `temp` | `average_temp` — degrees C, from the recording device's own thermometer | The activity modal, and the year in review's coldest and hottest. **Empty wherever the device has no sensor**, which is most phone-recorded activities. It had a chart of its own until December 2026, which showed only that summer is warmer than winter. `0 °C` is a real reading, which is why this uses an explicit null check instead of the usual `\|\| null` idiom |
 
 These only appear on activities cached **after** the change. Anything relying on
 them checks for the field's presence and says so on screen rather than reporting
@@ -601,12 +606,16 @@ period you have used it over, not a count up to today. It sits on its own line, 
 value right like the wear row, because two `dd/mm/yyyy` dates and the words "In service" do not
 fit across a 200px card.
 
-**The wear bar** tracks shoes against **750 miles**, over the pair's whole life whatever year
-or sport the header is on, and keeps counting past 100%. The usual guidance is 300–500; 750 is
-nearer what these pairs actually do, and the bar names the number it is holding them to
-rather than implying a measurement. It follows the *shoe*, not the sport: walking miles wear
-a midsole too, so a pair mostly walked in still gets a bar. Bikes and everything else get a
-usage rate instead — a made-up chain interval dressed up as a forecast is worse than no
+**The wear bar** tracks running shoes over the pair's whole life, whatever year or sport the
+header is on, and keeps counting past 100%. What it holds them to is **the median distance of
+the pairs you have already retired** (`shoeLimit`, to the nearest ten miles), once there are
+three that passed 150 miles; before that it is 750, and the bar says which it is using. A pair
+given up on early is not a life, which is what the 150 is for. Retiring a pair on Strava is
+therefore what teaches it. **Shoe life**, at the top of the gear charts, draws every pair
+against that line: the spread is wide (588 to 1,511 miles when this was written), so the limit
+is a middle and not a deadline. It follows the *shoe*, not the sport: walking miles wear
+a midsole too, so a pair mostly walked in still gets a bar. Boots, wellies and work shoes
+(`isRunningShoe`), bikes and everything else get a usage rate instead — a made-up chain interval dressed up as a forecast is worse than no
 forecast. The bar is green, amber then red by how far through the life it is, deliberately
 *not* the sport colour: `groupColor('Run')` is red, so a brand-new pair would have come out
 the same red as a worn-out one.
@@ -1156,9 +1165,19 @@ The **7-day line is deliberately left alone.** It is the "what have I just done"
 it is supposed to react; smoothing both would leave nothing to read the smooth one
 against.
 
-It counts **moving time, not Relative Effort**. `score` only exists on activities with
-heart-rate data, and a load chart that silently drops a third of your training is worse
-than no load chart.
+It counts **moving time** unless you ask it for **effort**. The Hours / Effort control on the
+Summary's first card (and on Charts → Training load; they are one setting,
+`fitness_hero_measure_v1`) changes the figure, the sentence and both charts together. Hours is
+the default because every activity has them: effort needs a heart rate, which most walks do
+not have. When the two disagree by fifteen points or more against your usual, the sentence
+says so whichever is showing, since that is the case neither tells you alone.
+
+**Effort** (`effortOf`) is Banister's training impulse: minutes × heart-rate reserve ×
+0.64e^(1.92 × reserve), so an hour hard counts for several easy ones. The resting rate is a
+constant 50, not Garmin's: Garmin's is admin-only, and a figure on a public page cannot move
+with it. It made no difference worth having in any case (between 45 and 60 it correlates with
+Strava's old scores at 0.90 throughout). Strava's own `score` is no longer shown anywhere: it
+arrives late, is missing on some activities, and cannot be recomputed for the ones it misses.
 
 Days before the visible window still count towards a 28-day average that reaches back
 over its edge, so the first plotted point is a real average rather than a ramp up from
@@ -1391,19 +1410,37 @@ marathon cannot move it. Quicker is higher, matching every other pace axis in th
 
 ---
 
-## Speed per heartbeat
+## Pace at the same heart rate
 
-Metres covered per beat: speed divided by heart rate, for the **single sport with the
-most heart-rate data in the current filter** — a ride and a run are not on one scale, and
-averaging them produces a number describing neither. The subtitle says which sport it
-picked.
+Pace alone cannot separate getting fitter from trying harder on the day. This card
+(`sameHeartRate`, panel `eff`) fits speed against heart rate, distance and climbing per mile,
+with a step for every half-year, and reports each half-year's pace **at 145 bpm over a usual
+distance on usual hills**. Under eighteen months it goes by quarters. Runs only, unless the
+header is on a cycling sport with a power meter, when it is watts at 135 bpm. The bar is the
+95% interval, clustered by month because runs in one month are not independent; the faint
+line is the plain average pace, and the gap between them is the point of the chart.
 
-Pace alone cannot separate getting fitter from trying harder on the day. This controls
-for effort, so a line that climbs is a genuine improvement.
+It replaced *speed per heartbeat*, which divided one by the other and so counted a hilly route
+or a longer run as a loss of fitness.
 
-Plotted as a rolling average over the raw monthly points, because metres per beat falls
-in summer heat and rises in the cold: a raw monthly line is mostly that seasonal cycle,
-and the first version was an unreadable sawtooth with the trend buried inside it.
+### Does riding help your running?
+
+`rideRunLink` asks whether runs that follow six heavy weeks of riding are faster at the same
+heart rate than runs that follow six light ones, with running volume, season, year, distance
+and hills all held equal. It also does the same sum with the riding of the six weeks
+**after** each run. Riding you have not done yet cannot have helped, so whatever that finds
+is not training, it is that fit months have more of everything in them. Both figures are on
+the card, and the second is there to be subtracted from the first.
+
+Needs 150 runs with a heart rate. Always all time and always runs, whatever the header says.
+
+### Regular routes
+
+`regularRoutes` puts together outings that covered the same ground: every track becomes the
+set of 110-metre squares it passed through, and two are one route when their squares overlap
+by 62% and their distances agree within 12%. So direction does not matter, nor does which
+gate you left by. Five outings make a route. Each tile shows its shape without a map and
+every outing as a dot, by date and pace; a dot opens that activity.
 
 ---
 
@@ -1561,7 +1598,7 @@ the plot, then one plain-English line saying what the shape *means*.
 nothing to say leaves no gap.
 
 Applied to Monthly distance, Elevation, Activity mix (chips only — the donut is
-its own verdict), Relative Effort and When you train. **Deliberately not** applied
+its own verdict), Effort and When you train. **Deliberately not** applied
 to Calories or Year-over-Year: a chip reading "total calories" under a chart of
 monthly calories is the axis restated, and the verdict would have to be invented.
 A chart earns these only when there is something true and non-obvious to say.
@@ -1848,11 +1885,22 @@ activity is that activity's own date.
 
 **How far back.** Everything Garmin holds, back to 1 January 2013 (`GARMIN_FLOOR`). The free
 Workers plan allows 50 subrequests a run, so each run spends at most 40 (`GARMIN_BUDGET`):
-first the token, the last four days and the last week of activities, then the daily
+first the token, the last four days and the last week of activities (or back to wherever
+the last good read got to, see below), then the daily
 backfill a year at a time (about 27 requests a year, newest first), and only once that
 reaches 2013 the activity backfill, a month at a time. Progress is kept in KV, so a run
 picks up where the last stopped. At eight runs a day the whole history lands in about two
 to three days; each `GET /health?refresh=1` (admin) runs an extra pass.
+
+**After an outage.** `backfill.through` is the last day a recent read reached, and the next
+one starts from there, so a run that fails for a week costs nothing but the wait. It takes up
+to eight weeks in one go (`CATCH_UP_DAYS`) and carries on next run past that, always reading
+the last four days as well. A store from before this was kept is searched once for a hole of
+two days or more in the last eight weeks (`firstHole`). Until December 2026 it read four days
+whatever had gone before, so anything longer than that was missing for good.
+
+**A rating typed in late.** Each activity's own record is read once, usually within hours. One
+from the last week that still has no RPE is asked for again once a day.
 
 **When Garmin refuses part of it.** Some accounts answer 400 to a request reaching back
 before they existed. A refusal like that (a 4xx other than 401 and 429) is about the
@@ -2156,8 +2204,8 @@ metric. As a run it asks "how wide is your training day", which is a fair questi
 
 #### Grit index
 
-Share of distance done below 5 °C or above 25 °C. `temp` currently feeds one chart in Habits
-and nothing else.
+Share of distance done below 5 °C or above 25 °C. `temp` currently feeds the activity window
+and the year in review, and nothing else.
 
 **Weakness:** you cannot choose the weather, so it fails test 2 outright. Better as a badge on
 a cold ride than a score on a tab.

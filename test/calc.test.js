@@ -18,7 +18,7 @@ const {
   zwiftYearStats, zwiftYearVerdict, ZW_PACE_MIN_DAYS, zwiftPlanState, parseZwiftTime,
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
-  streakUpTo, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
+  streakUpTo, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope,
 } = calc;
 
@@ -1855,6 +1855,92 @@ describe('yearReview', () => {
 
   it('lists the years newest first', () => {
     expect(reviewYears(acts)).toEqual(['2026', '2025', '2024']);
+  });
+});
+
+describe('effort from heart rate', () => {
+  it('counts an hour hard for several times an hour easy, and nothing without a heart rate', () => {
+    const easy = effortOf({ hr: 110, mt: 3600 }, 185), hard = effortOf({ hr: 165, mt: 3600 }, 185);
+    expect(hard / easy).toBeGreaterThan(3);
+    expect(effortOf({ hr: 145, mt: 7200 }, 185)).toBeCloseTo(2 * effortOf({ hr: 145, mt: 3600 }, 185), 6);
+    expect(effortOf({ hr: 0, mt: 3600 }, 185)).toBe(0);
+    expect(effortOf({ hr: 45, mt: 3600 }, 185)).toBe(0);
+    expect(effortOf({ hr: 145 }, 185)).toBe(0);
+  });
+  it('is Banister\'s sum, and stands up without a maximum', () => {
+    const h = (145 - 50) / (185 - 50);
+    expect(effortOf({ hr: 145, mt: 3600 }, 185)).toBeCloseTo(60 * h * 0.64 * Math.exp(1.92 * h), 6);
+    expect(effortOf({ hr: 145, mt: 3600 }, null)).toBe(effortOf({ hr: 145, mt: 3600 }, 190));
+  });
+});
+
+describe('pace at the same heart rate, and what riding does for it', () => {
+  // Runs whose speed is known exactly: 200 m/min at 145 bpm, plus what each thing is worth.
+  const iso = (i) => new Date(Date.UTC(2023, 0, 1) + i * 86400000).toISOString().slice(0, 10);
+  const wob = (i, k) => Math.sin(i * k) * 0.5 + Math.sin(i * k * 1.7 + 1) * 0.5;
+  const run = (i, date, speed, hr) => { const dist_mi = 5 + 2 * wob(i, 1.3), elv = dist_mi * (50 + 30 * wob(i, 2.1)); const v = speed + (hr - 145) * 1.2 - (elv / dist_mi - 50) * 0.1; return { id: 'r' + i, date, type: 'Run', dist_mi, elv, hr, mt: dist_mi * 1609.344 / v * 60 }; };
+
+  it('solves a sum it knows the answer to, and refuses one it cannot', () => {
+    const X = [[1, 0], [1, 1], [1, 2], [1, 5]];
+    const { b } = leastSquares(X, X.map((r) => 3 + 2 * r[1]));
+    expect(b[0]).toBeCloseTo(3, 9); expect(b[1]).toBeCloseTo(2, 9);
+    expect(leastSquares([[1, 2], [1, 2], [1, 2]], [1, 2, 3])).toBeNull();
+  });
+  it('sees fitness gained under easier running, which pace alone calls slower', () => {
+    const acts = Array.from({ length: 240 }, (_, i) => { const late = i >= 120; return run(i, iso(i * 3), late ? 206 : 200, (late ? 132 : 150) + 6 * wob(i, 0.9)); });
+    const r = sameHeartRate(acts), a = r.rows[0], z = r.rows[r.rows.length - 1];
+    expect(r).toMatchObject({ ref: 145, power: false, quarters: false });
+    expect(1609.344 * 60 / a.v).toBeCloseTo(1609.344 * 60 / a.v, 6);
+    expect(z.v).toBeLessThan(a.v);                  // faster at the same heart rate
+    expect(z.raw).toBeGreaterThan(a.raw);           // slower on the clock
+    expect(z.hi).toBeLessThan(z.v); expect(z.lo).toBeGreaterThan(z.v);
+  });
+  it('goes by quarters inside a year, and says nothing on too few runs', () => {
+    const acts = Array.from({ length: 80 }, (_, i) => run(i, iso(i * 4), 200, 145 + 6 * wob(i, 0.9)));
+    expect(sameHeartRate(acts.slice(0, 70)).rows.map((r) => r.key).slice(0, 2)).toEqual(['2023Q1', '2023Q2']);
+    expect(sameHeartRate(acts.slice(0, 10))).toBeNull();
+    expect(sameHeartRate([])).toBeNull();
+  });
+  it('finds what riding was worth when it was worth something, and does not find it afterwards', () => {
+    const acts = [];
+    const hours = (w) => 4 + 3 * Math.sin(w * 0.9) + 2 * Math.sin(w * 2.3 + 1);
+    for (let w = 0; w < 156; w++) acts.push({ id: 'b' + w, date: iso(w * 7), type: 'Ride', mt: Math.max(0, hours(w)) * 3600, dist_mi: 10, elv: 0 });
+    for (let i = 0; i < 480; i++) {
+      const day = 60 + i * 2; let h = 0;
+      for (let w = 0; w < 156; w++) { const d = day - w * 7; if (d >= 1 && d <= 42) h += Math.max(0, hours(w)); }
+      acts.push(run(i, iso(day), 195 + 2 * (h / 6), 145 + 6 * wob(i, 0.9)));
+    }
+    const L = rideRunLink(acts), per = 1609.344 * 60 / (205 * 205) * 2;
+    expect(L.ride.sec).toBeCloseTo(per, 0);
+    expect(L.ride.lo).toBeGreaterThan(0);
+    expect(Math.abs(L.after.sec)).toBeLessThan(L.ride.sec / 4);
+    expect(L.points).toHaveLength(480);
+    expect(L.bins[4].y).toBeLessThan(L.bins[0].y);
+    expect(rideRunLink(acts.slice(0, 200))).toBeNull();
+  });
+});
+
+describe('shoes and regular routes', () => {
+  it('takes a pair\'s life from the ones already retired, and the general figure until there are three', () => {
+    expect(shoeLimit([588, 679, 722, 746, 947, 1030, 1305, 1511])).toEqual({ mi: 850, n: 8, own: true, lo: 588, hi: 1511 });
+    expect(shoeLimit([900, 1000])).toMatchObject({ mi: 750, own: false });
+    expect(shoeLimit([900, 1000, 12, 40])).toMatchObject({ own: false });      // a pair given up on is not a life
+    expect(shoeLimit()).toMatchObject({ mi: 750, own: false });
+  });
+  const line = (pts) => pts.map(([a, b]) => [53.8 + a / 111, -2.6 + b / 70]);
+  const loop = [[0, 0], [1, 0], [1, 1.5], [0, 1.5], [0, 0]], other = [[0, 0], [-1, 0], [-1, -1.5], [0, -1.5], [0, 0]];
+  const go = (id, pts, dist_mi = 3.1) => ({ id, date: '2026-01-01', type: 'Run', dist_mi, mt: 1500, polylines: [line(pts)] });
+  it('puts the same loop together whichever way round, and keeps a different one apart', () => {
+    const acts = [0, 1, 2, 3, 4].map((i) => go('a' + i, i % 2 ? loop : [...loop].reverse())).concat([0, 1, 2, 3, 4, 5].map((i) => go('b' + i, other)), go('once', [[0, 0], [3, 3]]));
+    const r = regularRoutes(acts);
+    expect(r.routes.map((x) => x.n)).toEqual([6, 5]);
+    expect(r).toMatchObject({ total: 12, covered: 11 });
+    expect(r.routes[1].shape.id).toBe('a4');
+  });
+  it('wants the distances to agree too, and does not count a train ride as ground covered', () => {
+    const twice = [0, 1, 2, 3, 4].map((i) => go('a' + i, loop)).concat([0, 1, 2, 3].map((i) => go('t' + i, loop, 6.2)));
+    expect(regularRoutes(twice).routes.map((x) => x.n)).toEqual([5]);
+    expect(routeCells(go('x', [[0, 0], [1, 0], [60, 0], [61, 0]])).size).toBeLessThan(30);
   });
 });
 

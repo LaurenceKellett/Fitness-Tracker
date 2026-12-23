@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   windows, addDays, fromSummaries, fromSleep, fromHrv, fromActivities, mergeDays, refreshGarmin,
-  dayOf, wallOf, GARMIN_KV, GARMIN_ACTS_KV, GARMIN_FLOOR, GARMIN_BUDGET,
+  dayOf, wallOf, GARMIN_KV, GARMIN_ACTS_KV, GARMIN_FLOOR, GARMIN_BUDGET, firstHole,
   PC_SECS, inputOf, fromDetail, workoutName, mergeActs, DETAIL_FLOOR,
 } from '../garmin.js';
 import worker from '../worker.js';
@@ -213,6 +213,77 @@ describe('refreshing from Garmin', () => {
     expect(calls.filter((c) => c.method === 'GET')).toHaveLength(4);
     expect(calls.find((c) => c.u.includes('dailysummaries')).u).toContain('startDate=2026-10-21');
     expect(kv.puts.length).toBe(before);
+  });
+
+  it('closes the gap an outage left, then goes back to the last few days', async () => {
+    const done = { daily: GARMIN_FLOOR, acts: GARMIN_FLOOR, actsPage: 0 };
+    // The last good read was the 5th; nineteen days went by.
+    const kv = fakeKV({ [GARMIN_KV]: JSON.stringify({ days: { '2026-10-05': { steps: 1 } }, backfill: { ...done, through: '2026-10-05' } }) });
+    let calls = garmin();
+    const r = await refreshGarmin(env(kv), { today: '2026-10-24' });
+    expect(calls.find((c) => c.u.includes('dailysummaries')).u).toContain('startDate=2026-10-02');
+    expect(calls.find((c) => c.u.includes('/activities/search/')).u).toContain('startDate=2026-09-29');
+    expect(r.caughtUp).toEqual({ from: '2026-10-02', to: '2026-10-24' });
+    expect(JSON.parse(kv.m.get(GARMIN_KV)).backfill.through).toBe('2026-10-24');
+    calls = garmin();
+    expect((await refreshGarmin(env(kv), { today: '2026-10-24' })).caughtUp).toBeUndefined();
+    expect(calls.find((c) => c.u.includes('dailysummaries')).u).toContain('startDate=2026-10-21');
+  });
+
+  it('closes a gap longer than one run may read over several, and still has today\'s numbers', async () => {
+    const kv = fakeKV({ [GARMIN_KV]: JSON.stringify({ days: {}, backfill: { daily: GARMIN_FLOOR, acts: GARMIN_FLOOR, actsPage: 0, through: '2026-05-01' } }) });
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      const calls = garmin();
+      await refreshGarmin(env(kv), { today: '2026-10-24' });
+      expect(calls.filter((c) => c.method === 'GET').length).toBeLessThanOrEqual(GARMIN_BUDGET);
+      expect(calls.some((c) => c.u.includes('dailysummaries') && c.u.includes('endDate=2026-10-24'))).toBe(true);
+      seen.push(JSON.parse(kv.m.get(GARMIN_KV)).backfill.through);
+    }
+    expect([...seen].sort()).toEqual(seen);
+    expect(seen[seen.length - 1]).toBe('2026-10-24');
+  });
+
+  it('does not move on when the recent read fails', async () => {
+    const kv = fakeKV({ [GARMIN_KV]: JSON.stringify({ days: {}, backfill: { daily: GARMIN_FLOOR, acts: GARMIN_FLOOR, actsPage: 0, through: '2026-10-10' } }) });
+    globalThis.fetch = vi.fn(async (url) => (String(url).includes('/personal-api-key/token') ? new Response('eyJ.token.sig') : json({}, 500)));
+    await expect(refreshGarmin(env(kv), { today: '2026-10-24' })).rejects.toThrow();
+    expect(JSON.parse(kv.m.get(GARMIN_KV)).backfill.through).toBe('2026-10-10');
+  });
+
+  it('finds the hole an earlier outage left, and not a single day without the watch', () => {
+    const days = {};
+    for (let d = '2026-08-01'; d <= '2026-10-24'; d = addDays(d, 1)) days[d] = { steps: 1 };
+    delete days['2026-09-03'];
+    expect(firstHole(days, '2026-10-24')).toBeNull();
+    ['2026-10-01', '2026-10-02', '2026-10-03'].forEach((d) => delete days[d]);
+    expect(firstHole(days, '2026-10-24')).toBe('2026-09-30');
+    expect(firstHole({}, '2026-10-24')).toBeNull();
+    expect(firstHole({ '2026-10-20': {} }, '2026-10-24')).toBeNull();          // a store that has only just begun
+  });
+
+  it('asks again, once a day, about a recent activity with no effort rating', async () => {
+    const kv = fakeKV({ [GARMIN_KV]: JSON.stringify({ days: {}, backfill: { daily: GARMIN_FLOOR, acts: GARMIN_FLOOR, actsPage: 0 } }) });
+    let rpe = null, asked = 0;
+    globalThis.fetch = vi.fn(async (url) => {
+      const u = String(url);
+      if (u.includes('/personal-api-key/token')) return new Response('eyJ.token.sig');
+      if (u.includes('/activities/search/activities')) return json([ACT('2026-10-24')]);
+      if (u.endsWith('/activity-service/activity/20261024')) { asked++; return json({ summaryDTO: rpe ? { directWorkoutRpe: rpe } : {} }); }
+      return json({}, 404);
+    });
+    const go = (today) => refreshGarmin({ GARMIN_API: 'k', CACHE: kv }, { today });
+    const got = () => JSON.parse(kv.m.get(GARMIN_ACTS_KV)).acts['20261024'].rpe;
+    await go('2026-10-24'); await go('2026-10-24');
+    expect(asked).toBe(1);
+    rpe = 70;
+    await go('2026-10-25');
+    expect(asked).toBe(2); expect(got()).toBe(7);
+    await go('2026-10-26');
+    expect(asked).toBe(2);                                                       // it has its answer
+    kv.m.set(GARMIN_ACTS_KV, JSON.stringify({ acts: { 20261024: { start: '2026-10-24T07:30:00', det: 1, detOn: '2026-10-24' } } }));
+    await go('2026-11-05');
+    expect(asked).toBe(2);                                                       // and a week on, it is left alone
   });
 
   it('reads what you said about the last week\'s activities each run, and the backlog back to 2021', async () => {
