@@ -1228,6 +1228,11 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .rv-year b{display:block;width:100%;background:var(--explore-bar);transition:background .2s}
 .rv-year.active{color:var(--text);border-color:var(--text)}
 .rv-year.active b{background:var(--accent)}
+.rv-every{flex-basis:96px}
+.rv-every i{width:64px;gap:1px}
+.rv-every b{flex:1;width:auto}
+.rv-each{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:44px 0 18px;padding-top:22px;border-top:1px solid var(--border)}
+.rv-each .rv-p{margin-top:4px}
 .rv-hero{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;align-items:center;margin-bottom:34px}
 .rv-poster,.rv-thumb{outline:1px solid var(--border);display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;position:relative;overflow:hidden}
 .rv-poster canvas,.rv-thumb canvas{display:block;width:100%;height:auto}
@@ -2170,7 +2175,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=b9f62059"></script>
+<script src="calc.js?v=9c86b9fb"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -11382,7 +11387,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=0cd0f4f7';
+const REVIEW_SRC='review.js?v=e12ab2d8';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy

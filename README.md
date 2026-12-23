@@ -249,7 +249,7 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 | Gear | Bike and shoe mileage, shelved by kind, with each pair's life drawn out and a wear bar held to the pairs you have already retired (see below) |
 | Activity Log | Searchable, sortable full activity table — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
 | Zwift Routes | Live two-way view of the "Zwift Routes" Notion database, grouped by map. Route catalog (name, map, distance, elevation, links) is read-only, managed in Notion; Status/Date completed/Time can be edited from the app and are written straight back to Notion |
-| Year in Review | Any year as a set of cards: played as a story, or saved as Instagram pictures (see **Year in review**) |
+| Year in Review | Any year, or every year at once, as a set of cards: played as a story, or saved as Instagram pictures (see **Year in review**) |
 
 ---
 
@@ -1176,8 +1176,9 @@ says so whichever is showing, since that is the case neither tells you alone.
 0.64e^(1.92 × reserve), so an hour hard counts for several easy ones. The resting rate is a
 constant 50, not Garmin's: Garmin's is admin-only, and a figure on a public page cannot move
 with it. It made no difference worth having in any case (between 45 and 60 it correlates with
-Strava's old scores at 0.90 throughout). Strava's own `score` is no longer shown anywhere: it
-arrives late, is missing on some activities, and cannot be recomputed for the ones it misses.
+Strava's old scores at 0.90 throughout). Strava's own `score` is no longer shown anywhere: on
+26 May 2026 its scale fell to about a third for the same effort, which made every comparison
+across that date wrong.
 
 Days before the visible window still count towards a 28-day average that reaches back
 over its edge, so the first plotted point is a real average rather than a ramp up from
@@ -1417,8 +1418,7 @@ Pace alone cannot separate getting fitter from trying harder on the day. This ca
 with a step for every half-year, and reports each half-year's pace **at 145 bpm over a usual
 distance on usual hills**. Under eighteen months it goes by quarters. Runs only, unless the
 header is on a cycling sport with a power meter, when it is watts at 135 bpm. The bar is the
-95% interval, clustered by month because runs in one month are not independent; the faint
-line is the plain average pace, and the gap between them is the point of the chart.
+95% interval from the scatter of that half-year's runs; the faint line is the plain middle pace, and the gap between them is the point of the chart.
 
 It replaced *speed per heartbeat*, which divided one by the other and so counted a hilly route
 or a longer run as a loss of fitness.
@@ -1427,7 +1427,8 @@ or a longer run as a loss of fitness.
 
 `rideRunLink` asks whether runs that follow six heavy weeks of riding are faster at the same
 heart rate than runs that follow six light ones, with running volume, season, year, distance
-and hills all held equal. It also does the same sum with the riding of the six weeks
+and hills all held equal. Its interval is clustered by month, because runs in one month share
+their six weeks. It also does the same sum with the riding of the six weeks
 **after** each run. Riding you have not done yet cannot have helped, so whatever that finds
 is not training, it is that fit months have more of everything in them. Both figures are on
 the card, and the second is there to be subtracted from the first.
@@ -1437,8 +1438,8 @@ Needs 150 runs with a heart rate. Always all time and always runs, whatever the 
 ### Regular routes
 
 `regularRoutes` puts together outings that covered the same ground: every track becomes the
-set of 110-metre squares it passed through, and two are one route when their squares overlap
-by 62% and their distances agree within 12%. So direction does not matter, nor does which
+set of 120-metre squares it passed through, and two are one route when their squares overlap
+by 60% and their distances agree within 8%. So direction does not matter, nor does which
 gate you left by. Five outings make a route. Each tile shows its shape without a map and
 every outing as a dot, by date and pace; a dot opens that activity.
 
@@ -1617,8 +1618,8 @@ One tab, `review.js`, any year with something in it. `yearReview()` in `calc.js`
 every figure once, and the cards, the story and the pictures are the same canvas drawing at
 different moments, so they cannot disagree.
 
-- **Which year.** The header's year. On All time or a rolling window it is this year, except
-  in January, when it is the one that has just finished. An unfinished year says so on every
+- **Which year.** The header's year. All time is every year at once (below). On a rolling
+  window it is this year, except in January, when it is the one that has just finished. An unfinished year says so on every
   card and is compared with last year *to the same day*.
 - **A card exists only if there is something behind it.** No records, no records card. "Your
   10th biggest year of 10" is not said: only the top three places are.
@@ -1626,6 +1627,18 @@ different moments, so they cannot disagree.
 - **A run of days counts from where it began** (`streakUpTo`), not from 1 January. One that
   was already going when the year started takes the Days card, because a year's own longest
   streak can never be more than the year.
+- **A first is not a record.** `reviewFirsts` lists the first time for anything: a sport, a
+  distance (100 km, 100 miles, 5 km up to the marathon) or a climb. One outing takes the
+  longest it earned, and is not then also listed as the longest ride. A year with a handful
+  of firsts and records between them has one card for both.
+- **Your usual** (`reviewLoop`) is the way round gone most, from five times up, every outing
+  laid over the last. It uses the same matching as Regular routes.
+- **For the same effort** is `sameHeartRate` a year at a time. "About level" means the
+  difference is inside what the scatter of the runs allows.
+- **A thin year fills its space.** Twelve rides are drawn large rather than in a corner, two
+  records have their routes drawn under them, a sport that was 97% of the year is not given a
+  card about the mix.
+- **New ground** leaves Zwift out: it draws lines too, and they are not ground.
 - **The big one** is the longest day out by moving time, with a walk counting for half: a
   day's sightseeing with the watch left running should not beat a hundred-mile ride.
 - **Away from home** gathers activities more than 60 miles from home into places
@@ -1636,7 +1649,8 @@ different moments, so they cannot disagree.
   only if the last 28 days' pace gets there with a quarter to spare. Stop training and it
   offers nothing.
 - **The headline** is the first of a short list that is true: a sport's best year by a
-  quarter or more, then the biggest year, then records, then days (`reviewHeadline`).
+  quarter or more, then the biggest year, a first hundred miles or marathon, a marathon best,
+  records, days, then how it compared with the year before (`reviewHeadline`).
 - **One sport picked in the header** is named on every card, because a picture leaves the
   page and takes no filter with it.
 - **Pictures** are Instagram's Story (1080 × 1920) and Post (1080 × 1350). Everything is laid
@@ -1644,6 +1658,15 @@ different moments, so they cannot disagree.
   Instagram puts its own buttons. A phone gets the share sheet; anything else downloads.
 - **Garmin's card is not a picture.** It needs the admin key, has no save button, and
   `rvBlob` refuses it whatever asks.
+
+**Every year at once.** With the header on All time, or *All years* on the shelf, the cards
+come from `careerReview()` and are mostly a row or a column a year, because what fourteen
+years have to say that one does not is what changed: each year as a barcode, the streak as a
+square a day, the big one of every year, how the sports and the hour of day shifted, where
+each record started and stands, and everywhere away from home by true bearing and distance.
+Below them is **one picture a year**, the closing card of each, oldest first: they save
+together, and Instagram takes twenty in a post. A year with nothing in it keeps its place in
+the columns and is not counted in "14 years".
 
 **The card on the Summary.** From 15 December it says how much of the year is left, and
 through January that the finished one is ready (`reviewPrompt`). Only on a device with the

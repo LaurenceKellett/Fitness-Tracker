@@ -753,6 +753,25 @@ async function main() {
       assert((await page.evaluate(() => document.body.style.overflow)) !== 'hidden', 'the page is still locked');
     });
 
+    await check('on All time it is every year at once, with a picture for each', async () => {
+      await page.evaluate(() => { document.querySelector('#tab-review .rv-every').click(); });
+      await page.waitForFunction(() => { const t = document.getElementById('tab-review'); return t._made && t._made.r.all && t.querySelector('.rv-grid-years'); }, null, { timeout: 9000 });
+      const r = await page.evaluate(async () => {
+        const t = document.getElementById('tab-review'), m = t._made, sum = m.r.years.reduce((s, y) => s + y.n, 0), out = [];
+        for (let i = 0; i < m.cards.length; i++) out.push((await rvBlob(m, i, 'story')).size > 5000);
+        const fin = await createImageBitmap(await rvBlob(rvFinale(t, m.r.to), 0, 'post')), files = await rvFile(m, 0, 'post');
+        return { scope: activeYear, n: sum, all: ALL_DATA.length, keys: m.cards.map((c) => c.key), alts: m.cards.every((c) => c.alt && !/undefined|NaN|null/.test(c.alt)), drawn: out.every(Boolean), years: t.querySelectorAll('[data-rv-year]').length, want: new Set(ALL_DATA.map((a) => a.date.slice(0, 4))).size, fin: [fin.width, fin.height], name: files.name };
+      });
+      assert(r.scope === 'All' && r.n === r.all, JSON.stringify(r));
+      assert(['cover', 'distance', 'hours', 'loop', 'finale'].every((k) => r.keys.includes(k)), `cards are ${r.keys}`);
+      assert(r.alts && r.drawn && r.years === r.want && String(r.fin) === '1080,1350' && /^all-years-01-cover/.test(r.name), JSON.stringify(r));
+      // Picking a year straight after must not be undone by the slower page behind it.
+      const y = String(new Date().getFullYear() - 1);
+      await page.evaluate((yr) => { _rvHeld.clear(); setYear('All'); setYear(yr); }, y);
+      await page.waitForTimeout(2500);
+      assert(await page.evaluate(() => document.getElementById('tab-review')._made.r.year) === y, 'the all-years page came back over the year picked after it');
+    });
+
     await check('its pictures are the two sizes Instagram takes, and never hold Garmin data', async () => {
       const sizes = await page.evaluate(async () => {
         const m = document.getElementById('tab-review')._made, out = {};

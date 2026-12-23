@@ -18,7 +18,7 @@ const {
   zwiftYearStats, zwiftYearVerdict, ZW_PACE_MIN_DAYS, zwiftPlanState, parseZwiftTime,
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
-  streakUpTo, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
+  streakUpTo, careerReview, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope,
 } = calc;
 
@@ -1890,7 +1890,6 @@ describe('pace at the same heart rate, and what riding does for it', () => {
     const acts = Array.from({ length: 240 }, (_, i) => { const late = i >= 120; return run(i, iso(i * 3), late ? 206 : 200, (late ? 132 : 150) + 6 * wob(i, 0.9)); });
     const r = sameHeartRate(acts), a = r.rows[0], z = r.rows[r.rows.length - 1];
     expect(r).toMatchObject({ ref: 145, power: false, quarters: false });
-    expect(1609.344 * 60 / a.v).toBeCloseTo(1609.344 * 60 / a.v, 6);
     expect(z.v).toBeLessThan(a.v);                  // faster at the same heart rate
     expect(z.raw).toBeGreaterThan(a.raw);           // slower on the clock
     expect(z.hi).toBeLessThan(z.v); expect(z.lo).toBeGreaterThan(z.v);
@@ -1981,6 +1980,69 @@ describe('what a review makes of a real year', () => {
     expect(r.away.map((p) => [p.n, p.from, p.to])).toEqual([[1, '2026-10-06', '2026-10-06'], [2, '2026-09-27', '2026-09-29']]);
     expect(r.away[0].mi).toBeGreaterThan(r.away[1].mi);
     expect(at(home).away).toEqual([]);
+  });
+});
+
+describe('firsts, and every year at once', () => {
+  const a = (id, date, type, dist_mi, o = {}) => ({ id, date, time: '08:00', name: id, type, dist_mi, mt: dist_mi * 300, elv: 0, ...o });
+  const labels = (r) => r.firsts.map((f) => f.label);
+  const at = (acts, y, u = 'mi') => yearReview(acts, y, { today: '2026-12-20', unit: u });
+
+  it('gives an outing the longest first it earned, and only once', () => {
+    const acts = [a('old', '2024-05-01', 'Ride', 40), a('ton', '2025-04-14', 'Ride', 105), a('next', '2025-05-19', 'Ride', 111)];
+    expect(labels(at(acts, '2025'))).toEqual(['First 100-mile ride']);
+    expect(at(acts, '2025').firsts[0].act.id).toBe('ton');
+    expect(at(acts, '2025').headline).toBe('The year of your first hundred miles');
+    expect(labels(at([...acts, a('later', '2026-01-01', 'Ride', 101)], '2026'))).toEqual([]);
+  });
+  it('counts a sport as a first only once there was something before it', () => {
+    const acts = [a('w', '2025-02-01', 'Ride', 5), a('r', '2025-09-05', 'Run', 2), a('s', '2026-06-02', 'Swim', 0.3)];
+    expect(labels(at(acts, '2025'))).toEqual(['First run']);   // the ride began it all, the run did not
+    expect(labels(at(acts, '2026'))).toEqual(['First swim']);
+    expect(labels(careerReview(acts, { today: '2026-12-20', unit: 'mi' }))).toEqual(['First run', 'First swim']);
+  });
+  it('names a climb in the units being read', () => {
+    const acts = [a('w', '2024-02-01', 'Ride', 5), a('hill', '2025-09-05', 'Ride', 40, { elv: 8122 })];
+    expect(labels(at(acts, '2025'))).toEqual(['First 5,000 ft in one go']);
+    expect(labels(at(acts, '2025', 'km'))).toEqual(['First 1,500 m in one go']);
+  });
+  it('says something different about a second whole year without a day off', () => {
+    const acts = [];
+    for (let t = Date.parse('2023-01-01'); t <= Date.parse('2025-12-31'); t += 86400000) { const d = new Date(t).toISOString().slice(0, 10); acts.push(a(d, d, 'Walk', 2, { mt: 2400 })); }
+    acts.unshift(a('big', '2022-06-01', 'Walk', 9, { mt: 4000000 }));
+    expect(at(acts, '2023').headline).toBe('The year you never missed a day');
+    expect(at(acts, '2024').headline).toBe('A second year without a day missed');
+    expect(at(acts, '2025').headline).toBe('A third year without a day missed');
+  });
+  it('keeps a year with nothing in it in its place, and counts only the ones with something', () => {
+    const c = careerReview([a('x', '2022-05-01', 'Ride', 10, { pr_5km: 1500 }), a('y', '2024-05-01', 'Run', 5, { pr_5km: 1400, elv: 100 }), a('z', '2024-05-02', 'Run', 5, { pr_5km: 1450 })], { today: '2024-05-02', unit: 'mi' });
+    expect(c.years.map((y) => [y.y, y.n])).toEqual([['2022', 1], ['2023', 0], ['2024', 2]]);
+    expect([c.used, c.from, c.to, c.mi]).toEqual([2, '2022', '2024', 20]);
+    expect(c.years[1].topHour).toBeNull();
+    expect(c.pbs).toMatchObject([{ label: '5 km', now: 1400, was: 1500, since: '2022', steps: 2 }]);
+    expect(c.streak).toMatchObject({ len: 2, live: true });
+    expect(c.streakDays).toEqual(['Run', 'Run']);
+    expect(c.monthFt).toHaveLength(36); expect(c.monthFt[28]).toBe(100);
+  });
+  it('adds up to the same as its years, and is nothing for one year', () => {
+    const acts = Array.from({ length: 300 }, (_, i) => a('n' + i, new Date(Date.UTC(2023, 0, 1) + i * 3 * 86400000).toISOString().slice(0, 10), ['Ride', 'Run', 'Walk'][i % 3], 1 + i % 9, { elv: i }));
+    const c = careerReview(acts, { today: '2026-12-20', unit: 'mi' });
+    const sum = (k) => c.years.reduce((s, y) => s + y[k], 0);
+    ['n', 'mi', 'sec', 'ft'].forEach((k) => expect(sum(k)).toBeCloseTo(c[k], 6));
+    c.years.forEach((y) => expect(y.mi).toBeCloseTo(at(acts, y.y).mi, 6));
+    expect(careerReview(acts.slice(0, 20), { today: '2026-12-20', unit: 'mi' })).toBeNull();
+    expect(careerReview([], {})).toBeNull();
+  });
+  it('finds the way round gone most, whichever sport it was', () => {
+    const line = (k) => [[[53.8, -2.6], [53.81, -2.6], [53.81, -2.58 + k], [53.8, -2.58 + k], [53.8, -2.6]]];
+    const many = (type, n, k) => Array.from({ length: n }, (_, i) => a(type + k + i, '2026-01-' + String(i + 1).padStart(2, '0'), type, 3, { polylines: line(k) }));
+    expect(reviewLoop([...many('Run', 6, 0), ...many('Walk', 9, 0.05)])).toMatchObject({ g: 'Walk', n: 9, mi: 27 });
+    expect(reviewLoop(many('Run', 4, 0))).toBeNull();
+  });
+  it('gives pace a year at a time when asked', () => {
+    const run = (i, y) => a('p' + y + i, `${y}-0${1 + i % 9}-1${i % 9}`, 'Run', 4 + i % 4, { hr: 140 + i % 11, elv: 100 + 40 * (i % 5), mt: (4 + i % 4) * (y === 2024 ? 480 : 460) });
+    const acts = [2024, 2025].flatMap((y) => Array.from({ length: 30 }, (_, i) => run(i, y)));
+    expect(sameHeartRate(acts, 'run', true).rows.map((r) => r.key)).toEqual(['2024', '2025']);
   });
 });
 
