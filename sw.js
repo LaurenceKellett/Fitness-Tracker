@@ -23,15 +23,16 @@
  *
  * Bump CACHE_VERSION when the shell list changes; activate() drops every older cache.
  */
+// v4: review.js (the Year in Review tab) joins the shell, so it opens offline too.
 // v3: calc.js is requested with a content stamp (calc.js?v=…), and the shell's offline
 // fallback matches it ignoring the query. v2: the app icons changed (the Signal mark).
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const SHELL_CACHE = `fitness-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `fitness-assets-${CACHE_VERSION}`;
 const LIB_CACHE = `fitness-libs-${CACHE_VERSION}`;
 const ALL_CACHES = [SHELL_CACHE, ASSET_CACHE, LIB_CACHE];
 
-const SHELL = ['/', '/index.html', '/calc.js'];
+const SHELL = ['/', '/index.html', '/calc.js', '/review.js'];
 const ASSETS = [
   '/manifest.webmanifest',
   '/icons/icon.svg',

@@ -1365,6 +1365,187 @@ function yearEndProjection(daily,focus,doy,mix){
   };
 }
 
+/* ── YEAR IN REVIEW ──
+ * Everything the review says about a year, worked out once from the whole history, so
+ * the story, the cards on the tab and the saved pictures cannot disagree. Distances are
+ * in miles, climbing in feet and time in seconds, as they arrive; the drawing converts.
+ *
+ * A part that has nothing behind it is null or empty, and the card for it is not made.
+ * `opts.today` decides whether the year is finished. `opts.routes` is the Zwift list,
+ * `opts.days` Garmin's days (admin key only: the caller must not pass them otherwise).
+ */
+const REVIEW_PB=[['pr_1km','1 km',1],['pr_1mi','1 mile',1.609],['pr_5km','5 km',5],['pr_10km','10 km',10],['pr_hm','Half marathon',21.1],['pr_mar','Marathon',42.2]];
+const REVIEW_SPORTS=['Ride','Virtual','Run','Walk','Swim','Other'];
+const EVEREST_FT=29031.7;          // 8,848.86 m, the 2020 survey
+const LEJOG_MI=874;                // Land's End to John o'Groats, the traditional road distance
+const EQUATOR_MI=24901;
+function reviewYears(acts){return [...new Set((acts||[]).map(a=>a.date.slice(0,4)))].sort().reverse();}
+function reviewTotals(acts){
+  const t={n:0,mi:0,sec:0,ft:0,days:0,kudos:0},days=new Set();
+  acts.forEach(a=>{t.n++;t.mi+=a.dist_mi||0;t.sec+=a.mt||0;t.ft+=a.elv||0;t.kudos+=a.kudos||0;days.add(a.date);});
+  t.days=days.size;return t;
+}
+function yearReview(acts,year,opts){
+  opts=opts||{};
+  const today=opts.today||todayISO(),y=String(year);
+  const all=(acts||[]).filter(a=>a&&a.date);
+  const mine=all.filter(a=>a.date.slice(0,4)===y).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  if(!mine.length)return null;
+  const partial=today.slice(0,4)===y&&today.slice(5)<'12-31';
+  const len=daysInYear(y),through=partial?dayOfYear(today):len;
+  const tot=reviewTotals(mine);
+  const best=(list,pick)=>list.reduce((b,a)=>{const v=pick(a);return v!=null&&v>0&&(!b||v>pick(b))?a:b;},null);
+
+  // Every day of the year: which sport filled it, and how much there was.
+  const days=Array.from({length:len},()=>({sec:0,mi:0,g:null,by:{}}));
+  const months=Array.from({length:12},()=>({n:0,mi:0,sec:0,ft:0,by:{}}));
+  const weekFt=new Array(53).fill(0),hours=new Array(24).fill(0),dow=new Array(7).fill(0),by={};
+  mine.forEach(a=>{
+    const g=typeGroup(a.type),d=days[dayOfYear(a.date)-1],m=months[+a.date.slice(5,7)-1];
+    d.sec+=a.mt||0;d.mi+=a.dist_mi||0;d.by[g]=(d.by[g]||0)+(a.mt||0);
+    m.n++;m.mi+=a.dist_mi||0;m.sec+=a.mt||0;m.ft+=a.elv||0;m.by[g]=(m.by[g]||0)+(a.dist_mi||0);
+    weekFt[Math.min(52,Math.floor((dayOfYear(a.date)-1)/7))]+=a.elv||0;
+    if(/^\d\d:/.test(a.time||''))hours[+a.time.slice(0,2)]++;
+    dow[(new Date(a.date+'T12:00:00Z').getUTCDay()+6)%7]++;
+    const s=by[g]||(by[g]={g,n:0,mi:0,sec:0,ft:0});
+    s.n++;s.mi+=a.dist_mi||0;s.sec+=a.mt||0;s.ft+=a.elv||0;
+  });
+  days.forEach(d=>{const k=Object.entries(d.by).sort((a,b)=>b[1]-a[1])[0];d.g=k?k[0]:null;delete d.by;});
+  const sports=Object.values(by).sort((a,b)=>b.sec-a.sec);
+  sports.forEach(s=>{s.share=tot.sec?s.sec/tot.sec:0;});
+
+  // The other years, whole, and last year to the same day when this one is unfinished.
+  const years=reviewYears(all).map(k=>({y:k,...reviewTotals(all.filter(a=>a.date.slice(0,4)===k))}));
+  const place=k=>1+years.filter(o=>o.y!==y&&o[k]>tot[k]).length;
+  const before=String(+y-1),prevActs=all.filter(a=>a.date.slice(0,4)===before&&(!partial||dayOfYear(a.date)<=through));
+  const prev=prevActs.length?reviewTotals(prevActs):null;
+
+  // Outdoors with a line to draw first: the day you will remember is the one on a map.
+  const lines=mine.filter(a=>(a.polylines||[]).length);
+  const epic=best(lines.filter(a=>['Ride','Run','Walk','Swim'].includes(typeGroup(a.type))),a=>a.mt)||best(mine,a=>a.mt);
+  const longest=REVIEW_SPORTS.map(g=>({g,act:best(mine.filter(a=>typeGroup(a.type)===g),a=>a.dist_mi)})).filter(x=>x.act&&x.g!=='Other');
+  const climb=best(mine,a=>a.elv),high=best(mine.filter(a=>typeGroup(a.type)!=='Virtual'),a=>a.elev_hi);
+  const topMonth=months.reduce((b,m,i)=>m.sec>months[b].sec?i:b,0);
+
+  // Temperature is only weather outdoors. Clock times come from the watch, not the sun.
+  const out=mine.filter(a=>a.temp!=null&&!['Virtual','Swim','Other'].includes(typeGroup(a.type)));
+  const cold=out.reduce((b,a)=>!b||a.temp<b.temp?a:b,null),hot=out.reduce((b,a)=>!b||a.temp>b.temp?a:b,null);
+  // Before 3am belongs to the night before, so it is neither early nor late.
+  const timed=mine.filter(a=>/^\d\d:\d\d/.test(a.time||'')&&a.time>='03:00');
+  const early=timed.reduce((b,a)=>!b||a.time<b.time?a:b,null),late=timed.reduce((b,a)=>!b||a.time>b.time?a:b,null);
+
+  // A best counts when the year's fastest beat everything before it. The first ever time
+  // over a distance is a start, not a record, so it needs something to have beaten.
+  const earlier=all.filter(a=>a.date.slice(0,4)<y);
+  const quick=(list,k)=>list.reduce((b,a)=>a[k]>0&&(!b||a[k]<b[k])?a:b,null);
+  const pbs=REVIEW_PB.map(([k,label,km])=>{
+    const now=quick(mine,k),was=quick(earlier,k);
+    return now&&was&&now[k]<was[k]?{k,label,km,now:now[k],was:was[k],act:now}:null;
+  }).filter(Boolean);
+  const furthest=REVIEW_SPORTS.filter(g=>g!=='Other').map(g=>{
+    const now=best(mine.filter(a=>typeGroup(a.type)===g),a=>a.dist_mi),old=best(earlier.filter(a=>typeGroup(a.type)===g),a=>a.dist_mi);
+    return now&&old&&now.dist_mi>old.dist_mi?{g,now:now.dist_mi,was:old.dist_mi,act:now}:null;
+  }).filter(Boolean);
+  const eOf=list=>eddingtonOf(list.map(a=>distIn(a)).sort((a,b)=>b-a));
+  const rides=a=>['Ride','Virtual'].includes(typeGroup(a.type)),runs=a=>typeGroup(a.type)==='Run';
+  const edd=[['riding',rides],['running',runs]].map(([word,f])=>({word,was:eOf(earlier.filter(f)),now:eOf(earlier.concat(mine).filter(f))})).filter(e=>e.now>e.was&&e.was>0);
+
+  const people={};
+  mine.forEach(a=>extractPartners(a.name).forEach(p=>{const k=socCanon(p);(people[k]=people[k]||{name:p,n:0}).n++;}));
+  const gear={};
+  mine.forEach(a=>{if(!a.gear)return;const x=gear[a.gear]=gear[a.gear]||{name:a.gear,n:0,mi:0,sec:0,types:{}};x.n++;x.mi+=a.dist_mi||0;x.sec+=a.mt||0;const g=typeGroup(a.type);x.types[g]=(x.types[g]||0)+1;});
+
+  // A Zwift world is the first map on the row that is not the KOM marker.
+  const zdone=(opts.routes||[]).filter(r=>r.status==='Complete'&&String(r.date_completed||'').slice(0,4)===y);
+  const worlds={};zdone.forEach(r=>{const w=(r.maps||[]).find(m=>m!=='KOM')||'KOM';worlds[w]=(worlds[w]||0)+1;});
+  const zwift=zdone.length?{n:zdone.length,mi:zdone.reduce((s,r)=>s+(r.distance_mi||0),0),ft:zdone.reduce((s,r)=>s+(r.elevation_ft||0),0),
+    worlds:Object.entries(worlds).map(([w,n])=>({w,n})).sort((a,b)=>b.n-a.n),hardest:zdone.reduce((b,r)=>(r.elevation_ft||0)>((b&&b.elevation_ft)||0)?r:b,null)}:null;
+
+  const r={year:y,partial,through,daysLeft:partial?len-through:0,len,...tot,days,activeDays:tot.days,months,topMonth,sports,years,
+    prev,rank:{n:years.length,mi:place('mi'),sec:place('sec'),ft:place('ft'),days:place('days')},
+    streak:recLongestStreak(mine),weekFt,hours,dow,topHour:hours.indexOf(Math.max(...hours)),topDow:dow.indexOf(Math.max(...dow)),
+    epic,longest,climb,high,cold:cold&&hot&&cold!==hot?cold:null,hot:cold&&hot&&cold!==hot?hot:null,early,late,
+    pbs,furthest,edd,people:Object.values(people).sort((a,b)=>b.n-a.n),social:mine.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
+    liked:best(mine,a=>a.kudos),gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),zwift,body:reviewBody(opts.days,y)};
+  r.headline=reviewHeadline(r,all);
+  r.reach=partial?reviewReach(r,mine,today,opts.unit||unit):[];
+  return r;
+}
+// Garmin's year: health data, so the card built on it is never offered as a picture.
+function reviewBody(days,y){
+  const list=Object.entries(days||{}).filter(([d])=>d.slice(0,4)===y).sort((a,b)=>a[0]<b[0]?-1:1).map(([d,v])=>({d,...v}));
+  if(list.length<30)return null;
+  const mean=(xs)=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
+  const steps=list.filter(v=>v.steps>0),slept=list.filter(v=>v.sleepSec>0),rhr=list.filter(v=>v.rhr>0);
+  const top=steps.reduce((b,v)=>!b||v.steps>b.steps?v:b,null);
+  return{steps:steps.reduce((s,v)=>s+v.steps,0),stepDays:steps.length,topSteps:top?{d:top.d,n:top.steps}:null,
+    sleep:slept.length>=30?mean(slept.map(v=>v.sleepSec)):null,nights:slept.length,
+    rhrFrom:rhr.length>=60?mean(rhr.slice(0,30).map(v=>v.rhr)):null,rhrTo:rhr.length>=60?mean(rhr.slice(-30).map(v=>v.rhr)):null};
+}
+/* One line for the year, and it has to be true. A sport counts as the story when it beat
+ * its own best year by a quarter; then the year as a whole; then what changed. */
+function reviewHeadline(r,all){
+  const word={Ride:'riding',Virtual:'riding indoors',Run:'running',Walk:'walking',Swim:'swimming'};
+  const sums={};
+  all.forEach(a=>{const g=typeGroup(a.type),k=a.date.slice(0,4);if(!word[g])return;(sums[g]=sums[g]||{})[k]=(sums[g][k]||0)+(a.mt||0);});
+  const jumps=r.sports.filter(s=>word[s.g]&&s.n>=20).map(s=>{
+    const old=Math.max(0,...Object.entries(sums[s.g]||{}).filter(([k])=>k!==r.year).map(([,v])=>v));
+    return{g:s.g,x:old>3600*5?s.sec/old:0};
+  }).filter(j=>j.x>=1.25).sort((a,b)=>b.x-a.x);
+  if(r.rank.n<2||r.year===r.years[r.years.length-1].y)return 'Where it started';
+  if(jumps.length)return `Your biggest year of ${word[jumps[0].g]} yet`;
+  if(r.rank.sec===1&&r.rank.n>=3)return 'Your biggest year yet';
+  if(r.pbs.length>=3)return 'The year of personal bests';
+  if(r.activeDays/r.through>=.85)return 'The year you hardly missed a day';
+  if(r.prev&&r.prev.sec>0&&r.sec/r.prev.sec>=1.2)return 'A bigger year than the last';
+  if(r.rank.n>=4&&r.rank.sec<=3)return `One of your three biggest years`;
+  return 'The year you kept going';
+}
+/* What is still there to be had before the 31st: the next round number in each total,
+ * kept only if the last 28 days' pace gets there, with a little stretch. */
+function reviewReach(r,mine,today,u){
+  if(!r.daysLeft)return[];
+  const from=isoOf(new Date(today+'T12:00:00').getTime()-27*86400000),lately=mine.filter(a=>a.date>=from&&a.date<=today);
+  const k=u==='km'?1.60934:1,e=u==='km'?.3048:1;
+  const per=pick=>lately.reduce((s,a)=>s+(pick(a)||0),0)/28*r.daysLeft*1.25;
+  const next=(v,steps)=>steps.map(s=>Math.floor(v/s)*s+s).sort((a,b)=>a-b);
+  const rows=[
+    {k:'dist',now:r.mi*k,unit:u==='km'?'km':'miles',steps:[250,500,1000],can:per(a=>a.dist_mi)*k},
+    {k:'climb',now:r.ft*e,unit:u==='km'?'m climbed':'ft climbed',steps:u==='km'?[2500,5000,10000]:[10000,25000,50000],can:per(a=>a.elv)*e},
+    {k:'time',now:r.sec/3600,unit:'hours',steps:[25,50,100],can:per(a=>a.mt)/3600},
+    {k:'days',now:r.activeDays,unit:'active days',steps:[10,25,50],can:Math.min(r.daysLeft,per(()=>0)+new Set(lately.map(a=>a.date)).size/28*r.daysLeft*1.25)},
+    {k:'count',now:r.n,unit:'activities',steps:[25,50,100],can:lately.length/28*r.daysLeft*1.25},
+  ];
+  return rows.map(x=>{
+    // The roundest target in range, so 5,000 beats 4,750 when both can be had.
+    const goal=next(x.now,x.steps).filter(g=>g-x.now<=x.can).pop();
+    return goal&&!(x.k==='days'&&goal>r.len)?{k:x.k,goal,left:Math.max(1,Math.ceil(goal-x.now)),unit:x.unit,ease:(goal-x.now)/Math.max(x.can,1e-6)}:null;
+  }).filter(Boolean).sort((a,b)=>b.goal%1000===0&&a.goal%1000!==0?1:a.ease-b.ease).slice(0,3);
+}
+// Land's End to John o'Groats and Everest: the two yardsticks a British rider already has.
+function reviewDistanceLine(mi){
+  if(mi>=EQUATOR_MI)return `Around the world at the equator ${(mi/EQUATOR_MI).toFixed(1)} times`;
+  const x=mi/LEJOG_MI;
+  if(x>=1.95)return `Land’s End to John o’Groats, ${x.toFixed(1)} times over`;
+  if(x>=1)return 'More than Land’s End to John o’Groats';
+  return `${Math.max(1,Math.round(x*100))}% of the way from Land’s End to John o’Groats`;
+}
+function reviewClimbLine(ft){
+  const x=ft/EVEREST_FT;
+  if(x>=1.95)return `Everest from sea level, ${x.toFixed(1)} times`;
+  if(x>=1)return 'Higher than Everest from sea level';
+  return `${Math.max(1,Math.round(x*100))}% of the way up Everest from sea level`;
+}
+/* When to bring it up. From 15 December the year is nearly written; through January the
+ * finished one is waiting. `seen` holds the last year each was dealt with, so either is
+ * offered until it is played or put away, and never twice. */
+function reviewPrompt(today,seen){
+  const y=+today.slice(0,4),md=today.slice(5);seen=seen||{};
+  if(md>='12-15')return +seen.soon>=y?null:{kind:'soon',year:String(y)};
+  if(md<='01-31')return +seen.ready>=y-1?null:{kind:'ready',year:String(y-1)};
+  return null;
+}
+
 /* ── TEST HOOKS ──
  * Browser-invisible: `module` is undefined in a classic script, so this whole
  * block is skipped there. In Node it exposes the functions plus a setter for the
@@ -1389,6 +1570,7 @@ if (typeof module !== 'undefined' && module.exports) {
     healthNight,restingHrTrend,hrvRecent,recoveryVerdict,respTrend,healthRange,healthAutoUnit,healthBuckets,nightMinutes,nightClock,sdOf,garminMatch,teLabel,TE_ORDER,
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,FEEL_WORDS,feelWord,rpeWord,
+    yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     setScope(s){
       if(s.unit!==undefined)unit=s.unit;
       if(s.activeYear!==undefined)activeYear=s.activeYear;

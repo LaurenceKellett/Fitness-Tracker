@@ -27,8 +27,10 @@ function fixture() {
   const today = new Date();
   const sports = ['Ride', 'VirtualRide', 'Run', 'Walk', 'Swim', 'WeightTraining'];
   const thisYear = String(today.getFullYear());
+  // 25 hours apart, so 420 of them always reach back past the last New Year: at 20 they
+  // covered 350 days, and from mid-December every row fell in the current year.
   for (let i = 0; i < 420; i++) {
-    const d = new Date(today.getTime() - i * 36e5 * 20);
+    const d = new Date(today.getTime() - i * 36e5 * 25);
     const iso = d.toISOString().slice(0, 10);
     // Swimming stopped at the end of last year. It is the case the sport filter has
     // to handle: present across all time, absent from the year you are looking at.
@@ -238,6 +240,15 @@ function serve() {
 const results = [];
 let failed = 0;
 
+// `npm run smoke -- main touch` runs only those parts. Each part opens its own browser
+// context, so they can also be run side by side in separate processes; with no names
+// everything runs, which is what CI does.
+const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch'];
+const ONLY = process.argv.slice(2);
+const unknown = ONLY.filter((p) => !PARTS.includes(p));
+if (unknown.length) { console.error(`No such part: ${unknown.join(', ')}. There is ${PARTS.join(', ')}.`); process.exit(2); }
+const runs = (part) => !ONLY.length || ONLY.includes(part);
+
 async function check(name, fn) {
   try {
     await fn();
@@ -260,7 +271,7 @@ function assert(cond, msg) {
 // Anchor on the path: /activities must be followed by a query string or nothing.
 const ACTIVITIES_ROUTE = /\/activities(\?|$)/;
 
-const TABS = ['summary', 'map', 'charts', 'heatmap', 'records', 'mex', 'eddington', 'social', 'gear', 'log', 'zwift'];
+const TABS = ['summary', 'map', 'charts', 'heatmap', 'records', 'mex', 'eddington', 'social', 'gear', 'log', 'zwift', 'review'];
 
 async function main() {
   const { server, port } = await serve();
@@ -346,7 +357,7 @@ async function main() {
   }
 
   // ── 1. Happy path ───────────────────────────────────────────────────────────
-  {
+  if (runs('main')) {
     const { ctx, page, errors } = await open();
     await page.waitForFunction(() => !document.body.classList.contains('is-loading'), null, { timeout: 20000 });
 
@@ -715,8 +726,66 @@ async function main() {
       assert(tab === 'map', `ArrowRight landed on ${tab}`);
       await page.keyboard.press('End');
       await page.waitForTimeout(300);
-      assert((await page.evaluate(() => activeTab)) === 'zwift', 'End did not reach the last tab');
+      assert((await page.evaluate(() => activeTab)) === 'review', 'End did not reach the last tab');
       await page.evaluate(() => window.setTab('summary'));
+    });
+
+    await check('the year in review makes its cards and plays them', async () => {
+      const year = String(new Date().getFullYear() - 1);
+      await page.evaluate((y) => { window.setTab('review'); window.setYear(y); }, year);
+      await page.waitForFunction((y) => { const t = document.getElementById('tab-review'); return t._made && t._made.r.year === y && t.querySelector('.rv-grid'); }, year, { timeout: 8000 });
+      const made = await page.evaluate(() => {
+        const m = document.getElementById('tab-review')._made;
+        return { keys: m.cards.map((c) => c.key), alts: m.cards.every((c) => !!c.alt), acts: m.r.n, real: ALL_DATA.filter((a) => a.date.startsWith(m.r.year)).length };
+      });
+      assert(['cover', 'distance', 'days', 'finale'].every((k) => made.keys.includes(k)), `cards are ${made.keys}`);
+      assert(made.alts, 'a card has no words for a screen reader');
+      assert(made.acts === made.real, `the review counted ${made.acts} of ${made.real}`);
+      assert(!made.keys.includes('reach'), 'a finished year offers something still to reach');
+      await page.click('#tab-review .rv-main');
+      await page.waitForSelector('#rvPlay');
+      await page.keyboard.press('ArrowRight');
+      assert((await page.evaluate(() => _rvPlay.i)) === 1, 'ArrowRight did not move the story on');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#rvPlay', { state: 'detached', timeout: 2000 });
+      assert((await page.evaluate(() => document.body.style.overflow)) !== 'hidden', 'the page is still locked');
+    });
+
+    await check('its pictures are the two sizes Instagram takes, and never hold Garmin data', async () => {
+      const sizes = await page.evaluate(async () => {
+        const m = document.getElementById('tab-review')._made, out = {};
+        for (const f of ['story', 'post']) { const b = await rvBlob(m, 0, f), i = await createImageBitmap(b); out[f] = [i.width, i.height]; }
+        const priv = { ...m, cards: [{ ...m.cards[0], priv: true }] };
+        out.refused = await rvBlob(priv, 0, 'post').then(() => false, () => true);
+        return out;
+      });
+      assert(String(sizes.story) === '1080,1920' && String(sizes.post) === '1080,1350', JSON.stringify(sizes));
+      assert(sizes.refused, 'a private card was turned into a picture');
+      await page.evaluate(() => { window.setYear('All'); window.setTab('summary'); });
+    });
+
+    await check('the December and January card is for the owner, and is answered once', async () => {
+      const seen = await page.evaluate(async () => {
+        const wait = (f) => new Promise((ok) => { const t0 = Date.now(), go = () => (f() || Date.now() - t0 > 4000 ? ok(f()) : setTimeout(go, 50)); go(); });
+        const el = document.getElementById('rvNudge'), real = window.todayISO, key = localStorage.getItem('fitness_admin_key'), y = new Date().getFullYear();
+        const out = {};
+        window.todayISO = () => `${y}-01-05`;
+        localStorage.removeItem('fitness_admin_key'); localStorage.removeItem('fitness_review_seen');
+        reviewNudge(); await new Promise((r) => setTimeout(r, 200)); out.visitor = el.hidden;
+        localStorage.setItem('fitness_admin_key', 'test-key');
+        reviewNudge(); out.owner = await wait(() => !el.hidden); out.words = el.textContent;
+        el.querySelector('[data-n="away"]').click(); out.gone = el.hidden;
+        _reviewNudged = ''; reviewNudge(); await new Promise((r) => setTimeout(r, 200)); out.stays = el.hidden;
+        window.todayISO = real; localStorage.removeItem('fitness_review_seen');
+        if (key) localStorage.setItem('fitness_admin_key', key); else localStorage.removeItem('fitness_admin_key');
+        // Answered for the rest of the suite, which may itself be running in December.
+        localStorage.setItem('fitness_review_seen', JSON.stringify({ soon: 9999, ready: 9999 })); reviewNudge();
+        return out;
+      });
+      assert(seen.visitor, 'a visitor was shown it');
+      assert(seen.owner, 'the owner was not shown it');
+      assert(new RegExp(String(new Date().getFullYear() - 1)).test(seen.words), `it says ${seen.words}`);
+      assert(seen.gone && seen.stays, 'it came back after being put away');
     });
 
     await check('a modal traps focus and gives it back on close', async () => {
@@ -2356,7 +2425,7 @@ async function main() {
   }
 
   // ── 2. The Worker answers 500 ───────────────────────────────────────────────
-  {
+  if (runs('errors')) {
     const { ctx, page } = await open({ apiStatus: 500, apiBody: { error: 'kv unavailable' } });
     await check('a 500 surfaces an error card instead of hanging on "Syncing…"', async () => {
       await page.waitForSelector('#appError.show', { timeout: 15000 });
@@ -2369,7 +2438,7 @@ async function main() {
   }
 
   // ── 3. A 200 with a malformed envelope ──────────────────────────────────────
-  {
+  if (runs('errors')) {
     const { ctx, page } = await open({ apiBody: { aiSummary: 'oops', updatedAt: 'now' } });
     await check('a 200 with no data array is reported, not thrown into the void', async () => {
       await page.waitForSelector('#appError.show', { timeout: 15000 });
@@ -2379,7 +2448,7 @@ async function main() {
   }
 
   // ── 4. Network failure with nothing cached ──────────────────────────────────
-  {
+  if (runs('errors')) {
     const { ctx, page } = await open({ offline: true });
     await check('a dead network with no cache shows an error rather than a blank page', async () => {
       await page.waitForSelector('#appError.show', { timeout: 15000 });
@@ -2392,7 +2461,7 @@ async function main() {
   // Refreshing, editing a Zwift route and syncing the layout need the Worker's key.
   // The page keeps it once it has been opened with #admin=<key>, and a plain
   // read must not carry it (a custom header on every read would add a preflight).
-  {
+  if (runs('keys')) {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     const page = await ctx.newPage();
     await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
@@ -2442,7 +2511,7 @@ async function main() {
   // ── 4d. Recovery, from Garmin: only with a key the Worker accepts ───────────
   // Health data is asked for only by a device holding a key, shown only when the
   // Worker answers it, and never written to the device.
-  {
+  if (runs('garmin')) {
     const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const healthDays = () => {
       const days = {};
@@ -2567,7 +2636,7 @@ async function main() {
   // controls that would change it. A device the Worker recognises as an admin gets the
   // form. What the Worker says (X-Key-Level) decides, so a revoked key falls back to
   // read-only on its own.
-  {
+  if (runs('zwift')) {
     const open = async (key, level) => {
       const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
       await ctx.addInitScript(([k]) => { try { if (k) localStorage.setItem('fitness_admin_key', k); } catch (e) {} }, [key]);
@@ -2819,7 +2888,7 @@ async function main() {
   }
 
   // ── 5. Network failure with a warm cache ────────────────────────────────────
-  {
+  if (runs('offline')) {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     const page = await ctx.newPage();
     await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
@@ -2900,7 +2969,7 @@ async function main() {
   // listens for mousemove and click will reopen a tooltip a few milliseconds after
   // it was closed. Stopping the click alone is not enough — this is the check that
   // says so.
-  {
+  if (runs('touch')) {
     const { ctx, page, errors } = await open({ viewport: { width: 390, height: 800 }, hasTouch: true });
     const cdp = await ctx.newCDPSession(page);
     const tap = async (x, y) => {
@@ -2978,7 +3047,9 @@ async function main() {
           const r = c.getBoundingClientRect();
           return { x: r.x + r.width / 2, y: r.y + r.height / 2, d: c.dataset.dayTip };
         };
-        return cs.length > 60 ? [pick(cs[10]), pick(cs[60])] : null;
+        // And only days a finger could reach: which week is on screen depends on the date.
+        const seen = cs.filter((c) => { const p = pick(c); return document.elementFromPoint(p.x, p.y) === c; });
+        return seen.length > 4 ? [pick(seen[0]), pick(seen[seen.length - 1])] : null;
       });
       assert(days, 'no calendar days with activities to tap');
       const [d1, d2] = days;
@@ -3005,7 +3076,7 @@ async function main() {
   }
 
   // ── 6. Installability ───────────────────────────────────────────────────────
-  {
+  if (runs('offline')) {
     const { ctx, page } = await open({ skipLibs: true, serviceWorkers: 'allow' });
     await check('the tab and the top left wear the same mark', async () => {
       const readMark = () => page.evaluate(() => {
@@ -3112,6 +3183,7 @@ async function main() {
       });
       assert(cached.includes('/index.html'), `index.html not cached (have ${JSON.stringify(cached)})`);
       assert(cached.includes('/calc.js'), 'calc.js not cached');
+      assert(cached.includes('/review.js'), 'review.js not cached');
       assert(cached.some((p) => p.startsWith('/icons/')), 'no icons cached');
     });
 

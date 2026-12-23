@@ -1202,6 +1202,84 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .mex-sport-chip strong{font-size:13px;font-weight:700}
 .mex-note{font-size:11px;color:var(--text-muted);line-height:1.55}
 .mex-empty{text-align:center;padding:60px 20px;color:var(--text-muted);font-size:14px}
+/* ── YEAR IN REVIEW ── */
+.rv-wait{padding:60px 20px;text-align:center;font-size:13px;color:var(--text-muted)}
+.rv-shelf{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:20px;scrollbar-width:thin}
+.rv-year{flex:0 0 58px;display:flex;flex-direction:column;gap:7px;align-items:center;padding:8px 0 9px;border:1px solid var(--border);background:var(--surface);
+  color:var(--text-muted);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.rv-year:hover{color:var(--text)}
+.rv-year i{display:flex;align-items:flex-end;width:22px;height:34px}
+.rv-year b{display:block;width:100%;background:var(--explore-bar);transition:background .2s}
+.rv-year.active{color:var(--text);border-color:var(--text)}
+.rv-year.active b{background:var(--accent)}
+.rv-hero{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;align-items:center;margin-bottom:34px}
+.rv-poster,.rv-thumb{outline:1px solid var(--border);display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;position:relative;overflow:hidden}
+.rv-poster canvas,.rv-thumb canvas{display:block;width:100%;height:auto}
+.rv-go{position:absolute;right:0;bottom:0;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:#ff385c;color:#121214}
+.rv-go .ms{font-size:28px;vertical-align:0}
+.rv-head{font-family:var(--f-fig);font-size:38px;font-weight:400;letter-spacing:-1.2px;line-height:1.12;margin:8px 0 12px;max-width:16ch}
+.rv-p{font-size:14px;line-height:1.6;color:var(--text-muted);max-width:56ch}
+.rv-acts{margin:20px 0 26px}
+.rv-main{padding:13px 24px;border:0;background:var(--text);color:var(--surface);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rv-save{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:18px;border-top:1px solid var(--border)}
+.rv-save .stat-label{flex:0 0 100%}
+.rv-all{height:28px;padding:0 12px;border:1px solid var(--border-strong);background:transparent;color:var(--text);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
+.rv-card{margin:0;min-width:0}
+.rv-card figcaption{min-height:36px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0 0;font-size:12px;font-weight:600}
+.rv-card figcaption button{border:0;background:none;color:var(--text-muted);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.rv-card figcaption button:hover{color:var(--text)}
+.rv-card figcaption em{font-style:normal;font-weight:500;color:var(--text-muted)}
+.rv-play{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:#121214;transition:background .35s;
+  animation:rvIn .28s cubic-bezier(.2,.7,.3,1);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.rv-play.closing{animation:rvAway .18s ease-in both;pointer-events:none}
+@keyframes rvIn{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+@keyframes rvAway{to{opacity:0;transform:scale(.98)}}
+.rv-stage{position:relative;width:min(100vw,calc(100dvh * 9 / 16));aspect-ratio:9/16;color:#fff}
+.rv-play[data-ink="dark"] .rv-stage{color:#121214}
+.rv-canvas{display:block;width:100%;height:100%;cursor:pointer}
+.rv-segs{position:absolute;left:4%;right:4%;top:max(14px,1.6%);display:flex;gap:4px;pointer-events:none}
+.rv-segs i{flex:1;height:3px;position:relative;overflow:hidden}
+.rv-segs i::before{content:'';position:absolute;inset:0;background:currentColor;opacity:.28}
+.rv-segs b{position:absolute;inset:0;background:currentColor;transform:scaleX(0);transform-origin:left}
+.rv-x{position:absolute;right:2.5%;top:max(28px,3%);width:44px;height:44px;border:0;background:none;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.rv-x .ms{font-size:26px;vertical-align:0}
+.rv-bar{position:absolute;left:4%;right:4%;bottom:max(18px,2.4%);display:flex;gap:6px;align-items:center}
+.rv-gap{flex:1}
+.rv-btn{height:44px;min-width:44px;padding:0 12px;border:1px solid currentColor;background:none;color:inherit;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.rv-btn[hidden]{display:none}
+.rv-btn .ms{font-size:22px;vertical-align:0}
+.rv-play :focus-visible,.rv-poster:focus-visible,.rv-thumb:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.rv-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* The card on the Summary, December and January. An ink ground because it is not one of
+   the page's cards: it arrives, and it goes. */
+.rv-nudge{display:grid;grid-template-columns:168px minmax(0,1fr);gap:26px;align-items:center;background:#121214;color:#f7f7f7;padding:0 26px 0 0;margin:10px 0 14px;
+  box-shadow:var(--shadow-callout);animation:rvNudgeIn .6s cubic-bezier(.2,.7,.3,1) both}
+.rv-nudge[hidden]{display:none}
+:root[data-theme="dark"] .rv-nudge{outline:1px solid var(--border-strong)}
+@keyframes rvNudgeIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.rv-nudge-art{display:block;padding:0;border:0;background:none;cursor:pointer;border-right:3px solid #ff385c}
+.rv-nudge-art canvas{display:block;width:100%;height:auto}
+.rv-nudge .stat-label{color:#ff8098}
+.rv-nudge-t{font-family:var(--f-fig);font-size:28px;font-weight:400;letter-spacing:-.8px;line-height:1.15;margin:6px 0 8px}
+.rv-nudge .rv-p{color:#c9c9ce}
+.rv-nudge-body{padding:18px 0}
+.rv-nudge-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.rv-nudge .rv-main{background:#ff385c;color:#121214;width:auto;padding:11px 20px;font-size:13px}
+.rv-nudge .rv-all{height:auto;min-height:40px;padding:0 16px;border-color:#55555d;color:#f7f7f7;font-size:13px}
+@media(max-width:700px){
+  .rv-nudge{grid-template-columns:104px minmax(0,1fr);gap:16px;padding-right:16px;align-items:start}
+  .rv-nudge-t{font-size:22px}
+  .rv-nudge .rv-main,.rv-nudge .rv-all{min-height:44px;width:100%}
+  .rv-hero{grid-template-columns:1fr;gap:20px}
+  .rv-poster{max-width:300px;margin:0 auto}
+  .rv-head{font-size:30px}
+  .rv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+  .rv-main{width:100%}
+  .rv-card figcaption button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.rv-play,.rv-play.closing,.rv-nudge{animation:none}}
 /* MOTION
    Three rules only, and each one earns its place by pointing at something:
    the ladder builds left-to-right so you read it in the order it means,
@@ -1612,7 +1690,8 @@ tbody td{padding:10px 14px;vertical-align:middle}
      were a hardcoded 24px, so widening the page measure grew this row by the
      difference and pushed the whole document sideways. */
   .tab-strip-wrap{order:3;flex-basis:100%;width:100%;margin:0 calc(-1 * var(--page-pad));border-top:1px solid var(--border)}
-  .tab-strip-wrap::after{content:'';position:absolute;right:0;top:0;bottom:0;width:32px;background:linear-gradient(90deg,var(--surface-fade),var(--surface) 70%);pointer-events:none}
+  .tab-strip-wrap.at-end::after{opacity:0}
+  .tab-strip-wrap::after{transition:opacity .2s;content:'';position:absolute;right:0;top:0;bottom:0;width:32px;background:linear-gradient(90deg,var(--surface-fade),var(--surface) 70%);pointer-events:none}
   /* translateZ gives the strip its own compositing layer. Without it iOS Safari
      sometimes leaves this sideways scroller, inside the sticky header, painted
      blank after the page beneath re-renders: the row keeps its height, but no tabs. */
@@ -1860,6 +1939,7 @@ body.is-loading .stats-grid *{visibility:hidden}
           <button class="tab-btn" role="tab" id="tabbtn-gear" aria-controls="tab-gear" aria-selected="false" tabindex="-1" onclick="setTab('gear')"><span class="ms">settings</span><span class="tab-label">Gear</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-log" aria-controls="tab-log" aria-selected="false" tabindex="-1" onclick="setTab('log')"><span class="ms">format_list_bulleted</span><span class="tab-label">Activity Log</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-zwift" aria-controls="tab-zwift" aria-selected="false" tabindex="-1" onclick="setTab('zwift')"><span class="ms">route</span><span class="tab-label">Zwift Routes</span></button>
+          <button class="tab-btn" role="tab" id="tabbtn-review" aria-controls="tab-review" aria-selected="false" tabindex="-1" onclick="setTab('review')"><span class="ms">auto_stories</span><span class="tab-label">Year in Review</span></button>
         </div>
       </div>
       <!-- One control, not five. Units, theme, refresh and the profile link all
@@ -2010,7 +2090,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=b5c4b1f3"></script>
+<script src="calc.js?v=27c10c2a"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -2033,6 +2113,9 @@ body.is-loading .stats-grid *{visibility:hidden}
   <!-- Last night, from Garmin: only on a device with the admin key. Not a panel, so it
        stays at the top whatever order the panels are in. -->
   <div class="sum-morning" id="sumMorning" hidden></div>
+  <!-- From 15 December to the end of January, on the owner's own devices: the year in
+       review is nearly ready, then ready. See reviewNudge. -->
+  <section class="rv-nudge" id="rvNudge" aria-label="Year in review" hidden></section>
   <div class="sum-hero chart-card span-full" data-panel="sum-load" data-panel-label="This week — hours">
     <div class="sum-hero-row">
       <div class="sum-hero-fig">
@@ -2699,6 +2782,9 @@ body.is-loading .stats-grid *{visibility:hidden}
   </div>
 </div>
 
+<!-- YEAR IN REVIEW: drawn by review.js, which is fetched the first time it is wanted -->
+<div id="tab-review" class="tab-content" role="tabpanel" tabindex="0" aria-labelledby="tabbtn-review" hidden><div class="rv-wait" role="status">Putting the year together…</div></div>
+
 <!-- ZWIFT ROUTES -->
 <div id="tab-zwift" class="tab-content" role="tabpanel" tabindex="0" aria-labelledby="tabbtn-zwift" hidden>
   <div class="zwift-status-bar" id="zwiftStatusFilters"></div>
@@ -2809,7 +2895,7 @@ let _dataGen=0;
 // view. They now live in the query string — which makes the back button work
 // and a view shareable — and fall back to the last one you used.
 const VIEW_KEY='ft-view-v1';
-const VALID_TABS=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift'];
+const VALID_TABS=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review'];
 // ── ON-DEMAND LIBRARIES ──
 // One promise per URL, cached, so concurrent callers share a single fetch and a
 // repeat call after it resolves is free.
@@ -4190,7 +4276,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.getElementById('scopeSheet').classList.contains('open'))closeScopeSheet();
 });
 
-const TAB_ORDER=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift'];
+const TAB_ORDER=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review'];
 function setTab(tab,dir,fromPop){
   // Leaving the charts ends the edit: the bar is fixed to the viewport and would
   // otherwise sit over the Heatmap offering to reorder something that isn't there.
@@ -5128,8 +5214,7 @@ document.addEventListener('pointerup',e=>{
 });
 
 // Capture on the document, so a muffled event is stopped on its way down and never
-// reaches the canvas that would act on it. mouseout is deliberately not in the list:
-// that one CLOSES the tooltip, and blocking it would be working against the point.
+// reaches the canvas that would act on it. mouseout has its own rule below.
 ['mouseover','mousemove','mousedown','mouseup','click'].forEach(type=>{
   document.addEventListener(type,e=>{
     if(!_muffledChart||Date.now()>_muffledUntil)return;
@@ -5138,6 +5223,12 @@ document.addEventListener('pointerup',e=>{
     if(type==='click')e.preventDefault();
   },true);
 });
+// After a tap the browser re-checks what is under its idea of the mouse, which on a
+// touchscreen is wherever it last happened to be, and reports that the pointer has left
+// the thing just tapped. Believed, that shut the readout in the same breath as it opened.
+// A finger closes one by tapping, handled above, so leaving counts for a mouse only.
+document.addEventListener('mouseout',e=>{if(_touchPointer&&chartAtEvent(e))e.stopPropagation();},true);
+function leaveDashTooltip(){if(!_touchPointer)hideDashTooltip();}
 function getMonthKeys(){
   if(isYearScope(activeYear))return Array.from({length:12},(_,i)=>activeYear+'-'+String(i+1).padStart(2,'0'));
   // A rolling window spans whichever months it touches, which is usually a partial
@@ -6170,7 +6261,7 @@ function renderYearCalendarChart(year,data){
       else bg=dayCellBg(dd,maxDist);
       const cursor=dd?'cursor:pointer;':'';
       weekCells.push(dd?
-        `<div class="year-cal-cell" data-day-tip="${ds}" style="${cursor}background:${bg}" onmouseenter="showDashTooltip(event,'${ds}')" onmouseleave="hideDashTooltip()" onclick="showYearCalDay('${ds}')"></div>`:
+        `<div class="year-cal-cell" data-day-tip="${ds}" style="${cursor}background:${bg}" onmouseenter="showDashTooltip(event,'${ds}')" onmouseleave="leaveDashTooltip()" onclick="showYearCalDay('${ds}')"></div>`:
         `<div class="year-cal-cell" style="background:${bg}"></div>`);
       cur.setDate(cur.getDate()+1);
     }
@@ -7694,7 +7785,7 @@ function renderHeatmap(){
       if(!day.inY)return`<div style="width:${sz}px;height:${sz}px;border-radius:0;"></div>`;
       const bg=cellBg(day.dd);
       const cls=day.dd?'hm-cell active':'hm-cell';
-      const ev=day.dd?`data-day-tip="${day.ds}" onmouseenter="showDashTooltip(event,'${day.ds}')" onmouseleave="hideDashTooltip()" onclick="showDayDetail('${day.ds}')"`:''
+      const ev=day.dd?`data-day-tip="${day.ds}" onmouseenter="showDashTooltip(event,'${day.ds}')" onmouseleave="leaveDashTooltip()" onclick="showDayDetail('${day.ds}')"`:''
       return`<div class="${cls}" style="width:${sz}px;height:${sz}px;border-radius:0;background:${bg}" ${ev}></div>`;
     }
 
@@ -10789,9 +10880,74 @@ function scopeFor(tab){
   // saying "all time" here would be the very thing this line exists to prevent.
   if(tab==='charts')return{text:`${activeYear==='All'?'Last 24 months':periodLabel(activeYear)} · ${t} · ${u} · year-over-year uses every year`,ignored};
   if(tab==='zwift')return{text:'From Notion · the year and sport filters do not apply here',ignored};
+  if(tab==='review')return{text:'',ignored:isRollingScope(activeYear)?['period']:[],plain:true};
   if(tab==='log'&&logSearch)return{text:`${y} · ${t} · ${u} · matching “${logSearch}”`,ignored};
   return{text:`${y} · ${t} · ${u}`,ignored,plain:true};
 }
+// The fade on the phone's tab strip says there is more to the right, so it goes once there
+// is not; left on, it washed out the last tab exactly when that was the one you were on.
+(()=>{
+  const strip=document.getElementById('tabRow'),wrap=strip&&strip.closest('.tab-strip-wrap');if(!wrap)return;
+  const look=()=>wrap.classList.toggle('at-end',strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-24);
+  strip.addEventListener('scroll',look,{passive:true});addEventListener('resize',look);look();
+})();
+
+/* ── YEAR IN REVIEW ──
+ * review.js holds the drawing and the story player and is only fetched when the tab, or
+ * the December and January card, first needs it. The figures are yearReview() in calc.js.
+ */
+const REVIEW_SRC='review.js?v=dd08a2c2';
+let _reviewZwiftAsked=false;
+function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
+// The Zwift card needs the route list, which otherwise loads with its own tab. The copy
+// on the device answers first; the network is asked once a visit and redraws if it adds.
+async function reviewZwift(){
+  if(!ZWIFT_DATA.length){try{ZWIFT_DATA=(JSON.parse(localStorage.getItem(ZWIFT_CACHE_KEY)||'{}').data)||[];}catch(e){}}
+  if(_reviewZwiftAsked||zwiftLoaded)return;
+  _reviewZwiftAsked=true;
+  try{
+    const res=await fetch(ZWIFT_WORKER_BASE+'/zwift-routes',{cache:'no-store'}),json=await res.json();
+    if(!res.ok||!Array.isArray(json.data)||zwiftLoaded)return;
+    ZWIFT_DATA=json.data;_zwiftRiddenIndex=null;_zwiftFit=null;_zwiftFitFor=null;
+    if(activeTab==='review')renderReview();
+  }catch(e){/* the card is simply not made */}
+}
+function renderReview(){
+  reviewZwift();
+  ensureReview().then(()=>rvRenderTab()).catch(err=>{
+    console.error('Could not draw the year in review:',err);
+    const el=document.getElementById('tab-review');
+    if(el&&!el._made)el.innerHTML='<div class="mex-empty">The year in review could not be loaded. Check the connection and open the tab again.</div>';
+  });
+}
+
+/* From 15 December the Summary says the year is nearly written; through January it says
+ * the finished one is here. Only on a device with the admin key: the page is public and
+ * a visitor has no year to be reminded of. Each is answered once, by playing it or
+ * putting it away, and is then gone until the next one (reviewPrompt in calc.js). */
+const REVIEW_SEEN_KEY='fitness_review_seen';
+let _reviewNudged='';
+function reviewSeen(){try{return JSON.parse(localStorage.getItem(REVIEW_SEEN_KEY)||'{}')||{};}catch(e){return {};}}
+function reviewNudge(){
+  const el=document.getElementById('rvNudge');if(!el)return;
+  const due=hasAdminKey()&&ALL_DATA.length?reviewPrompt(todayISO(),reviewSeen()):null;
+  if(!due||!ALL_DATA.some(a=>a.date.slice(0,4)===due.year)){el.hidden=true;_reviewNudged='';return;}
+  const key=due.kind+due.year+unit+_dataGen;
+  if(_reviewNudged===key)return;
+  _reviewNudged=key;
+  reviewZwift();
+  const answer=()=>{
+    try{localStorage.setItem(REVIEW_SEEN_KEY,JSON.stringify({...reviewSeen(),[due.kind]:+due.year}));}catch(e){}
+    el.hidden=true;
+  };
+  ensureReview().then(()=>rvNudge(el,due.kind,due.year)).then(ok=>{
+    if(!ok)return;
+    el.hidden=false;
+    el.querySelector('.rv-nudge-art').onclick=el.querySelector('[data-n="play"]').onclick=()=>{el._play();answer();};
+    el.querySelector('[data-n="away"]').onclick=answer;
+  }).catch(err=>{console.error('Could not offer the year in review:',err);_reviewNudged='';});
+}
+
 function renderScope(){
   const el=document.getElementById('scopeLine');if(!el)return;
   // Zwift says where its data comes from on its own sync line, beside when it was
@@ -10818,7 +10974,7 @@ function renderAll(){
   if(HEALTH)applyGarminActivities();
   renderMorning(!!HEALTH&&hasAdminKey());
   renderScope();
-  if(activeTab==='summary')renderSummary();
+  if(activeTab==='summary'){renderSummary();reviewNudge();}
   else if(activeTab==='charts')renderCharts();
   else if(activeTab==='heatmap')renderHeatmap();
   else if(activeTab==='records')renderRecords();
@@ -10829,6 +10985,7 @@ function renderAll(){
   else if(activeTab==='log')renderLog();
   else if(activeTab==='map')renderMap(activeType==='All'?ALL_DATA:ALL_DATA.filter(a=>mapFilterMatches(a)));
   else if(activeTab==='zwift')renderZwiftTable();
+  else if(activeTab==='review')renderReview();
   // After the render, not before. Mex rebuilds its whole tab and several others
   // rebuild panels inside theirs, so an order applied once at boot would survive
   // until the first filter change and no longer.

@@ -35,6 +35,7 @@ The Worker holds all secrets and does all the heavy work. The Pages frontend is 
 | `weekly.js`, `jmap.js` | The Tuesday email: what it says, and sending it through Fastmail (see **Weekly email**) |
 | `calendar.js` | Planned Zwift rides ↔ Google Calendar, both ways (see **Google Calendar sync**). Imported by `worker.js`; imports `calc.js` for the route estimates |
 | `calc.js` | The pure derivations and formatters, split out of `index.html` so they can be unit-tested. Loaded as a classic script before the inline one, so its top-level declarations share the same global scope and every existing call site works unchanged |
+| `review.js` | The Year in Review tab: the cards, the story player and the pictures. Fetched the first time it is wanted (see **Year in review**) |
 | `sw.js` | Service worker — caches the app shell and the two CDN libraries so the dashboard opens offline |
 | `manifest.webmanifest`, `icons/` | Web app manifest and icons, so it installs to a phone home screen |
 | `test/calc.test.js` | Vitest unit tests for `calc.js` |
@@ -64,6 +65,10 @@ libraries load on demand, that a filter change updates charts rather than rebuil
 that the map mounts when its tab opens), not the libraries themselves. Set `CHROMIUM_PATH`
 to use a Chromium already on the machine instead of Playwright's own download.
 
+The browser suite is in parts (`main`, `errors`, `keys`, `garmin`, `zwift`, `offline`,
+`touch`), each with its own browser context. `npm run smoke -- touch` runs one, and several
+can run side by side in separate processes. With no names it runs them all, as CI does.
+
 ---
 
 ## Scope controls
@@ -86,7 +91,7 @@ Two independent layers:
 - **Activity data** is mirrored into `localStorage` on every successful load, so a failed
   fetch still renders the last-known numbers with an inline "showing the last data saved on
   this device" strip rather than an empty page.
-- **The app shell** (`index.html`, `calc.js`, icons, and the two CDN libraries) is cached by
+- **The app shell** (`index.html`, `calc.js`, `review.js`, icons, and the two CDN libraries) is cached by
   `sw.js`, so the page itself opens without a network. The shell is network-first — a stale
   copy never wins while the network is up — and the libraries are stale-while-revalidate.
 
@@ -244,6 +249,7 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 | Gear | Bike and shoe mileage, shelved by kind, with a wear bar on shoes (see below) |
 | Activity Log | Searchable, sortable full activity table — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
 | Zwift Routes | Live two-way view of the "Zwift Routes" Notion database, grouped by map. Route catalog (name, map, distance, elevation, links) is read-only, managed in Notion; Status/Date completed/Time can be edited from the app and are written straight back to Notion |
+| Year in Review | Any year as a set of cards: played as a story, or saved as Instagram pictures (see **Year in review**) |
 
 ---
 
@@ -758,7 +764,7 @@ a thousand, only ever at a boundary.
 
 Cloudflare Pages watches the GitHub repo and deploys automatically on every push to `main`. No action needed.
 
-### The calc.js stamp
+### The calc.js and review.js stamps
 
 `index.html` asks for `calc.js?v=<stamp>`, where the stamp is the first eight hex digits
 of a SHA-1 of `calc.js` (line endings normalised, so a CRLF checkout on Windows and the LF
@@ -767,7 +773,9 @@ the dashboard died on "daysInYear is not defined" — a function the old file di
 With the stamp, a page can only ever load the script it was written against: a new stamp is
 a URL no cache has seen.
 
-After editing `calc.js`, run `npm run stamp` to rewrite the tag. `npm test` includes a check
+`review.js` is loaded on demand and carries the same kind of stamp in `REVIEW_SRC`.
+
+After editing either, run `npm run stamp` to rewrite them. `npm test` includes a check
 that the stamp is current, so forgetting fails the suite rather than the deploy. The service
 worker matches shell scripts ignoring the query when offline, and drops the copies under old
 stamps as a new one lands.
@@ -1292,7 +1300,9 @@ Two things make this less trivial than it sounds, and both are covered by smoke 
   point. Stopping the click on its own is not enough — the first attempt at this did
   exactly that and failed. The burst is muffled for that one chart for 500ms instead, via
   capture-phase listeners on the document so the events never reach the canvas.
-  `mouseout` is deliberately *not* muffled: that one closes the tooltip.
+- **A `mouseout` nobody made.** After the tap the browser re-checks what is under its idea
+  of the mouse and reports that the pointer has left, which shut the readout as it opened,
+  some of the time. Leaving counts for a mouse only; a finger closes a readout by tapping.
 - **`mouseenter` does not always fire twice.** Tap the same calendar day again and the
   emulated pointer never left the cell, so no `mouseenter` arrives and nothing would
   reopen it. Touch therefore drives the calendar readout from `pointerup` in both
@@ -1545,6 +1555,39 @@ all-time climbing by 24-month distance and reported nearly double the real
 ft-per-mile. Every figure in a chip is now summed over the same `monthKeys` the
 chart itself draws, and the distance chip says "last 24 months" rather than
 calling a two-year figure a total.
+
+---
+
+## Year in review
+
+One tab, `review.js`, any year with something in it. `yearReview()` in `calc.js` works out
+every figure once, and the cards, the story and the pictures are the same canvas drawing at
+different moments, so they cannot disagree.
+
+- **Which year.** The header's year. On All time or a rolling window it is this year, except
+  in January, when it is the one that has just finished. An unfinished year says so on every
+  card and is compared with last year *to the same day*.
+- **A card exists only if there is something behind it.** No records, no records card. "Your
+  10th biggest year of 10" is not said: only the top three places are.
+- **A record has to have beaten something.** The first ever time over 10 km is a start.
+- **Small hours belong to the night before**, so a 1 am finish is neither early nor late.
+- **Still in reach** (unfinished years only) offers the next round number in each total, kept
+  only if the last 28 days' pace gets there with a quarter to spare. Stop training and it
+  offers nothing.
+- **The headline** is the first of a short list that is true: a sport's best year by a
+  quarter or more, then the biggest year, then records, then days (`reviewHeadline`).
+- **One sport picked in the header** is named on every card, because a picture leaves the
+  page and takes no filter with it.
+- **Pictures** are Instagram's Story (1080 × 1920) and Post (1080 × 1350). Everything is laid
+  out in the post, and the story centres it, leaving 285px clear top and bottom where
+  Instagram puts its own buttons. A phone gets the share sheet; anything else downloads.
+- **Garmin's card is not a picture.** It needs the admin key, has no save button, and
+  `rvBlob` refuses it whatever asks.
+
+**The card on the Summary.** From 15 December it says how much of the year is left, and
+through January that the finished one is ready (`reviewPrompt`). Only on a device with the
+admin key, and each is answered once: playing it or putting it away records the year in
+`fitness_review_seen` on that device. It cannot reach anyone who does not open the app.
 
 ---
 

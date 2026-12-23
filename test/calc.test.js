@@ -18,6 +18,7 @@ const {
   zwiftYearStats, zwiftYearVerdict, ZW_PACE_MIN_DAYS, zwiftPlanState, parseZwiftTime,
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
+  yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope,
 } = calc;
 
@@ -1766,5 +1767,118 @@ describe('Garmin performance and running', () => {
     expect(feelWord(null)).toBeNull();
     expect(rpeWord(7)).toBe('hard');
     expect(rpeWord(3)).toBe('easy');
+  });
+});
+
+// ── YEAR IN REVIEW ────────────────────────────────────────────────────────────
+describe('yearReview', () => {
+  const act = (date, type, mi, over = {}) => ({ id: date + type, date, time: '07:30', type, name: `${type} ${date}`, dist_mi: mi, mt: 3600, elv: 100, polylines: ['x'], ...over });
+  // Two whole years and one that is not over yet.
+  const acts = [
+    act('2024-03-01', 'Run', 5, { pr_5km: 1500 }), act('2024-03-02', 'Ride', 40),
+    act('2025-01-10', 'Run', 6, { pr_5km: 1440, pr_10km: 3000 }), act('2025-06-10', 'Ride', 55, { elv: 4000, kudos: 9, mt: 9000 }), act('2025-11-20', 'Run', 7),
+    act('2026-02-01', 'Run', 8, { pr_5km: 1400, temp: -2, time: '06:05', name: 'Early one w/ Sarah' }), act('2026-02-02', 'Run', 4, { temp: 9, time: '20:40' }),
+    act('2026-02-03', 'Walk', 2, { gear: 'Shoe' }), act('2026-06-01', 'Ride', 30, { temp: 24, time: '01:15' }),
+  ];
+  const at = (year, opts) => yearReview(acts, year, { today: '2026-12-20', unit: 'mi', ...opts });
+
+  it('adds up one year and nothing from its neighbours', () => {
+    const r = at('2025');
+    expect([r.n, r.mi, r.activeDays]).toEqual([3, 68, 3]);
+    expect(r.partial).toBe(false);
+    expect(r.reach).toEqual([]);
+    expect(r.epic.date).toBe('2025-06-10');
+  });
+
+  it('is nothing at all for a year with nothing in it', () => {
+    expect(at('2019')).toBeNull();
+    expect(yearReview([], '2026', { today: '2026-12-20' })).toBeNull();
+  });
+
+  it('holds an unfinished year against last year to the same day, and a finished one against all of it', () => {
+    expect(yearReview(acts, '2026', { today: '2026-06-30', unit: 'mi' }).prev.n).toBe(2);   // November is not in it
+    expect(at('2025').prev.n).toBe(2);
+    expect(at('2024').prev).toBeNull();
+  });
+
+  it('counts a best only when it beat something', () => {
+    expect(at('2026').pbs.map((p) => [p.k, p.now, p.was])).toEqual([['pr_5km', 1400, 1440]]);
+    // The first 10 km ever recorded is a start, not a record.
+    expect(at('2025').pbs.map((p) => p.k)).toEqual(['pr_5km']);
+    expect(at('2024').pbs).toEqual([]);
+  });
+
+  it('reads the small hours as the night before, not as an early start', () => {
+    const r = at('2026');
+    expect([r.early.time, r.late.time]).toEqual(['06:05', '20:40']);
+    expect([r.cold.temp, r.hot.temp]).toEqual([-2, 24]);
+  });
+
+  it('says who you were out with and what you wore', () => {
+    const r = at('2026');
+    expect(r.people[0]).toMatchObject({ name: 'Sarah', n: 1 });
+    expect(r.gear[0]).toMatchObject({ name: 'Shoe', mi: 2 });
+  });
+
+  it('has no Garmin card unless Garmin days were handed to it', () => {
+    expect(at('2026').body).toBeNull();
+    const days = {};
+    for (let i = 1; i <= 28; i++) ['01', '02', '03'].forEach((m) => { days[`2026-${m}-${String(i).padStart(2, '0')}`] = { steps: 1000 * i, sleepSec: 25200, rhr: m === '01' ? 50 : 46 }; });
+    const b = at('2026', { days }).body;
+    expect(b.topSteps.n).toBe(28000);
+    expect(b.sleep).toBe(25200);
+    expect(b.rhrTo).toBeLessThan(b.rhrFrom);
+  });
+
+  it('offers only what the last four weeks say can still be reached', () => {
+    const daily = [];
+    for (let i = 1; i <= 30; i++) daily.push(act(`2026-11-${String(i).padStart(2, '0')}`, 'Run', 8));
+    for (let i = 1; i <= 20; i++) daily.push(act(`2026-12-${String(i).padStart(2, '0')}`, 'Run', 8));
+    const r = yearReview(daily, '2026', { today: '2026-12-20', unit: 'mi' });   // 400 miles, eleven days left
+    expect(r.daysLeft).toBe(11);
+    expect(r.reach.length).toBeGreaterThan(0);
+    r.reach.forEach((x) => expect(x.left).toBeGreaterThan(0));
+    // Eight miles a day for eleven days is 88, or 110 with a stretch: 500 is in range, 1,000 is not.
+    expect(r.reach.filter((x) => x.unit === 'miles').map((x) => x.goal)).toEqual([500]);
+    // Someone who has stopped is not told they can still make it.
+    expect(yearReview(acts, '2026', { today: '2026-12-20', unit: 'mi' }).reach).toEqual([]);
+  });
+
+  it('is finished on the last day of the year', () => {
+    const r = yearReview(acts, '2026', { today: '2026-12-31', unit: 'mi' });
+    expect([r.partial, r.daysLeft]).toEqual([false, 0]);
+  });
+
+  it('does not call the first year a comeback', () => {
+    expect(at('2024').headline).toBe('Where it started');
+  });
+
+  it('lists the years newest first', () => {
+    expect(reviewYears(acts)).toEqual(['2026', '2025', '2024']);
+  });
+});
+
+describe('reviewPrompt', () => {
+  it('comes round in the middle of December and again in January', () => {
+    expect(reviewPrompt('2026-12-14', {})).toBeNull();
+    expect(reviewPrompt('2026-12-15', {})).toEqual({ kind: 'soon', year: '2026' });
+    expect(reviewPrompt('2027-01-01', { soon: 2026 })).toEqual({ kind: 'ready', year: '2026' });
+    expect(reviewPrompt('2027-02-01', {})).toBeNull();
+  });
+
+  it('is answered once, and comes back the next year', () => {
+    expect(reviewPrompt('2026-12-20', { soon: 2026 })).toBeNull();
+    expect(reviewPrompt('2027-01-09', { soon: 2026, ready: 2026 })).toBeNull();
+    expect(reviewPrompt('2027-12-15', { soon: 2026, ready: 2026 })).toEqual({ kind: 'soon', year: '2027' });
+  });
+});
+
+describe('the yardsticks', () => {
+  it('never claims more than the distance covers', () => {
+    expect(reviewDistanceLine(437)).toBe('50% of the way from Land’s End to John o’Groats');
+    expect(reviewDistanceLine(900)).toBe('More than Land’s End to John o’Groats');
+    expect(reviewDistanceLine(4866)).toBe('Land’s End to John o’Groats, 5.6 times over');
+    expect(reviewClimbLine(14516)).toBe('50% of the way up Everest from sea level');
+    expect(reviewClimbLine(215491)).toBe('Everest from sea level, 7.4 times');
   });
 });

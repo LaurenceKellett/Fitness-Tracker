@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { calcStamp, STAMP_RE } from '../scripts/calc-stamp.mjs';
+import { calcStamp, STAMP_RE, REVIEW_RE } from '../scripts/calc-stamp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -16,6 +16,12 @@ describe('index.html and calc.js ship as a pair', () => {
     const m = STAMP_RE.exec(html);
     expect(m, 'index.html has no stamped calc.js tag').not.toBeNull();
     expect(m[1], 'the stamp is stale — run `npm run stamp`').toBe(calcStamp(root));
+  });
+
+  it('asks for the review.js it was written against', () => {
+    const m = REVIEW_RE.exec(readFileSync(path.join(root, 'index.html'), 'utf8'));
+    expect(m, 'index.html has no stamped review.js constant').not.toBeNull();
+    expect(m[1], 'the stamp is stale — run `npm run stamp`').toBe(calcStamp(root, 'review.js'));
   });
 });
 
