@@ -232,7 +232,7 @@ function rvCards(r,env){
 
   {const rows=r.pbs.slice().reverse().map(b=>({l:b.label,v:fmtPRTime(b.now),w:`from ${fmtPRTime(b.was)}, ${rvDay(b.act.date)}`,act:b.act}))
      .concat(r.furthest.filter(f=>!(r.firsts||[]).some(x=>x.act===f.act)).map(f=>({l:`Longest ${({Ride:'ride',Virtual:'indoor ride',Run:'run',Walk:'walk',Swim:'swim'})[f.g]}`,v:`${rvShort(f.now)} ${unit}`,w:`from ${rvShort(f.was)}, ${rvDay(f.act.date)}`,act:f.act})))
-     .concat(r.edd.map(e=>({l:`Eddington, ${e.word}`,v:String(e.now),w:`from ${e.was}`})));
+     .concat(r.edd.map(e=>({l:`Eddington, ${e.word}`,v:String(e.now),w:`from ${e.was}`,e:e.now,word:e.word==='riding'?'rides':'runs'})));
   // A first is not a record, and a year with a handful of each has one card for both.
   const news=(r.firsts||[]).map(f=>({l:f.label,act:f.act,w:`${f.act.name||RV_NAME[f.g]}, ${rvDay(f.act.date)}`,v:/in one go/.test(f.label)?`${rvInt(rvElv(f.act.elv))} ${rvElvUnit()}`:`${rvShort(f.act.dist_mi||0)} ${unit}`}));
   const apart=news.length>1&&news.length+rows.length>4,both=apart?rows:news.concat(rows),n=both.length;
@@ -261,7 +261,8 @@ function rvCards(r,env){
       p.text(rvInt(o.sec/3600),RV_P+110+w+16,y+step*.55,{size:32,w:me?700:500,a:me?1:.7,k});});
   }});}
 
-  if(r.people.length&&r.social>=3)add(rvPeopleCard(r));
+  // One name, once, is not company worth a card.
+  if(r.people.length&&r.people[0].n>1&&r.social>=3)add(rvPeopleCard(r));
 
   if(r.zwift){const z=r.zwift,w=z.worlds.slice(0,6),peak=w[0].n;
     add({key:'zwift',kicker:'Zwift',bg:RV_SPORT.Virtual,ink:RV_INK,alt:`${rvPlural(z.n,'Zwift route','Zwift routes')} completed.`,draw(p){
@@ -326,11 +327,15 @@ function rvFinaleCard(r){
 // the room its row has over.
 function rvRows(p,rows){
   const bare=rows.filter(x=>!x.act||!(x.act.polylines||[]).length).length,lines=rows.length-bare,big=rows.length<4&&lines?Math.min(460,(900-bare*170)/lines):0;
-  const step=Math.min(big?170:225,900/rows.length);let y=390;
+  const step=Math.min(big?170:225,900/rows.length),squares=x=>x.e&&rows.length<3;let y=390;
   rows.forEach((x,i)=>{const k=p.at(.7+i*.16),draws=big&&x.act&&(x.act.polylines||[]).length;p.line(RV_P,y,RV_P+RV_CW*k,y,.45);
     const vw=x.v?p.fig(x.v,RV_W-RV_P,y+96,{size:92,w:400,align:'right',max:390,k:p.raw(.8+i*.16,.8)}).w:0,max=RV_CW-vw-30;
     p.text(x.l,RV_P,y+58,{size:40,w:600,max,k});p.text(x.w,RV_P,y+102,{size:30,a:.9,max,min:.85,k});
     if(draws){const h=big-170;p.route(rvShape(x.act,RV_CW/h),RV_P,y+136,RV_CW,h,p.at(1+i*.2,1.8),{w:6});}
+    // An Eddington number of 73 is 73 rides, so with room to spare there they are.
+    if(squares(x)){const top=y+140,h=Math.min(1240-top,560);let cols=8;while(Math.ceil(x.e/cols)*RV_CW/cols>h)cols++;const s=RV_CW/cols,g=Math.max(5,s*.14);
+      for(let j=0;j<x.e;j++)p.rect(RV_P+(j%cols)*s,top+Math.floor(j/cols)*s,s-g,s-g,p.ink,p.at(1+i*.2+j*1.2/x.e,.3)*.92);
+      p.text(`${x.e} ${x.word} of ${x.e} ${rvDistUnit()} or more`,RV_P,1282,{size:32,w:600,k:p.at(2)});}
     y+=draws?big:step;});
 }
 /* The same way round, every time it was gone, laid over each other in one frame. Shape and
@@ -545,7 +550,8 @@ function rvAllCards(r,env){
       let x=RV_P;r.edd.forEach(s=>{const g=s.word==='ride'?'Ride':'Run';p.rect(x,1246,22,22,RV_SPORT[g]);x+=32+p.text(s.word==='ride'?'Riding':'Running',x+32,1266,{size:30,w:500})+30;});
     }});}
 
-  if(r.people.length&&r.social>=3)add(rvPeopleCard(r));
+  // One name, once, is not company worth a card.
+  if(r.people.length&&r.people[0].n>1&&r.social>=3)add(rvPeopleCard(r));
 
   if(r.gear.length>2){const list=r.gear.slice(0,9).sort((a,b)=>a.from.localeCompare(b.from)),t=d=>(Date.parse(d)-Date.parse(r.from+'-01-01'))/(Date.parse(String(+r.to+1)+'-01-01')-Date.parse(r.from+'-01-01')),shoes=/running|walking/.test(r.only),bikes=/^riding/.test(r.only);
     add({key:'gear',kicker:'Gear',bg:RV_PAPER,ink:RV_INK,alt:`${r.gear.length} bikes and pairs of shoes. Most used: ${gearLabel(r.gear[0].name)}, ${rvInt(rvDist(r.gear[0].mi))} ${rvDistUnit()}.`,draw(p){
