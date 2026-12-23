@@ -66,7 +66,7 @@ that the map mounts when its tab opens), not the libraries themselves. Set `CHRO
 to use a Chromium already on the machine instead of Playwright's own download.
 
 The browser suite is in parts (`main`, `errors`, `keys`, `garmin`, `zwift`, `offline`,
-`touch`, `motion`), each with its own browser context. `npm run smoke -- touch` runs one, and several
+`touch`, `motion`, `days`), each with its own browser context. `npm run smoke -- touch` runs one, and several
 can run side by side in separate processes. With no names it runs them all, as CI does.
 
 ---
@@ -334,7 +334,9 @@ a refresh happen, and to `activities_last_good_v3`, which has no TTL at all. The
 copy was previously the only copy, so once it expired the last known good data went with
 it — and if the token had died or Strava was down, `/activities` had nothing to answer
 with and returned an error to a dashboard perfectly capable of showing yesterday's
-numbers. The fallback copy is read only when a refresh fails, and the response then
+numbers. Both copies are written together, so a pull has to be sure of what it has: only a
+list from Strava counts as an answer. A rate-limit message used to be read as the end of the
+history, which could save an empty one over both. The fallback copy is read only when a refresh fails, and the response then
 carries `X-Cache: STALE` rather than `HIT` or `MISS`. Only a Worker that has never
 completed a single refresh can now fail the request.
 
@@ -534,6 +536,17 @@ it didn't.
 
 ---
 
+## The heatmap's days
+
+A day opens under what you tapped: under its week on a phone and on the Charts tab's own
+calendar, under its year on a wider screen. Tap it again to close it. The year filter does not decide what can open, because the
+tab lists every year whatever that is set to.
+
+Dates come from `localISO()`, never `toISOString()` on a local midnight, which in British
+Summer Time is the day before: both calendars once showed every summer day in the wrong row.
+`--hm-empty` is the colour of a day with nothing in it, and `cellMix()` fades a quiet day
+towards it, so more is always further from the background in both themes.
+
 ## Gear
 
 Cards are shelved by **what a thing is** — Bikes, Shoes, Other kit — rather than run
@@ -585,7 +598,8 @@ period you have used it over, not a count up to today. It sits on its own line, 
 value right like the wear row, because two `dd/mm/yyyy` dates and the words "In service" do not
 fit across a 200px card.
 
-**The wear bar** tracks shoes against **750 miles**. The usual guidance is 300–500; 750 is
+**The wear bar** tracks shoes against **750 miles**, over the pair's whole life whatever year
+or sport the header is on, and keeps counting past 100%. The usual guidance is 300–500; 750 is
 nearer what these pairs actually do, and the bar names the number it is holding them to
 rather than implying a measurement. It follows the *shoe*, not the sport: walking miles wear
 a midsole too, so a pair mostly walked in still gets a bar. Bikes and everything else get a
@@ -1282,8 +1296,9 @@ ruling a line of em dashes down the page.
 
 ### Closing a readout on a touchscreen
 
-Chart.js shows its tooltip on hover and takes it away on mouseout; the calendar cells do
-the same with `mouseenter`/`mouseleave`. A touchscreen has no mouseout. Tapping a chart
+Chart.js shows its tooltip on hover and takes it away on mouseout, and a touchscreen has no
+mouseout. (Calendar days have a hover readout too, but only for a mouse: a tap opens the day
+itself.) Tapping a chart
 pinned that dark box over the plot and nothing short of tapping a different chart cleared
 it, so the detail you asked for sat permanently on top of the data you wanted to read it
 against.
@@ -1295,7 +1310,7 @@ pointers are deliberately untouched: there the tooltip follows the cursor, so cl
 while the cursor is still over the plot would last exactly until the next pixel of
 movement.
 
-Two things make this less trivial than it sounds, and both are covered by smoke checks:
+Two things make this less trivial than it sounds:
 
 - **The emulated mouse burst.** A lifted finger is followed by synthesised `mouseover`,
   `mousemove`, `mousedown`, `mouseup` and `click`. Chart.js listens for `mousemove` and
@@ -1306,11 +1321,6 @@ Two things make this less trivial than it sounds, and both are covered by smoke 
 - **A `mouseout` nobody made.** After the tap the browser re-checks what is under its idea
   of the mouse and reports that the pointer has left, which shut the readout as it opened,
   some of the time. Leaving counts for a mouse only; a finger closes a readout by tapping.
-- **`mouseenter` does not always fire twice.** Tap the same calendar day again and the
-  emulated pointer never left the cell, so no `mouseenter` arrives and nothing would
-  reopen it. Touch therefore drives the calendar readout from `pointerup` in both
-  directions, and leaves the day's key in `_dashSuppress` so a late `mouseenter` cannot
-  undo a close.
 
 "Was it already open?" is read in a capture-phase `pointerdown` on the document, which
 runs before the canvas's own listener — by the time the gesture ends the library has

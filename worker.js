@@ -607,10 +607,25 @@ async function refreshActivitiesCache(env, opts = {}) {
   }
 }
 
+async function hasHistory(env) {
+  if (!env.CACHE) return false;
+  try {
+    const held = JSON.parse((await env.CACHE.get(LAST_GOOD_KEY)) || (await env.CACHE.get(CACHE_KEY)) || '{}');
+    return Array.isArray(held.data) && held.data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function pullActivities(env, { regenerateAi = true, backfillPrs = false } = {}, progress) {
   await progress.stage('token');
   const accessToken = await getAccessToken(env);
   const activities  = await fetchAllActivities(accessToken, env, progress);
+  // An empty list from an account with a history is a fault at the other end, however
+  // politely it was sent.
+  if (!activities.length && await hasHistory(env)) {
+    throw new Error('Strava sent an empty history; keeping the stored one');
+  }
 
   // Segment PBs collected on previous runs are written on unconditionally — that
   // costs one KV read. Collecting NEW ones costs a Strava request per activity,
@@ -1691,9 +1706,16 @@ async function fetchAllActivities(accessToken, env, progress) {
       `https://www.strava.com/api/v3/athlete/activities?per_page=200&page=${page}`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
-    const batch = await res.json();
+    const batch = await res.json().catch(() => null);
 
-    if (!Array.isArray(batch) || batch.length === 0) break;
+    // Only a list is an answer. "Too many requests" is a JSON object, and reading it as
+    // the end of the history once meant that a refusal on the first page saved an empty
+    // history over both stored copies, and one on the fifth saved a fifth of it. Thrown
+    // instead, the caller keeps what it has and the next run tries again.
+    if (!res.ok || !Array.isArray(batch)) {
+      throw new Error(`Strava answered ${res.status} on page ${page} of the history${batch && batch.message ? `: ${batch.message}` : ''}`);
+    }
+    if (batch.length === 0) break;
 
     for (const activity of batch) {
       all.push(transformActivity(activity, zones));

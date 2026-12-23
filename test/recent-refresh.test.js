@@ -315,6 +315,29 @@ describe('when Strava does not answer', () => {
   });
 });
 
+// The full pull replaces the stored history, so anything it mistakes for "the end" is
+// written over every activity there is. Only a list counts as an answer.
+describe('a full pull that Strava refuses part way', () => {
+  const page = (u) => new URL(u).searchParams.get('page');
+  const twoHundred = Array.from({ length: 200 }, (_, i) => raw(9000 + i, iso(-1)));
+  const cases = {
+    'a rate limit on the first page': () => json({ message: 'Rate Limit Exceeded' }, 429),
+    'a rate limit on the second page': (u) => page(u) === '1' ? json(twoHundred) : json({ message: 'Rate Limit Exceeded' }, 429),
+    'an error page that is not JSON': () => new Response('<html>Bad gateway</html>', { status: 502 }),
+    'an object with a cheerful status': () => json({ message: 'maintenance' }, 200),
+    'an empty history from an account that has one': () => json([]),
+  };
+  it.each(Object.entries(cases))('%s leaves both stored copies alone', async (_, answer) => {
+    const kv = seeded();
+    const before = [kv._m.get('activities_v3'), kv._m.get('activities_last_good_v3')];
+    install((u) => u.includes('/athlete/activities') ? answer(u) : stravaOk([])(u));
+    const res = await call(envOf(kv), '?refresh=true');
+    expect(res.headers.get('X-Cache')).toBe('STALE');
+    expect((await res.json()).data.length).toBe(JSON.parse(before[1]).data.length);
+    expect([kv._m.get('activities_v3'), kv._m.get('activities_last_good_v3')]).toEqual(before);
+  });
+});
+
 describe('the window is bounded', () => {
   it.each([[undefined, 7], ['7', 7], ['3', 3], ['14', 14], ['15', 7], ['0', 7], ['-3', 7], ['abc', 7], ['999999', 7]])
     ('days=%s asks for about %s days', async (param, days) => {

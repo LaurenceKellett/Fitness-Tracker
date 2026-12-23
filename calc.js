@@ -472,10 +472,10 @@ const ROLLING_PERIODS={
 };
 const ROLLING_ORDER=['30d','90d','12m'];
 
-function todayISO(){
-  const d=new Date();
-  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-}
+// The calendar date a Date falls on where the reader is. toISOString() alone answers in
+// UTC, so through British Summer Time local midnight comes out as the day before.
+function localISO(d){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+function todayISO(){return localISO(new Date());}
 function isYearScope(v){return /^\d{4}$/.test(String(v==null?activeYear:v));}
 function isRollingScope(v){return ROLLING_ORDER.indexOf(String(v==null?activeYear:v))!==-1;}
 
@@ -1570,7 +1570,7 @@ if (typeof module !== 'undefined' && module.exports) {
     healthNight,restingHrTrend,hrvRecent,recoveryVerdict,respTrend,healthRange,healthAutoUnit,healthBuckets,nightMinutes,nightClock,sdOf,garminMatch,teLabel,TE_ORDER,
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,FEEL_WORDS,feelWord,rpeWord,
-    yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     setScope(s){
       if(s.unit!==undefined)unit=s.unit;
       if(s.activeYear!==undefined)activeYear=s.activeYear;

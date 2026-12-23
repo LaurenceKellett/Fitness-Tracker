@@ -243,7 +243,7 @@ let failed = 0;
 // `npm run smoke -- main touch` runs only those parts. Each part opens its own browser
 // context, so they can also be run side by side in separate processes; with no names
 // everything runs, which is what CI does.
-const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch', 'motion'];
+const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch', 'motion', 'days'];
 const ONLY = process.argv.slice(2);
 const unknown = ONLY.filter((p) => !PARTS.includes(p));
 if (unknown.length) { console.error(`No such part: ${unknown.join(', ')}. There is ${PARTS.join(', ')}.`); process.exit(2); }
@@ -285,13 +285,14 @@ async function main() {
   // One page per scenario, each with its own console-error collector.
   async function open({ apiStatus = 200, apiBody = ENVELOPE, offline = false, skipLibs = false,
                         serviceWorkers = 'block', viewport = { width: 1400, height: 900 },
-                        hasTouch = false } = {}) {
+                        hasTouch = false, timezoneId, colorScheme } = {}) {
     // Service workers are blocked by default here. Once one is active it serves the
     // CDN requests itself, and a service worker's own fetches do not pass through
     // page.route() — so the library stubs below would be bypassed and the test
     // would be measuring the network, not this page. The worker gets its own
     // scenario at the end, where it is the subject rather than an interference.
-    const ctx = await browser.newContext({ viewport, serviceWorkers, hasTouch, isMobile: hasTouch });
+    const ctx = await browser.newContext({ viewport, serviceWorkers, hasTouch, isMobile: hasTouch,
+      ...(timezoneId ? { timezoneId } : {}), ...(colorScheme ? { colorScheme } : {}) });
     // The Zwift routes are private: a device shows them only once it holds a key, so the
     // scenarios that are about the Zwift tab run on a device that has been given one.
     await ctx.addInitScript(() => { try { localStorage.setItem('fitness_admin_key', 'test-key'); } catch (e) {} });
@@ -3029,44 +3030,45 @@ async function main() {
       assert(!(await open_()), 'tapping away from the chart left the readout on screen');
     });
 
-    await check('tapping a calendar day twice closes its readout too', async () => {
-      await page.evaluate(() => window.setTab('heatmap'));
+    // The Charts calendar is only drawn for a single year. Until December 2026 choosing a day
+    // on it called a function that did not exist.
+    for (const [tab, year] of [['heatmap', 'All'], ['charts', null]])
+    await check(`tapping a day on the ${tab} calendar opens it there, again closes it, and another moves it`, async () => {
+      await page.evaluate(([tab, year]) => { window.setTab(tab); window.setYear(year || window.getFiltered()[0].date.slice(0, 4)); }, [tab, year]);
       await page.waitForTimeout(700);
-      const dash = () => page.evaluate(() => {
-        const el = document.getElementById('dashTooltip');
-        return { shown: el.style.display === 'block', date: el.dataset.date || null };
+      await page.evaluate((tab) => { const cs = document.querySelectorAll(`#tab-${tab} [data-day-tip]`); [...cs].filter((c) => c.offsetParent)[4].scrollIntoView({ block: 'center' }); }, tab);
+      await page.waitForTimeout(150);
+      const box = () => page.evaluate(() => {
+        const el = document.getElementById('heatmapDayDetail');
+        return { date: el.dataset.date || null, shown: el.offsetHeight > 0, readout: document.getElementById('dashTooltip').style.display === 'block' };
       });
-      // Only days the readout will actually fill: it bails on a day with nothing in
-      // the current scope, which would read as a broken toggle rather than an empty one.
-      const days = await page.evaluate(() => {
-        const cs = [...document.querySelectorAll('[data-day-tip]')].filter((c) => {
+      // Found again before each tap: opening a day moves the weeks beneath it.
+      const day = (from) => page.evaluate(([from, tab]) => {
+        const cs = [...document.querySelectorAll(`#tab-${tab} [data-day-tip]`)].filter((c) => {
           const r = c.getBoundingClientRect();
-          return r.width > 0 && window.getFiltered().some((a) => a.date === c.dataset.dayTip);
+          return r.width > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c;
         });
-        const pick = (c) => {
-          const r = c.getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2, d: c.dataset.dayTip };
-        };
-        // And only days a finger could reach: which week is on screen depends on the date.
-        const seen = cs.filter((c) => { const p = pick(c); return document.elementFromPoint(p.x, p.y) === c; });
-        return seen.length > 4 ? [pick(seen[0]), pick(seen[seen.length - 1])] : null;
-      });
-      assert(days, 'no calendar days with activities to tap');
-      const [d1, d2] = days;
-
-      await tap(d1.x, d1.y);
-      assert((await dash()).shown, 'tapping a day showed nothing');
-      await tap(d1.x, d1.y);
-      assert(!(await dash()).shown, 'tapping the same day again did not close it');
-      await tap(d1.x, d1.y);
-      // The emulated mouseenter does not fire again on a day the pointer never left,
-      // so reopening has to come from the tap itself.
-      assert((await dash()).shown, 'a third tap on the same day did not reopen it');
-      await tap(d2.x, d2.y);
-      const moved = await dash();
-      assert(moved.shown && moved.date === d2.d, `tapping another day gave ${JSON.stringify(moved)}`);
-      await tap(6, 320);
-      assert(!(await dash()).shown, 'tapping off the calendar left the readout up');
+        const c = typeof from === 'string' ? cs.find((c) => c.dataset.dayTip === from) : cs[from];
+        if (!c) return null;
+        const r = c.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, d: c.dataset.dayTip };
+      }, [from, tab]);
+      const settle = () => page.waitForTimeout(500);
+      const first = await day(0);
+      assert(first, 'no calendar day on screen to tap');
+      await tap(first.x, first.y); await settle();
+      let now = await box();
+      assert(now.shown && now.date === first.d, `a tap gave ${JSON.stringify(now)}`);
+      assert(!now.readout, 'the floating readout covers the day it opened');
+      const again = await day(first.d);
+      await tap(again.x, again.y); await settle();
+      assert(!(await box()).shown, 'tapping the same day again did not close it');
+      const other = await day(1);
+      await tap(first.x, first.y); await settle();
+      const moved = await day(other.d);
+      await tap(moved.x, moved.y); await settle();
+      now = await box();
+      assert(now.shown && now.date === other.d, `another day gave ${JSON.stringify(now)}`);
     });
 
     await check('none of that logged an error', async () => {
@@ -3149,6 +3151,77 @@ async function main() {
         return out;
       });
       assert(Object.values(seen).every((n) => n === 0), JSON.stringify(seen));
+    });
+
+    await check('and none of that logged an error', async () => {
+      assert(errors.length === 0, errors.join(' | '));
+    });
+    await ctx.close();
+  }
+
+  // ── 5d. Days, and what they link to ─────────────────────────────────────────
+  // In British Summer Time, where local midnight is still yesterday in UTC. The browser's
+  // zone is named because CI runs in UTC, where none of this could ever go wrong.
+  if (runs('days')) {
+    const y = new Date().getFullYear() - 1;      // a whole year, so July is always in it
+    const act = (id, date, o = {}) => ({ id: String(id), date, time: '08:00', name: 'Run ' + id, type: 'Run', dist_mi: 6, mt: 3000, elv: 100, gear: 'Test Shoe', ...o });
+    const july = `${y}-07-15`;
+    const body = { ...ENVELOPE, data: [act(1, july, { name: '<b>Summer</b>' }), act(2, `${y}-07-16`), act(3, `${y}-12-02`), act(4, `${y - 1}-07-15`, { dist_mi: 900 }), act(5, new Date().toISOString().slice(0, 10))], gearMeta: { 'Test Shoe': { kind: 'shoe', retired: false } } };
+    const { ctx, page, errors } = await open({ apiBody: body, timezoneId: 'Europe/London', viewport: { width: 390, height: 800 }, colorScheme: 'dark' });
+    await page.waitForFunction(() => typeof ALL_DATA !== 'undefined' && ALL_DATA.length === 5);
+
+    await check('a summer day sits in its own weekday column', async () => {
+      const seen = await page.evaluate((d) => {
+        setTab('heatmap');
+        const cell = document.querySelector(`#tab-heatmap .hm-week [data-day-tip="${d}"]`);
+        // The first child of a week is its month label, so Monday is child 1.
+        return { row: cell && [...cell.parentNode.children].indexOf(cell) - 1, want: (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7 };
+      }, july);
+      assert(seen.row === seen.want, JSON.stringify(seen));
+    });
+
+    await check('the day opens under the week it is in, whatever the year filter says, and closes again', async () => {
+      const seen = await page.evaluate((d) => {
+        const cell = document.querySelector(`#tab-heatmap .hm-week [data-day-tip="${d}"]`), box = document.getElementById('heatmapDayDetail');
+        activeYear = String(new Date().getFullYear());
+        cell.click();
+        const out = { under: box.previousElementSibling === cell.closest('.hm-week'), text: box.textContent.includes('<b>Summer</b>'), shown: box.style.display };
+        cell.click(); out.after = box.style.display; activeYear = 'All';
+        return out;
+      }, july);
+      assert(seen.under && seen.text && seen.shown === 'block' && seen.after === 'none', JSON.stringify(seen));
+    });
+
+    await check('in the dark an empty day is darker than a day with something in it', async () => {
+      const [empty, faint] = await page.evaluate(() => {
+        const lum = (bg) => { const e = document.createElement('i'); e.style.background = bg; document.body.appendChild(e); const c = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); e.remove(); return c[0] + c[1] + c[2]; };
+        return [lum(dayCellBg(null, 10)), lum(dayCellBg({ dist: 0.1, time: { Run: 600 }, types: { Run: 1 } }, 100))];
+      });
+      assert(empty < faint && empty < 200, `empty ${empty}, faint ${faint}`);
+    });
+
+    await check('a shoe wears by its whole life, not by the year on screen', async () => {
+      const text = await page.evaluate((yr) => { activeYear = yr; setTab('gear'); renderGear(); const t = document.querySelector('#gearCards .gear-forecast').textContent; activeYear = 'All'; return t; }, String(y));
+      assert(/123% of/.test(text) && /past it/.test(text), text);
+    });
+
+    await check('"This gear" opens it from anywhere, and "View all gear" goes there', async () => {
+      const seen = await page.evaluate(async () => {
+        setTab('summary'); GEAR_DATA = {};
+        openActivityModal('1');
+        [...document.querySelectorAll('#actModalBackdrop button')].find((b) => b.textContent.trim() === 'This gear').click();
+        const opened = document.querySelector('.gear-modal-backdrop.open') !== null && document.body.textContent.includes('Test Shoe');
+        document.querySelectorAll('.gear-modal-backdrop.open').forEach((e) => e.classList.remove('open'));
+        const link = document.querySelector('.gear-view-all'); if (link) link.click();
+        return { opened, link: !!link, tab: activeTab };
+      });
+      assert(seen.opened && seen.link && seen.tab === 'gear', JSON.stringify(seen));
+    });
+
+    await check('the Summary sentence names the period its figures are for', async () => {
+      const seen = await page.evaluate(() => { setTab('summary'); return ['week', 'month', 'year'].map((u) => { heroUnit = u; renderSummary(); const m = (document.getElementById('sumBand') || {}).textContent || ''; return [u, m.includes('so far this ' + u), m, document.getElementById('sumSportBadge').textContent]; }); });
+      assert(seen.every(([, ok, m]) => ok || !m.trim()) && seen.some(([, ok]) => ok), JSON.stringify(seen));
+      assert(seen.every(([, , , b]) => /Week of \d/.test(b)), JSON.stringify(seen));
     });
 
     await check('and none of that logged an error', async () => {
