@@ -1422,7 +1422,9 @@ function yearReview(acts,year,opts){
 
   // Outdoors with a line to draw first: the day you will remember is the one on a map.
   const lines=mine.filter(a=>(a.polylines||[]).length);
-  const epic=best(lines.filter(a=>['Ride','Run','Walk','Swim'].includes(typeGroup(a.type))),a=>a.mt)||best(mine,a=>a.mt);
+  // A walk counts for half its time, or a day's sightseeing with the watch left running beats
+  // a hundred-mile ride. A proper day in the hills still wins.
+  const epic=best(lines.filter(a=>['Ride','Run','Walk','Swim'].includes(typeGroup(a.type))),a=>a.mt*(typeGroup(a.type)==='Walk'?.5:1))||best(mine,a=>a.mt);
   const longest=REVIEW_SPORTS.map(g=>({g,act:best(mine.filter(a=>typeGroup(a.type)===g),a=>a.dist_mi)})).filter(x=>x.act&&x.g!=='Other');
   const climb=best(mine,a=>a.elv),high=best(mine.filter(a=>typeGroup(a.type)!=='Virtual'),a=>a.elev_hi);
   const topMonth=months.reduce((b,m,i)=>m.sec>months[b].sec?i:b,0);
@@ -1463,13 +1465,41 @@ function yearReview(acts,year,opts){
 
   const r={year:y,partial,through,daysLeft:partial?len-through:0,len,...tot,days,activeDays:tot.days,months,topMonth,sports,years,
     prev,rank:{n:years.length,mi:place('mi'),sec:place('sec'),ft:place('ft'),days:place('days')},
-    streak:recLongestStreak(mine),weekFt,hours,dow,topHour:hours.indexOf(Math.max(...hours)),topDow:dow.indexOf(Math.max(...dow)),
+    streak:recLongestStreak(mine),run:streakUpTo(all,partial?today:`${y}-12-31`),away:reviewAway(mine,all),weekFt,hours,dow,topHour:hours.indexOf(Math.max(...hours)),topDow:dow.indexOf(Math.max(...dow)),
     epic,longest,climb,high,cold:cold&&hot&&cold!==hot?cold:null,hot:cold&&hot&&cold!==hot?hot:null,early,late,
     pbs,furthest,edd,people:Object.values(people).sort((a,b)=>b.n-a.n),social:mine.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
     liked:best(mine,a=>a.kudos),gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),zwift,body:reviewBody(opts.days,y)};
   r.headline=reviewHeadline(r,all);
   r.reach=partial?reviewReach(r,mine,today,opts.unit||unit):[];
   return r;
+}
+// The unbroken run of active days that reaches a date, however many years ago it began. A
+// year's own longest streak can never be more than the year.
+function streakUpTo(all,date){
+  const days=new Set(all.map(a=>a.date));let t=new Date(date+'T12:00:00Z').getTime(),len=0;
+  // Today is not over yet, so a run that got as far as yesterday is still going.
+  if(!days.has(date)&&date===todayISO())t-=86400000;
+  const to=new Date(t).toISOString().slice(0,10);
+  while(days.has(new Date(t).toISOString().slice(0,10))){len++;t-=86400000;}
+  return len?{len,from:new Date(t+86400000).toISOString().slice(0,10),to}:null;
+}
+// Where the year went: activities more than 60 miles from home, gathered into places 25
+// miles across, furthest first. Home is the middle of everything that starts near it. Zwift
+// has coordinates too, and they are not somewhere anyone has been.
+function reviewAway(mine,all){
+  const mid=v=>{const s=v.slice().sort((a,b)=>a-b);return s[Math.floor(s.length/2)];};
+  const home=all.filter(a=>a.near_home===true&&a.lat&&a.lng&&typeGroup(a.type)!=='Virtual');
+  if(!home.length)return[];
+  const la=mid(home.map(a=>a.lat)),lo=mid(home.map(a=>a.lng)),out=[];
+  mine.forEach(a=>{
+    if(!a.lat||!a.lng||a.near_home||typeGroup(a.type)==='Virtual')return;
+    const mi=haversineMi([la,lo],[a.lat,a.lng]);if(mi<60)return;
+    let p=out.find(q=>haversineMi([q.lat,q.lng],[a.lat,a.lng])<=25);
+    if(!p)out.push(p={lat:a.lat,lng:a.lng,mi:0,n:0,from:a.date,to:a.date,at:[]});
+    p.n++;p.mi=Math.max(p.mi,mi);p.at.push([a.lat,a.lng]);
+    if(a.date<p.from)p.from=a.date;if(a.date>p.to)p.to=a.date;
+  });
+  return out.sort((a,b)=>b.mi-a.mi);
 }
 // Garmin's year: health data, so the card built on it is never offered as a picture.
 function reviewBody(days,y){
@@ -1496,6 +1526,7 @@ function reviewHeadline(r,all){
   if(jumps.length)return `Your biggest year of ${word[jumps[0].g]} yet`;
   if(r.rank.sec===1&&r.rank.n>=3)return 'Your biggest year yet';
   if(r.pbs.length>=3)return 'The year of personal bests';
+  if(r.activeDays===r.through&&r.through>=60)return r.partial?'Not a day missed':'The year you never missed a day';
   if(r.activeDays/r.through>=.85)return 'The year you hardly missed a day';
   if(r.prev&&r.prev.sec>0&&r.sec/r.prev.sec>=1.2)return 'A bigger year than the last';
   if(r.rank.n>=4&&r.rank.sec<=3)return `One of your three biggest years`;
@@ -1516,11 +1547,14 @@ function reviewReach(r,mine,today,u){
     {k:'days',now:r.activeDays,unit:'active days',steps:[10,25,50],can:Math.min(r.daysLeft,per(()=>0)+new Set(lately.map(a=>a.date)).size/28*r.daysLeft*1.25)},
     {k:'count',now:r.n,unit:'activities',steps:[25,50,100],can:lately.length/28*r.daysLeft*1.25},
   ];
+  // With nothing missed so far there is only one target worth having.
+  const whole=r.activeDays===r.through;
   return rows.map(x=>{
+    if(x.k==='days'&&whole)return{k:'days',goal:r.len,left:r.daysLeft,unit:`days out of ${r.len}`,ease:-1};
     // The roundest target in range, so 5,000 beats 4,750 when both can be had.
     const goal=next(x.now,x.steps).filter(g=>g-x.now<=x.can).pop();
     return goal&&!(x.k==='days'&&goal>r.len)?{k:x.k,goal,left:Math.max(1,Math.ceil(goal-x.now)),unit:x.unit,ease:(goal-x.now)/Math.max(x.can,1e-6)}:null;
-  }).filter(Boolean).sort((a,b)=>b.goal%1000===0&&a.goal%1000!==0?1:a.ease-b.ease).slice(0,3);
+  }).filter(Boolean).sort((a,b)=>(b.ease<0)-(a.ease<0)||(b.goal%1000===0&&a.goal%1000!==0?1:a.ease-b.ease)).slice(0,3);
 }
 // Land's End to John o'Groats and Everest: the two yardsticks a British rider already has.
 function reviewDistanceLine(mi){
@@ -1570,7 +1604,7 @@ if (typeof module !== 'undefined' && module.exports) {
     healthNight,restingHrTrend,hrvRecent,recoveryVerdict,respTrend,healthRange,healthAutoUnit,healthBuckets,nightMinutes,nightClock,sdOf,garminMatch,teLabel,TE_ORDER,
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,FEEL_WORDS,feelWord,rpeWord,
-    localISO,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     setScope(s){
       if(s.unit!==undefined)unit=s.unit;
       if(s.activeYear!==undefined)activeYear=s.activeYear;

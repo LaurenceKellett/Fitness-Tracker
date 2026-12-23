@@ -141,17 +141,19 @@ function rvCards(r,env){
     p.text(d||`${RV_MONTHS[bi]} was the longest month`,RV_P,1268,{size:36,w:600,max:RV_CW,k:p.at(1.9)});
   }});}
 
-  {const st=r.streak;
-  add({key:'days',kicker:'Days',bg:RV_PAPER,ink:RV_INK,alt:`${r.activeDays} active days${so}${st&&st.len>2?`, the longest streak ${st.len} days`:''}.`,draw(p){
-    const f=p.fig(rvInt(r.activeDays),RV_P-8,330,{size:220,k:p.raw(.1,1)});
-    p.text('active days',RV_P+f.w+18,276,{size:46,w:600,k:p.at(.6)});p.text(`out of ${r.through}${r.partial?' so far':''}`,RV_P+f.w+18,328,{size:36,a:.65,k:p.at(.7)});
+  {const st=r.streak,run=r.run&&r.run.from<`${r.year}-01-01`&&r.run.len>r.activeDays*.9?r.run:null;
+  add({key:'days',kicker:'Days',bg:RV_PAPER,ink:RV_INK,alt:`${r.activeDays} active days${so}${run?`, and day ${run.len} in a row since ${rvDay(run.from)} ${run.from.slice(0,4)}`:st&&st.len>2?`, the longest streak ${st.len} days`:''}.`,draw(p){
+    // A run that was already going on 1 January is the better story, so it takes the card.
+    const f=p.fig(rvInt(run?run.len:r.activeDays),RV_P-8,330,{size:220,k:p.raw(.1,1)});
+    p.text(run?'days in a row':'active days',RV_P+f.w+18,276,{size:46,w:600,max:RV_CW-f.w-10,k:p.at(.6)});p.text(run?`since ${rvDay(run.from)} ${run.from.slice(0,4)}`:`out of ${r.through}${r.partial?' so far':''}`,RV_P+f.w+18,328,{size:36,a:.65,max:RV_CW-f.w-10,k:p.at(.7)});
     const lx=74,cw=(RV_CW-lx)/31,ch=56;let doy=0;
     for(let m=0;m<12;m++){const n=new Date(+r.year,m+1,0).getDate(),y=430+m*ch;
       p.text(RV_MONTHS[m].slice(0,3),RV_P,y+34,{size:28,w:600,a:.7});
       for(let d=0;d<n;d++,doy++){const v=r.days[doy],k=p.at(.5+doy*.0042,.4),x=RV_P+lx+d*cw;
         p.rect(x,y,cw-4,ch-9,'#e4e4e6',doy<r.through?1:.45);if(v&&v.g&&k>0)p.rect(x,y+(ch-9)*(1-k),cw-4,(ch-9)*k,RV_SPORT[v.g]);}}
     let x=RV_P;const row=1160;r.sports.slice(0,6).forEach(s=>{p.rect(x,row-20,22,22,RV_SPORT[s.g]);x+=32+p.text(s.g,x+32,row,{size:28,w:500})+26;});
-    if(st&&st.len>2)p.text(`Longest streak: ${st.len} days, ${rvDay(st.from)} to ${rvDay(st.to)}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
+    if(run)p.text(r.activeDays===r.through?`Every day of ${r.year}${r.partial?' so far':''}`:`${r.activeDays} active days out of ${r.through}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
+    else if(st&&st.len>2)p.text(`Longest streak: ${st.len} days, ${rvDay(st.from)} to ${rvDay(st.to)}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
   }});}
 
   if(r.sports.length>1&&r.sec>3600)add({key:'sports',kicker:'Time',bg:RV_INK,alt:`${rvInt(r.sec/3600)} hours${so}: ${r.sports.slice(0,4).map(s=>`${RV_NAME[s.g].toLowerCase()} ${Math.round(s.share*100)}%`).join(', ')}.`,draw(p){
@@ -177,6 +179,20 @@ function rvCards(r,env){
       if(!shape.length){p.fig(rvHm(a.mt||0),RV_P-10,860,{size:300,max:RV_CW+14,k:p.raw(.5,1.1)});p.text('moving',RV_P,940,{size:52,w:600,k:p.at(1.1)});}
       const cells=[[rvShort(a.dist_mi||0),rvDistUnit()],[rvInt(rvElv(a.elv||0)),rvElvUnit()+' climbed'],...(shape.length?[[rvHm(a.mt||0),'moving']]:[])];
       cells.forEach(([v,l],i)=>{const x=RV_P+i*RV_CW/3,k=p.at(1.6+i*.12);p.fig(v,x-3,1186,{size:78,w:400,max:RV_CW/3-24,k:p.raw(1.6+i*.12,.8)});p.text(l,x,1244,{size:32,w:500,a:.85,k});});
+    }});}
+
+  if(r.away.length){const got=[];
+    // Two ends of one island, or of one city, are one place once they have a name.
+    r.away.forEach(q=>{const name=env.places?env.places(q):'',o=name&&got.find(x=>x.name===name);if(o){o.n+=q.n;if(q.from<o.from)o.from=q.from;}else got.push({name,n:q.n,from:q.from,mi:q.mi});});
+    const list=got.slice(0,5),top=list[0],named=q=>q.name||rvDay(q.from);
+    add({key:'away',kicker:'Away from home',bg:RV_PAPER,ink:RV_INK,alt:`As far as ${rvInt(rvDist(top.mi))} ${rvDistUnit()} from home: ${list.map(named).join(', ')}.`,draw(p){
+      p.fig(rvInt(rvDist(top.mi)),RV_P-8,350,{size:240,max:RV_CW+10,k:p.raw(.1,1.1)});
+      p.text(`${rvDistUnit()} from home, at the furthest`,RV_P,456,{size:44,w:600,max:RV_CW,k:p.at(.6)});
+      // Each line is as long as the journey, on a square root so Cornwall is not lost beside Japan.
+      const step=Math.min(152,760/list.length);
+      list.forEach((q,i)=>{const y=540+i*step,k=p.at(.7+i*.16,1);p.rect(RV_P,y,Math.max(8,RV_CW*Math.sqrt(q.mi/top.mi))*k,8,RV_PINK);
+        p.text(named(q),RV_P,y+62,{size:44,w:700,max:RV_CW-250,k});p.text(rvPlural(q.n,'outing','outings')+(q.name?`, from ${rvDay(q.from)}`:''),RV_P,y+104,{size:30,a:.65,max:RV_CW-250,k});
+        p.fig(rvInt(rvDist(q.mi)),RV_W-RV_P,y+88,{size:70,w:400,align:'right',max:230,k:p.raw(.8+i*.16,.8)});});
     }});}
 
   if(r.ft>=1000){const wk=r.weekFt,peak=Math.max(...wk),pi=wk.indexOf(peak),d=against(r.ft,r.prev&&r.prev.ft);
@@ -252,6 +268,10 @@ function rvCards(r,env){
     add({key:'gear',kicker:'Gear',bg:RV_PAPER,ink:RV_INK,alt:`Most used: ${gearLabel(g.name)}, ${rvInt(rvDist(g.mi))} ${rvDistUnit()}.`,draw(p){
       let y=560;const k=p.at(.1,1.2),c=p.c;
       if(img){const w=RV_W,h=620,s=Math.max(w/img.width,h/img.height)*(1.12-.12*k);c.save();c.globalAlpha=rvClamp(k*2);c.beginPath();c.rect(0,140,w,h);c.clip();c.drawImage(img,w/2-img.width*s/2,140+h/2-img.height*s/2,img.width*s,img.height*s);c.restore();y=870;}
+      // No picture of it: where it went instead.
+      const went=img?[]:drawn.filter(a=>a.gear===g.name),cols=9,s=RV_CW/cols;
+      if(went.length>=cols){const n=Math.min(cols*6,went.length);y=900;
+        Array.from({length:n},(_,i)=>went[Math.floor(i*went.length/n)]).forEach((a,i)=>p.route(rvShape(a,1),RV_P+(i%cols)*s+10,150+Math.floor(i/cols)*s+10,s-20,s-20,p.at(.1+i*.025,1),{w:3,c:RV_INK}));}
       p.text('You got the most out of',RV_P,y-20,{size:36,a:.7,k:p.at(.5)});
       const yy=p.lines(gearLabel(g.name),RV_P,y+56,{size:68,w:700,max:RV_CW,lines:2,lh:76,k:p.at(.6)});
       p.text(`${rvInt(rvDist(g.mi))} ${rvDistUnit()} over ${rvPlural(g.n,'outing','outings')}`,RV_P,yy+60,{size:40,w:500,k:p.at(.8)});
@@ -288,7 +308,7 @@ function rvCards(r,env){
     p.lines(r.headline,RV_P,466,{size:46,w:600,max:RV_CW,lines:2,lh:56,k:p.at(.6)});
     // The year as a barcode: a line a day, in the colour of whatever filled it.
     const w=RV_CW/r.len,top=Math.max(...r.days.map(d=>d.sec),1);r.days.forEach((d,i)=>{const k=p.at(.5+i*.0035,.5);p.rect(RV_P+i*w,560,Math.max(1.4,w-.5),190,d.g?RV_SPORT[d.g]:'#2b2b2f',d.g?k*(.72+.28*Math.sqrt(d.sec/top)):1);});
-    const cells=[[rvInt(rvDist(r.mi)),rvDistUnit()],[rvInt(r.sec/3600),'hours'],[rvInt(rvElv(r.ft)),rvElvUnit()+' climbed'],[rvInt(r.n),'activities'],[rvInt(r.activeDays),'active days'],r.pbs.length?[String(r.pbs.length),r.pbs.length===1?'personal best':'personal bests']:[String(r.streak?r.streak.len:0),'day streak']];
+    const cells=[[rvInt(rvDist(r.mi)),rvDistUnit()],[rvInt(r.sec/3600),'hours'],[rvInt(rvElv(r.ft)),rvElvUnit()+' climbed'],[rvInt(r.n),'activities'],r.run&&r.run.from<`${r.year}-01-01`?[rvInt(r.run.len),'days in a row']:[rvInt(r.activeDays),'active days'],r.pbs.length?[String(r.pbs.length),r.pbs.length===1?'personal best':'personal bests']:[String(r.streak?r.streak.len:0),'day streak']];
     cells.forEach(([v,l],i)=>{const x=RV_P+(i%2)*(RV_CW/2+10),y=885+Math.floor(i/2)*162;p.fig(v,x-3,y,{size:92,w:400,max:RV_CW/2-20,k:p.raw(.9+i*.1,.8)});p.text(l,x,y+54,{size:32,w:500,a:.8,k:p.at(1+i*.1)});});
   }});
   return cards;
@@ -312,8 +332,16 @@ function rvGround(acts,year){
   });
   return out;
 }
+function rvPlaces(held){
+  let names={};try{names=JSON.parse(held)||{};}catch(e){}
+  const at=v=>(Math.round(v*100)/100).toFixed(2);
+  return q=>{const n={};q.at.forEach(([a,b])=>{const k=names[at(a)+','+at(b)];if(k&&k!=='Unknown')n[k]=(n[k]||0)+1;});
+    const top=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];return top?top[0].replace(/^City of |^(Greater )?(?=London)| (Prefecture|Province|County|District)$/g,''):'';};
+}
 async function rvPrepare(year,type){
-  const key=[year,type,unit,ALL_DATA.length,ALL_DATA[0]&&ALL_DATA[0].id,ZWIFT_DATA.length,hasAdminKey()&&HEALTH?HEALTH.updatedAt:'',todayISO()].join('|');
+  // Place names are looked up as the page loads and kept on the device; the card uses what is there.
+  let held='{}';try{held=localStorage.getItem(LOC_GEO_CACHE)||'{}';}catch(e){}
+  const key=[year,type,unit,held.length,ALL_DATA.length,ALL_DATA[0]&&ALL_DATA[0].id,ZWIFT_DATA.length,hasAdminKey()&&HEALTH?HEALTH.updatedAt:'',todayISO()].join('|');
   if(_rvHeld.has(key))return _rvHeld.get(key);
   const acts=type==='All'?ALL_DATA:ALL_DATA.filter(a=>mapFilterMatches(a));
   const r=yearReview(acts,year,{unit,routes:type==='All'||type==='Virtual'||type==='Ride'?ZWIFT_DATA:[],days:type==='All'&&hasAdminKey()&&HEALTH?HEALTH.days:null});
@@ -324,7 +352,7 @@ async function rvPrepare(year,type){
   if(r.only)r.headline=r.headline.replace(/^Your biggest year yet$/,`Your biggest year of ${r.only} yet`).replace(/^(One of your three biggest years)$/,`$1 of ${r.only}`);
   r.lines=acts.filter(a=>a.date.slice(0,4)===r.year&&(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
   const [photo]=await Promise.all([rvPhoto(r.gear[0]&&r.gear[0].name),rvFonts()]);
-  const made={r,cards:rvCards(r,{ground:rvGround(acts,r.year),photo})};
+  const made={r,cards:rvCards(r,{ground:rvGround(acts,r.year),photo,places:rvPlaces(held)})};
   if(_rvHeld.size>6)_rvHeld.clear();
   _rvHeld.set(key,made);return made;
 }

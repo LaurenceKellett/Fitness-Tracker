@@ -2154,7 +2154,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=7a620922"></script>
+<script src="calc.js?v=53195161"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -3365,6 +3365,9 @@ function gearPhoto(name){
   const mapped=GEAR_IMAGE_INDEX[gearKey(name)];
   // A raw Strava id is not a product, so never guess a filename from one.
   if(isUnresolvedGear(name))return mapped||null;
+  // Renamed in Strava ("Rose") it is still the same Storck Aernario, whose picture is here.
+  const m=GEAR_META[name],product=m&&m.brand&&m.model&&GEAR_IMAGE_INDEX[gearKey(m.brand+' '+m.model)];
+  if(product&&!/^https?:/i.test(product)&&(!mapped||/^https?:/i.test(mapped)))return product;
   const guess=gearGuessPath(name);
   // A local file beats a hotlink to someone else's CDN. Three entries in the map
   // are remote stopgaps; pointing at the local slug first means dropping the file
@@ -4890,16 +4893,25 @@ function squarify(items,x,y,w,h){
 // The decoded track of an activity, thinned to a few hundred points — a thumbnail
 // does not need every GPS fix — one array of [lat,lng] per segment.
 function routePaths(a,maxPts){
-  const segs=a.polylines||(a.polyline?[a.polyline]:[]);
+  const segs=a.polylines||(a.polyline?[a.polyline]:[]),gap=['Ride','Virtual'].includes(typeGroup(a.type))?5:1.5;
   const out=[];
   segs.forEach(seg=>{
     if(!seg)return;
     let pts;try{pts=decodePolylinePts(seg);}catch(e){return;}
     if(!pts||pts.length<2)return;
+    // Miles with no point between them were not travelled on foot: a train, a ferry, a watch
+    // that lost the sky. The line stops and starts again rather than being ruled across.
+    const parts=[[pts[0]]];
+    for(let i=1;i<pts.length;i++){
+      if(haversineMi(pts[i-1],pts[i])>gap)parts.push([]);
+      parts[parts.length-1].push(pts[i]);
+    }
     const step=Math.max(1,Math.ceil(pts.length/(maxPts||240)));
-    const thin=[];for(let i=0;i<pts.length;i+=step)thin.push(pts[i]);
-    if(thin[thin.length-1]!==pts[pts.length-1])thin.push(pts[pts.length-1]);
-    out.push(thin);
+    parts.filter(p=>p.length>1).forEach(p=>{
+      const thin=[];for(let i=0;i<p.length;i+=step)thin.push(p[i]);
+      if(thin[thin.length-1]!==p[p.length-1])thin.push(p[p.length-1]);
+      out.push(thin);
+    });
   });
   return out;
 }
@@ -11231,7 +11243,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=dd08a2c2';
+const REVIEW_SRC='review.js?v=0cd0f4f7';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy
@@ -11489,7 +11501,7 @@ async function computeLocationGroups() {
                    addr.state_district || addr.state || addr.country ||
                    (data.display_name || '').split(',')[0] || 'Unknown';
     } catch(_) {
-      cache[key] = 'Unknown';
+      // No answer is not an answer: left out of the store, so it is asked for next time.
     }
     await new Promise(r => setTimeout(r, 1100));
   }

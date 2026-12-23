@@ -18,7 +18,7 @@ const {
   zwiftYearStats, zwiftYearVerdict, ZW_PACE_MIN_DAYS, zwiftPlanState, parseZwiftTime,
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
-  yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
+  streakUpTo, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope,
 } = calc;
 
@@ -1855,6 +1855,46 @@ describe('yearReview', () => {
 
   it('lists the years newest first', () => {
     expect(reviewYears(acts)).toEqual(['2026', '2025', '2024']);
+  });
+});
+
+describe('what a review makes of a real year', () => {
+  const iso = (d) => new Date(d).toISOString().slice(0, 10);
+  const daysFrom = (from, to, o = {}) => { const out = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 86400000) out.push({ id: iso(t), date: iso(t), time: '08:00', name: 'Walk', type: 'Walk', dist_mi: 2, mt: 2400, elv: 10, ...o }); return out; };
+  const at = (acts, year = '2026', today = '2026-12-20') => yearReview(acts, year, { today, unit: 'mi' });
+
+  it('counts a run of days from where it began, not from 1 January', () => {
+    const r = at(daysFrom('2025-06-01', '2026-12-20'));
+    expect(r.streak.len).toBe(354);
+    expect(r.run).toEqual({ len: 568, from: '2025-06-01', to: '2026-12-20' });
+    // A finished year says how far it had got by then.
+    expect(at(daysFrom('2025-06-01', '2026-12-20'), '2025').run.len).toBe(214);
+  });
+  it('is still going on a day that has nothing in it yet, but only today', () => {
+    const now = todayISO(), yesterday = iso(Date.parse(now) - 86400000), acts = daysFrom(iso(Date.parse(now) - 5 * 86400000), yesterday);
+    expect(streakUpTo(acts, now).len).toBe(5);
+    expect(streakUpTo(daysFrom('2025-01-01', '2025-03-01'), '2025-03-02')).toBeNull();
+  });
+  it('says so when no day was missed, and asks for the rest of them', () => {
+    const r = at(daysFrom('2025-06-01', '2026-12-20'));
+    expect(r.reach[0]).toMatchObject({ k: 'days', goal: 365, left: 11 });
+    expect(['Not a day missed', 'Your biggest year of walking yet']).toContain(r.headline);
+  });
+  it('does not call a day of sightseeing the big one over a longer ride', () => {
+    const line = { polylines: ['_p~iF~ps|U_ulLnnqC'] };
+    const walk = { id: 'w', date: '2026-09-27', name: 'Walk', type: 'Walk', dist_mi: 14, mt: 23600, elv: 550, ...line };
+    const ride = { id: 'r', date: '2026-07-26', name: 'Ride', type: 'Ride', dist_mi: 104, mt: 21900, elv: 6591, ...line };
+    expect(at([walk, ride]).epic.id).toBe('r');
+    expect(at([{ ...walk, mt: 50000 }, ride]).epic.id).toBe('w');
+  });
+  it('gathers trips into places, furthest first, and leaves Zwift and home out', () => {
+    const home = daysFrom('2026-01-01', '2026-01-10', { near_home: true, lat: 53.8, lng: -2.6 });
+    const go = (id, date, lat, lng, type = 'Walk') => ({ id, date, name: id, type, dist_mi: 3, mt: 3600, elv: 0, near_home: false, lat, lng });
+    const r = at([...home, go('a', '2026-09-27', 35.68, 139.7), go('b', '2026-09-29', 35.7, 139.8), go('c', '2026-10-06', 26.2, 127.7),
+      go('near', '2026-03-01', 53.9, -2.4), go('zwift', '2026-02-01', -11.6, 166.9, 'VirtualRide')]);
+    expect(r.away.map((p) => [p.n, p.from, p.to])).toEqual([[1, '2026-10-06', '2026-10-06'], [2, '2026-09-27', '2026-09-29']]);
+    expect(r.away[0].mi).toBeGreaterThan(r.away[1].mi);
+    expect(at(home).away).toEqual([]);
   });
 });
 

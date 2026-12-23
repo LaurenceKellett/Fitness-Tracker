@@ -587,6 +587,9 @@ shoes and hiking boots are named explicitly and win over the brand (`FOOTWEAR_WA
 anything else falls back to whatever it was actually used for. Where the two disagree the
 count below is labelled "Uses" rather than "Runs", so neither figure has to lie.
 
+**Photos** are found by the gear's name, then by its brand and model, so a bike renamed in
+Strava keeps its picture.
+
 **The span at the foot of the card** names its two dates — *From* and *To* — rather than
 leaving you to know that the left one was the first outing, and then names the gap between
 them instead of leaving it as a subtraction: *In service · 3y 6m*. It is measured in calendar
@@ -1583,6 +1586,14 @@ different moments, so they cannot disagree.
 - **A card exists only if there is something behind it.** No records, no records card. "Your
   10th biggest year of 10" is not said: only the top three places are.
 - **A record has to have beaten something.** The first ever time over 10 km is a start.
+- **A run of days counts from where it began** (`streakUpTo`), not from 1 January. One that
+  was already going when the year started takes the Days card, because a year's own longest
+  streak can never be more than the year.
+- **The big one** is the longest day out by moving time, with a walk counting for half: a
+  day's sightseeing with the watch left running should not beat a hundred-mile ride.
+- **Away from home** gathers activities more than 60 miles from home into places
+  (`reviewAway`). Names come from the lookup the page already does for its location pills;
+  a place without one yet goes by its date. Zwift's coordinates are left out.
 - **Small hours belong to the night before**, so a 1 am finish is neither early nor late.
 - **Still in reach** (unfinished years only) offers the next round number in each total, kept
   only if the last 28 days' pace gets there with a quarter to spare. Stop training and it

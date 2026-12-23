@@ -74,7 +74,7 @@ function fixture() {
       near_home: i % 5 === 0,
       lat: 53.8362 + (i % 9) * 0.01,
       lng: -2.5964 + (i % 7) * 0.01,
-      polylines: i % 3 !== 0 ? ['_p~iF~ps|U_ulLnnqC_mqNvxq`@'] : [],
+      polylines: i % 3 !== 0 ? ['_yjgI~xzNod@_q@g^fw@vj@vj@~W_q@'] : [],
       temp: 5 + (i % 20),
     });
   }
@@ -3216,6 +3216,17 @@ async function main() {
         return { opened, link: !!link, tab: activeTab };
       });
       assert(seen.opened && seen.link && seen.tab === 'gear', JSON.stringify(seen));
+    });
+
+    await check('a line stops where a train began, and carries on for a ride', async () => {
+      const seen = await page.evaluate(() => {
+        // Four points a few hundred yards apart, with ten miles missing in the middle.
+        const enc = (pts) => { let o = '', x = 0, y = 0; const e = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { o += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } o += String.fromCharCode(v + 63); }; pts.forEach(([a, b]) => { a = Math.round(a * 1e5); b = Math.round(b * 1e5); e(a - x); e(b - y); x = a; y = b; }); return o; };
+        const far = enc([[35, 135], [35.003, 135], [35.15, 135], [35.153, 135]]), near = enc([[35, 135], [35.003, 135], [35.05, 135], [35.053, 135]]);
+        const n = (type, line) => routePaths({ type, polylines: [line] }).length;
+        return [n('Walk', far), n('Walk', near), n('Ride', far), n('Ride', near)];
+      });
+      assert(JSON.stringify(seen) === '[2,2,2,1]', JSON.stringify(seen));
     });
 
     await check('the Summary sentence names the period its figures are for', async () => {
