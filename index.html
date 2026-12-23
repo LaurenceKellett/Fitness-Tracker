@@ -271,7 +271,7 @@ a{color:inherit;text-decoration:none}
 .icon-btn{width:32px;border:none;background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);font-size:15px;text-decoration:none;flex-shrink:0;transition:color .15s;font-family:inherit}
 .icon-btn:hover{color:var(--text)}
 .icon-btn:disabled{opacity:.5;cursor:not-allowed}
-.tab-btn{padding:6px 10px;font-size:12px;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--text-muted);border-radius:0;white-space:nowrap;transition:all .15s;font-family:inherit;display:inline-flex;align-items:center;gap:4px}
+.tab-btn{padding:6px 10px;font-size:12px;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--text-muted);border-radius:0;white-space:nowrap;transition:color .15s;font-family:inherit;display:inline-flex;align-items:center;gap:4px}
 .tab-btn .ms{font-size:14px;vertical-align:0}
 .tab-btn.active{background:transparent;color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--text)}
 /* Icons carry the tabs where the labels have to go (phones, and the 641–1100px
@@ -1281,18 +1281,16 @@ tbody td{padding:10px 14px;vertical-align:middle}
 }
 @media(prefers-reduced-motion:reduce){.rv-play,.rv-play.closing,.rv-nudge{animation:none}}
 /* MOTION
-   Three rules only, and each one earns its place by pointing at something:
-   the ladder builds left-to-right so you read it in the order it means,
-   the gap cell keeps breathing because it is the one cell that is a to-do,
-   and prior years fade up as you reach them rather than all at once.
+   Things move between two states and hold still while they are being read (the MOTION
+   section of the script says when). Two are always there: the Mex ladder builds left to
+   right so you read it in the order it means, and its gap cell keeps breathing because
+   it is the one cell that is a to-do.
    Everything here is switched off wholesale under prefers-reduced-motion. */
 @keyframes mexIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes gapPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,56,92,.35)}50%{box-shadow:0 0 0 5px rgba(255,56,92,0)}}
 @keyframes yearIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .mex-anim .mex-cell{animation:mexIn .3s ease both;animation-delay:var(--d,0ms)}
 .mex-anim .mex-cell.gap{animation:mexIn .3s ease both,gapPulse 2.8s ease-in-out 1s infinite;animation-delay:var(--d,0ms),0ms}
-.reveal{opacity:0}
-.reveal.shown{animation:yearIn .45s cubic-bezier(.2,.7,.3,1) both}
 /* Cards on a freshly-opened tab come in as a short left-to-right run rather than
    all at once. Capped at eight steps of 26ms: past that it stops reading as one
    movement and starts reading as a slow page. Applied by setTab, cleared when it
@@ -1306,11 +1304,71 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .stagger>*:nth-child(6){animation-delay:130ms}
 .stagger>*:nth-child(7){animation-delay:156ms}
 .stagger>*:nth-child(n+8){animation-delay:182ms}
-@media(prefers-reduced-motion:reduce){
-  .mex-anim .mex-cell,.reveal.shown,.stagger>*{animation:none!important}
-  .reveal{opacity:1}
-  *{transition-duration:.01ms!important}
+/* Everything below is switched on by the MOTION section of the script, which leaves the
+   finished markup alone: each class goes on for a moment and comes off again. */
+.tab-strip,.type-bar,.chart-ctl,#yearRolling{position:relative}
+.ink{position:absolute;height:2px;transform-origin:left;pointer-events:none;z-index:1}
+.ink-soon{box-shadow:none!important}
+.roll{white-space:nowrap}
+.roll-d{display:inline-block;position:relative;clip-path:inset(-.06em -.12em)}
+.roll-d b{display:inline-block;font-weight:inherit;animation:rollIn .55s cubic-bezier(.2,.8,.25,1) both;animation-delay:var(--at,0ms)}
+.roll-d[data-was]::before{content:attr(data-was);position:absolute;left:0;top:0;animation:rollOut .55s cubic-bezier(.2,.8,.25,1) both;animation-delay:var(--at,0ms)}
+@keyframes rollIn{from{transform:translateY(calc(var(--dir,1)*112%))}to{transform:none}}
+@keyframes rollOut{to{transform:translateY(calc(var(--dir,1)*-112%))}}
+@keyframes growX{from{transform:scaleX(0)}}
+@keyframes growY{from{transform:scaleY(0)}}
+@keyframes dayIn{from{opacity:0;transform:scale(.2)}}
+.grow-wait>*{visibility:hidden}
+.grow.split-bar,.grow.act-zonebar,.grow.gear-forecast-bar span{transform-origin:left;animation:growX .7s cubic-bezier(.2,.7,.3,1) both}
+.grow .dow-bar,.grow.hm-prior-spark i{transform-origin:bottom;animation:growY .55s cubic-bezier(.2,.7,.3,1) both}
+.grow>*:nth-child(2) .dow-bar{animation-delay:45ms}.grow>*:nth-child(3) .dow-bar{animation-delay:90ms}.grow>*:nth-child(4) .dow-bar{animation-delay:135ms}
+.grow>*:nth-child(5) .dow-bar{animation-delay:180ms}.grow>*:nth-child(6) .dow-bar{animation-delay:225ms}.grow>*:nth-child(7) .dow-bar{animation-delay:270ms}
+.grow.sum-cal i{animation:dayIn .32s cubic-bezier(.2,.7,.3,1) both}
+.grow.sum-cal i:nth-child(n+15){animation-delay:60ms}.grow.sum-cal i:nth-child(n+29){animation-delay:120ms}.grow.sum-cal i:nth-child(n+43){animation-delay:180ms}
+.grow.sum-cal i:nth-child(n+57){animation-delay:240ms}.grow.sum-cal i:nth-child(n+71){animation-delay:300ms}
+.hm-wave .hm-cell{animation:dayIn .3s cubic-bezier(.2,.7,.3,1) both;animation-delay:var(--at,0ms)}
+.sweep-wait{clip-path:inset(0 100% 0 0)}
+.sweep{animation:sweepIn .8s cubic-bezier(.3,.6,.3,1) both}
+@keyframes sweepIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.day-open{animation:dayOpen .3s cubic-bezier(.2,.7,.3,1)}
+@keyframes dayOpen{from{opacity:0;clip-path:inset(0 0 100% 0);transform:translateY(-8px)}to{opacity:1;clip-path:inset(0);transform:none}}
+.turn-next{animation:turnNext .24s cubic-bezier(.2,.7,.3,1)}
+.turn-prev{animation:turnPrev .24s cubic-bezier(.2,.7,.3,1)}
+@keyframes turnNext{from{opacity:0;transform:translateX(12px)}}
+@keyframes turnPrev{from{opacity:0;transform:translateX(-12px)}}
+.gear-modal-backdrop.open{animation:fadeIn .2s ease-out}
+.gear-modal-backdrop.open .gear-modal{animation:modalIn .32s cubic-bezier(.2,.8,.25,1)}
+.gear-modal-backdrop.closing{display:flex;pointer-events:none;animation:fadeOut .17s ease-in both}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes modalIn{from{opacity:0;transform:translateY(22px)}}
+/* The logo's own geometry: the square sits 56.05% in and is 27.93% wide, so 143.3% of its
+   width carries it to the same margin on the other side. */
+.logo-square.lapping{animation:logoLap 2.2s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes logoLap{0%,6%{transform:none}25%,31%{transform:translate(-143.3%,0)}50%,56%{transform:translate(-143.3%,-143.3%)}75%,81%{transform:translate(0,-143.3%)}100%{transform:none}}
+.theme-wipe::view-transition-old(root){animation:none}
+.theme-wipe::view-transition-new(root){animation:themeWipe .55s cubic-bezier(.5,0,.2,1) both}
+@keyframes themeWipe{from{clip-path:var(--from)}to{clip-path:inset(0)}}
+.squares{position:fixed;z-index:1300;pointer-events:none}
+.squares i{position:absolute}
+.recent-item.is-fresh{box-shadow:inset 3px 0 0 var(--accent);animation:freshIn .9s cubic-bezier(.2,.7,.3,1)}
+@keyframes freshIn{from{background:var(--accent-soft)}}
+#map .leaflet-overlay-pane{animation:fadeIn .7s ease-out}
+.route-head{background:#ff385c;outline:2px solid #fff}
+/* Under the finger and under the cursor. */
+.type-btn,.chart-ctl-btn,.year-all,.year-roll,.rv-main,.rv-all,.rv-btn,.hm-nav-btn{transition:color .15s,background-color .15s,border-color .15s,transform .12s}
+.type-btn:active,.chart-ctl-btn:active,.year-all:active,.year-roll:active,.rv-main:active,.rv-all:active,.rv-btn:active,.hm-nav-btn:active{transform:scale(.95)}
+.recent-route svg,.gear-shot .gear-photo,.rv-thumb canvas,.rv-poster canvas{transition:transform .5s cubic-bezier(.2,.7,.3,1)}
+@media(hover:hover){
+  .gear-card:hover .gear-photo{transform:scale(1.045)}
+  .rv-thumb:hover canvas,.rv-poster:hover canvas{transform:scale(1.03)}
+  .act-row-click:hover .recent-route svg{transform:scale(1.14)}
 }
+.gear-card:active{transform:scale(.99)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media print{.grow-wait>*{visibility:visible}.sweep-wait{clip-path:none}}
 /* On a phone a 20-wide row wraps into ragged sixes and the ladder stops being
    readable, so the row becomes a labelled block of two tidy tens instead. */
 @media(max-width:700px){
@@ -2937,6 +2995,7 @@ function ensureCharts(){
   if(CHARTS_OK===false)return Promise.resolve();
   return loadScriptOnce(CHART_JS_SRC).then(()=>{
     CHARTS_OK=true;
+    Chart.register(chartMotion);
     syncChartTheme();
   }).catch(err=>{
     CHARTS_OK=false;
@@ -2985,10 +3044,10 @@ function applyTheme(t){
 }
 function setTheme(t){
   if(THEME_ORDER.indexOf(t)===-1)return;
-  applyTheme(t);
+  const btn=document.querySelector(`#settingsTheme button[data-theme-opt="${t}"]`);
+  wipeTheme(btn&&btn.offsetParent?btn:null,()=>{applyTheme(t);redrawChartsForTheme();});
   // Charts bake their colours in at construction, so they are the one thing a
-  // token swap cannot reach on its own.
-  redrawChartsForTheme();
+  // token swap cannot reach on its own, so they are redrawn inside the same change.
 }
 
 // Read straight off the cascade rather than keeping a second copy of the palette
@@ -3362,7 +3421,7 @@ function recentItemHtml(a,showDate){
   const g=typeGroup(a.type);
   const hr=a.hr?' · <span class="ms ms-fill" style="font-size:13px;color:#ef4444">favorite</span> '+Math.round(a.hr)+' bpm':'';
   const gear=a.gear?' · <span class="ms" style="font-size:13px">'+gearIconName(g)+'</span> '+escapeHtml(gearLabel(a.gear).split(' ').slice(0,2).join(' ')):'';
-  return`<div class="recent-item${a.id?' act-row-click':''}"${a.id?` data-act="${escapeAttr(a.id)}" tabindex="0" role="button" aria-label="${escapeAttr((a.name||a.type||'Activity')+', '+fmtDate(a.date))}"`:''}>
+  return`<div class="recent-item${a.id?' act-row-click':''}${_freshActs.has(a.id)?' is-fresh':''}"${a.id?` data-act="${escapeAttr(a.id)}" tabindex="0" role="button" aria-label="${escapeAttr((a.name||a.type||'Activity')+', '+fmtDate(a.date))}"`:''}>
       ${routeThumb(a,groupColor(g))}
       <div class="recent-info">
         <div class="recent-name">${escapeHtml(a.name||a.type)}</div>
@@ -4285,6 +4344,7 @@ function setTab(tab,dir,fromPop){
   // A replay left running on a tab you cannot see is a requestAnimationFrame loop
   // burning battery for nothing.
   if(activeTab==='map'&&tab!=='map'&&typeof stopReplay==='function')stopReplay();
+  const from=TAB_ORDER.indexOf(activeTab),row=document.getElementById('tabRow'),ink=motionOff()?null:inkOf(row);
   activeTab=tab;
   // Roving tabindex: exactly one tab is in the document's tab order, and the arrow
   // keys move between them. Ten tabs each taking a Tab press is the thing that makes
@@ -4296,7 +4356,7 @@ function setTab(tab,dir,fromPop){
     b.tabIndex=on?0:-1;
   });
   document.querySelectorAll('.tab-content').forEach(d=>{
-    d.classList.remove('active','enter-from-left','enter-from-right');
+    d.classList.remove('active','enter-from-left','enter-from-right','turn-next','turn-prev');
     d.hidden=true;
   });
   const el=document.getElementById('tab-'+tab);
@@ -4306,7 +4366,12 @@ function setTab(tab,dir,fromPop){
     const cls=dir==='next'?'enter-from-right':'enter-from-left';
     el.classList.add(cls);
     el.addEventListener('animationend',()=>el.classList.remove(cls),{once:true});
+  }else if(tab!==TAB_ORDER[from]&&tab!=='map'&&!motionOff()){
+    // The same way round as a swipe, but only a step: a click already says where it went.
+    const cls=TAB_ORDER.indexOf(tab)>from?'turn-next':'turn-prev';
+    el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),260);
   }
+  slideInk(row,ink);
   // The tab strip is the navigation now, so a tab reached by swiping has to be
   // scrolled back into view or you lose track of where you are.
   const activeBtn=document.querySelector('#tabRow .tab-btn.active');
@@ -4905,7 +4970,7 @@ function renderColourField(data){
   const tiles=squarify(items,0,0,1000,360);
   // The routes need the tile's real proportions, which the percentage layout hides;
   // measured once here, and the SVG keeps its own aspect if the card is resized.
-  const fieldW=el.clientWidth||1000,fieldH=el.clientHeight||360;
+  const fieldW=el.clientWidth||1000,fieldH=el.clientHeight||360,was=fieldBefore(el);
   el.innerHTML=tiles.map(t=>{
     const fill=groupColor(t.g),ink=onFill(fill);
     const wp=t.w/10,hp=t.h/3.6;
@@ -4921,11 +4986,12 @@ function renderColourField(data){
     // tiles, where it would only be noise under the number.
     const routes=size==='sm'?'':fieldRoutesSvg(t.acts,t.w/1000*fieldW,t.h/360*fieldH,ink);
     const label=`${t.g}: ${measure.fmt(t.v)}${unit?' '+unit:''} · ${share}% · ${t.n} ${t.n===1?'session':'sessions'}`;
-    return `<div class="sum-field-tile" style="left:${(t.x/10).toFixed(3)}%;top:${(t.y/3.6).toFixed(3)}%;width:${(t.w/10).toFixed(3)}%;height:${(t.h/3.6).toFixed(3)}%;background:${fill};color:${ink}" title="${escapeAttr(label)}">`+routes+
+    return `<div class="sum-field-tile" data-g="${escapeAttr(t.g)}" style="left:${(t.x/10).toFixed(3)}%;top:${(t.y/3.6).toFixed(3)}%;width:${(t.w/10).toFixed(3)}%;height:${(t.h/3.6).toFixed(3)}%;background:${fill};color:${ink}" title="${escapeAttr(label)}">`+routes+
       `<div class="sum-field-name">${escapeHtml(t.g)}</div>`+
       `<div class="sum-field-big ${size}">${escapeHtml(measure.fmt(t.v))}${unit&&size!=='sm'?`<span class="u">${escapeHtml(unit)}</span>`:''}</div>`+
       (size==='sm'?'':`<div class="sum-field-sub">${share}% · ${t.n} ${t.n===1?'session':'sessions'}</div>`)+spark+`</div>`;
   }).join('');
+  fieldAfter(el,was);
 
   const top=items[0];
   const rest=items.length-1;
@@ -5033,7 +5099,7 @@ function upsertChart(key,ctx,config){
     delete _retiredCharts[key];
     delete charts[key];
   }
-  const c=new Chart(ctx,config);
+  const c=newChart(key,ctx,config);
   __chartStats.created++;
   renderChartKey(c,wantsKey);
   return c;
@@ -7811,7 +7877,7 @@ function renderHeatmap(){
       dHtml+=`<div style="height:${C}px;font-size:9px;color:var(--color-text-secondary,#6b7280);line-height:${C}px;text-align:right;padding-right:2px;">${d}</div>`;
     });
     dHtml+=`</div>`;
-    dHtml+=`<div style="display:grid;grid-template-rows:repeat(7,${C}px);grid-auto-flow:column;grid-auto-columns:${C}px;gap:${G}px;">`;
+    dHtml+=`<div class="hm-weeks" style="display:grid;grid-template-rows:repeat(7,${C}px);grid-auto-flow:column;grid-auto-columns:${C}px;gap:${G}px;">`;
     weeks.forEach(wk=>wk.forEach(day=>{ dHtml+=cellDiv(day,C); }));
     dHtml+=`</div></div></div></div>`;
 
@@ -7827,7 +7893,7 @@ function renderHeatmap(){
       const f=wk.find(d=>d.inY);
       let mo='';
       if(f&&f.mo!==lastMoM){mo=MNAMES[f.mo];lastMoM=f.mo;}
-      mHtml+=`<div style="display:flex;align-items:center;gap:${G}px;margin-bottom:${G}px;">`;
+      mHtml+=`<div class="hm-week" style="display:flex;align-items:center;gap:${G}px;margin-bottom:${G}px;">`;
       mHtml+=`<div style="width:30px;font-size:11px;color:var(--color-text-secondary,#6b7280);text-align:right;flex-shrink:0;">${mo}</div>`;
       wk.forEach(day=>{ mHtml+=cellDiv(day,CM); });
       mHtml+=`</div>`;
@@ -7871,6 +7937,7 @@ function renderHeatmap(){
       </details>`;
     }).join('');
   }
+  waveHeatmap(displayYear);
 
   // Legend
   const steps=[0,.2,.4,.6,.8,1];
@@ -7890,6 +7957,7 @@ function showDayDetail(date){
   detail.innerHTML=`<div class="heatmap-wrap"><div class="heatmap-title">${fmtDate(date)}</div><div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">`+
     data.map(a=>recentItemHtml(a,false)).join('')+
   '</div></div>';
+  detail.firstElementChild.classList.add('day-open');
 }
 
 // ── RECORDS ──
@@ -8273,23 +8341,260 @@ function staggerCards(tabEl){
   setTimeout(()=>grid.classList.remove('stagger'),700);
 }
 
-// Reveal .reveal children as they scroll into view. Each element is unobserved the
-// moment it fires, so nothing re-animates on the way back up. Without IntersectionObserver
-// (or with reduced motion on) everything is simply shown.
-function revealOnScroll(root){
-  const els=[...root.querySelectorAll('.reveal')];
-  if(!els.length)return;
-  if(!('IntersectionObserver'in window)||matchMedia('(prefers-reduced-motion:reduce)').matches){
-    els.forEach(e=>{e.classList.remove('reveal');});return;
-  }
-  const io=new IntersectionObserver((entries,obs)=>{
-    entries.forEach(en=>{
-      if(!en.isIntersecting)return;
-      en.target.classList.add('shown');
-      obs.unobserve(en.target);
+/* ── MOTION ──
+ * One rule: things move between two states, never while you are reading one. A tab makes
+ * its entrance once a visit (figures rise, bars grow, lines are drawn left to right as
+ * each chart scrolls into view); after that a change moves from the old value to the new
+ * one, and a re-render that changed nothing moves nothing.
+ *
+ * Nothing here decides what is on the page. Every function starts from the finished
+ * markup and ends on it, so a movement cut short leaves the right figures behind, and
+ * with motion turned off in the system settings (or the page in a background tab) none
+ * of it runs at all.
+ */
+const MOVE_EASE='cubic-bezier(.2,.7,.3,1)';
+const motionOff=()=>document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const _entered=new Set();         // tabs that have made their entrance this visit
+const _drawnCharts=new Set();     // charts that have been drawn in this visit
+let _holdMotion=false;            // a theme change rebuilds every chart; that is not an entrance
+
+// Run fn when el first comes into view. Printing cannot scroll, so it runs them all.
+const _unseen=new Map();let _seenIo=null;
+function whenSeen(el,fn){
+  if(!('IntersectionObserver'in window)){fn();return;}
+  if(!_seenIo)_seenIo=new IntersectionObserver(list=>list.forEach(e=>{
+    if(!e.isIntersecting&&document.contains(e.target))return;
+    _seenIo.unobserve(e.target);const f=_unseen.get(e.target);_unseen.delete(e.target);
+    if(f&&e.isIntersecting)f();
+  }),{rootMargin:'0px 0px -10% 0px'});
+  _unseen.set(el,fn);_seenIo.observe(el);
+}
+addEventListener('beforeprint',()=>{
+  _unseen.forEach((f,el)=>{_seenIo.unobserve(el);f();});_unseen.clear();
+  liveCharts().forEach(c=>{if(c.$drawn!=null&&c.$drawn<1){c.$drawn=1;c.draw();}});
+  document.querySelectorAll('.grow,.grow-wait').forEach(e=>e.classList.remove('grow','grow-wait'));
+});
+
+/* The underline under the active control slides to the next one. `inkOf` is read before
+ * the handlers run, `slideInk` after, so nothing that builds a control has to know. */
+const INK_STRIPS='.type-bar,.chart-ctl,#yearRolling';
+function inkOf(strip){
+  const on=strip.querySelector('.active');if(!on)return null;
+  const col=/^(rgba?\([^)]+\))[^,]*inset/.exec(getComputedStyle(on).boxShadow);
+  return col?{l:on.offsetLeft,t:on.offsetTop+on.offsetHeight,w:on.offsetWidth,c:col[1],on}:null;
+}
+function slideInk(strip,was){
+  const now=strip.isConnected&&inkOf(strip);
+  // A strip that wrapped onto two lines has nowhere for a line to slide along.
+  if(!was||!now||now.t!==was.t||(now.l===was.l&&now.w===was.w))return;
+  const ink=document.createElement('i');ink.className='ink';ink.setAttribute('aria-hidden','true');
+  ink.style.cssText=`left:${now.l}px;top:${now.t-2}px;width:${now.w}px;background:${now.c}`;
+  strip.appendChild(ink);now.on.classList.add('ink-soon');
+  ink.animate([{transform:`translateX(${was.l-now.l}px) scaleX(${was.w/now.w})`,background:was.c},{transform:'none',background:now.c}],{duration:280,easing:MOVE_EASE})
+    .finished.catch(()=>{}).then(()=>{ink.remove();now.on.classList.remove('ink-soon');});
+}
+document.addEventListener('click',e=>{
+  const strip=e.target.closest&&e.target.closest(INK_STRIPS);
+  if(!strip||motionOff())return;
+  const was=inkOf(strip);if(was)requestAnimationFrame(()=>slideInk(strip,was));
+},true);
+
+/* A figure rolls from its old value to its new one, digit by digit. The digits are real
+ * text throughout and the plain text node goes back when they land. */
+const FIGURES='.sum-big,.stat-value';
+const figureNode=el=>[...el.childNodes].find(n=>n.nodeType===3&&/\S/.test(n.data));
+const figureText=el=>{const r=el.querySelector(':scope>.roll');return r?r.textContent:(figureNode(el)||{}).data||'';};
+function rollFigure(el,was,wait){
+  const node=figureNode(el);if(!node||!/\d/.test(node.data))return;
+  const now=node.data;if(was!=null&&was.trim()===now.trim())return;
+  const num=s=>parseFloat(String(s).replace(/[^\d.]/g,'')),old=(was||'').trim(),up=!(num(old)>num(now));
+  const roll=document.createElement('span');roll.className='roll';roll.style.setProperty('--dir',up?1:-1);
+  const chars=[...now],end=now.trimEnd().length;let i=0;
+  chars.forEach((ch,at)=>{
+    if(!/\d/.test(ch)){roll.append(ch);return;}
+    const d=document.createElement('span'),b=document.createElement('b'),before=old[old.length-(end-at)];
+    d.className='roll-d';b.textContent=ch;
+    if(before===ch){roll.append(ch);return;}
+    if(/\d/.test(before||''))d.dataset.was=before;
+    d.style.setProperty('--at',(wait||0)+i++*45+'ms');d.append(b);roll.append(d);
+  });
+  node.replaceWith(roll);
+  setTimeout(()=>{if(roll.isConnected)roll.replaceWith(document.createTextNode(now));},(wait||0)+i*45+640);
+}
+
+/* Bars, sparks and day squares grow the first time their tab is opened. */
+const GROWS='.split-bar,.dow-bars,.gear-forecast-bar,.sum-cal,.hm-prior-spark,.recent-list,.act-zonebar';
+function growIn(el){
+  el.classList.add('grow-wait');
+  whenSeen(el,()=>{
+    el.classList.remove('grow-wait');el.classList.add('grow');
+    el.querySelectorAll('svg path').forEach(p=>drawPath(p,700));
+    setTimeout(()=>el.classList.remove('grow'),1500);
+  });
+}
+function drawPath(p,ms,wait){
+  let n=0;try{n=p.getTotalLength();}catch(e){}
+  if(n)p.animate([{strokeDasharray:n,strokeDashoffset:n},{strokeDasharray:n,strokeDashoffset:0}],{duration:ms,delay:wait||0,easing:'ease-in-out',fill:'backwards'});
+}
+function beforeRender(tab){
+  const el=document.getElementById('tab-'+tab);
+  return !el||motionOff()||_holdMotion?null:{el,tab,first:!_entered.has(tab),figs:[...el.querySelectorAll(FIGURES)].map(figureText)};
+}
+function afterRender(m){
+  if(!m||!ALL_DATA.length)return;
+  _entered.add(m.tab);
+  const figs=[...m.el.querySelectorAll(FIGURES)];
+  if(m.first){
+    figs.filter(f=>f.getBoundingClientRect().top<innerHeight).slice(0,12).forEach((f,i)=>rollFigure(f,null,i*40));
+    m.el.querySelectorAll(GROWS).forEach(growIn);
+  }else if(figs.length===m.figs.length)figs.forEach((f,i)=>rollFigure(f,m.figs[i]));
+}
+
+/* The heatmap fills a week at a time, for the year at the top, when that year changes.
+ * Earlier years are uncovered left to right as they are scrolled to. */
+let _hmYear=null;
+function waveHeatmap(year){
+  if(_hmYear===year||motionOff()||_holdMotion)return;
+  const first=_hmYear==null;_hmYear=year;
+  const top=document.getElementById('heatmapContainer');if(!top)return;
+  const set=(c,week,day)=>c.style.setProperty('--at',week*9+day*7+'ms');
+  const grid=top.querySelector('.hm-weeks');
+  if(grid)[...grid.children].forEach((c,i)=>set(c,Math.floor(i/7),i%7));
+  top.querySelectorAll('.hm-layout-mobile .hm-week').forEach((w,i)=>[...w.children].forEach((c,d)=>set(c,Math.min(i,20)*3,d)));
+  top.classList.add('hm-wave');setTimeout(()=>top.classList.remove('hm-wave'),950);
+  if(first)document.querySelectorAll('#heatmapPriorYears .hm-prior[open] .hm-weeks').forEach(g=>{
+    g.classList.add('sweep-wait');
+    whenSeen(g,()=>{g.classList.remove('sweep-wait');g.classList.add('sweep');setTimeout(()=>g.classList.remove('sweep'),900);});
+  });
+}
+
+/* The colour field: each sport's tile grows or shrinks from where it was. */
+function fieldBefore(el){
+  if(motionOff()||_holdMotion)return null;
+  const was={};el.querySelectorAll('.sum-field-tile').forEach(t=>{const s=t.style;was[t.dataset.g]={left:s.left,top:s.top,width:s.width,height:s.height,fig:figureText(t.querySelector('.sum-field-big'))};});
+  return was;
+}
+function fieldAfter(el,was){
+  if(!was)return;
+  const tiles=[...el.querySelectorAll('.sum-field-tile')],first=!Object.keys(was).length;
+  if(!first){
+    tiles.forEach(t=>{
+      const o=was[t.dataset.g],s=t.style;
+      if(!o){t.animate([{opacity:0},{opacity:1}],{duration:300,delay:160,fill:'backwards'});return;}
+      const to={left:s.left,top:s.top,width:s.width,height:s.height};
+      if(['left','top','width','height'].some(k=>o[k]!==to[k]))t.animate([{left:o.left,top:o.top,width:o.width,height:o.height},to],{duration:520,easing:MOVE_EASE});
+      rollFigure(t.querySelector('.sum-field-big'),o.fig);
     });
-  },{rootMargin:'0px 0px -40px 0px',threshold:.06});
-  els.forEach(e=>io.observe(e));
+    return;
+  }
+  el.classList.add('grow-wait');
+  whenSeen(el,()=>{
+    el.classList.remove('grow-wait');
+    [...el.querySelectorAll('.sum-field-tile')].forEach((t,i)=>{
+      t.animate([{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0)'}],{duration:520,delay:i*70,easing:MOVE_EASE,fill:'backwards'});
+      t.querySelectorAll('.sum-field-routes path').forEach((p,j)=>drawPath(p,900,250+i*70+Math.min(j,20)*25));
+      const spark=t.querySelector('.sum-field-spark svg');
+      if(spark)spark.animate([{clipPath:'inset(-4px 100% -4px 0)'},{clipPath:'inset(-4px 0 -4px 0)'}],{duration:900,delay:300+i*70,easing:'ease-in-out',fill:'backwards'});
+      rollFigure(t.querySelector('.sum-field-big'),null,200+i*70);
+    });
+  });
+}
+
+/* Charts are drawn left to right when they first come into view, and bars stand up in
+ * turn. Chart.js would play its own opening movement off screen, where nobody is. */
+const chartMotion={id:'drawIn',
+  beforeDatasetsDraw(c){
+    const k=c.$drawn;
+    if(k===0)return false;
+    if(k!=null&&k<1){const a=c.chartArea;c.ctx.save();c.ctx.beginPath();c.ctx.rect(0,0,a.left+(a.right-a.left)*k,c.height);c.ctx.clip();c.$clip=true;}
+    // Where the readout is pointing, on a line chart, so the eye can drop to the axis.
+    const on=c.config.type==='line'&&c.tooltip&&c.tooltip.opacity>0&&c.tooltip.getActiveElements()[0];
+    if(on&&on.element){const x=c.ctx,a=c.chartArea;x.save();x.globalAlpha=.55*c.tooltip.opacity;x.strokeStyle=chartTick();x.lineWidth=1;x.beginPath();x.moveTo(on.element.x,a.top);x.lineTo(on.element.x,a.bottom);x.stroke();x.restore();}
+  },
+  afterDatasetsDraw(c){if(c.$clip){c.ctx.restore();c.$clip=false;}},
+};
+function newChart(key,ctx,config){
+  // Chart.version is absent from the stub the tests use, which has no movement to manage.
+  if(!Chart.version||motionOff()||_holdMotion||_drawnCharts.has(key)){
+    if(!_holdMotion||!config.options)return new Chart(ctx,config);
+    const own=config.options.animation;config.options.animation=false;
+    const c=new Chart(ctx,config);own===undefined?delete config.options.animation:config.options.animation=own;return c;
+  }
+  _drawnCharts.add(key);
+  const o=config.options=config.options||{},own=o.animation;
+  const restore=()=>{own===undefined?delete o.animation:o.animation=own;};
+  o.animation=false;
+  const c=new Chart(ctx,config);restore();c.$drawn=0;
+  whenSeen(c.canvas,()=>{
+    if(!c.ctx)return;             // torn down before anyone scrolled to it
+    if(motionOff()){c.$drawn=1;c.draw();return;}
+    const kinds=[config.type,...c.data.datasets.map(d=>d.type)];
+    if(kinds.some(t=>t==='bar'||t==='doughnut'||t==='pie')&&c.config.options===o){
+      c.$drawn=1;
+      const step=Math.min(28,420/Math.max(1,(c.data.labels||[]).length));
+      o.animation={duration:560,easing:'easeOutCubic',delay:x=>x.type==='data'&&x.mode==='default'?x.dataIndex*step:0};
+      c.reset();c.update();restore();return;
+    }
+    const t0=performance.now(),run=now=>{
+      if(!c.ctx)return;
+      const t=Math.min(1,(now-t0)/850);c.$drawn=Math.max(.001,1-Math.pow(1-t,2.4));if(t===1)c.$drawn=1;
+      c.draw();if(t<1)requestAnimationFrame(run);
+    };
+    requestAnimationFrame(run);
+  });
+  return c;
+}
+
+/* A window opens upward and leaves faster than it came. `.open` goes at once, so nothing
+ * that asks whether it is open has to wait for the fade. */
+function shutModal(el){
+  if(!el.classList.contains('open'))return;
+  el.classList.remove('open');if(motionOff())return;
+  el.classList.add('closing');setTimeout(()=>el.classList.remove('closing'),170);
+}
+
+// The square in the logo laps its tile while the page is talking to Strava, and finishes
+// the lap it is on before it rests.
+function lapLogo(on){
+  const sq=document.querySelector('.logo-square');if(!sq)return;
+  if(on){sq.classList.add('lapping');sq.onanimationiteration=null;return;}
+  if(!sq.classList.contains('lapping'))return;
+  if(motionOff()){sq.classList.remove('lapping');return;}
+  sq.onanimationiteration=()=>{sq.classList.remove('lapping');sq.onanimationiteration=null;};
+}
+
+// Changing the theme opens the new one out of the button that asked for it.
+function wipeTheme(btn,change){
+  const quiet=()=>{_holdMotion=true;try{change();}finally{_holdMotion=false;}};
+  if(!document.startViewTransition||motionOff()||!btn){quiet();return;}
+  const r=btn.getBoundingClientRect(),root=document.documentElement;
+  root.style.setProperty('--from',`inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px)`);
+  root.classList.add('theme-wipe');
+  document.startViewTransition(quiet).finished.catch(()=>{}).then(()=>root.classList.remove('theme-wipe'));
+}
+
+// A route ticked off: a handful of squares, once.
+function throwSquares(el){
+  if(!el||motionOff())return;
+  const r=el.getBoundingClientRect(),box=document.createElement('div');
+  box.className='squares';box.setAttribute('aria-hidden','true');box.style.cssText=`left:${r.left+Math.min(r.width/2,220)}px;top:${r.top+r.height/2}px`;
+  const cols=['#ff385c','#b180fc','#0a46b9','#d7a10c','#1790a3'];
+  for(let i=0;i<22;i++){
+    const s=document.createElement('i'),a=-Math.PI*(.12+.76*Math.random()),v=70+Math.random()*130,q=5+Math.random()*7;
+    s.style.cssText=`width:${q}px;height:${q}px;background:${cols[i%cols.length]}`;box.append(s);
+    const x=Math.cos(a)*v,y=Math.sin(a)*v;
+    s.animate([{transform:'none',opacity:1},{transform:`translate(${x}px,${y}px) rotate(${x}deg)`,opacity:1,offset:.45,easing:'ease-in'},{transform:`translate(${x*1.35}px,${y+170}px) rotate(${x*2}deg)`,opacity:0}],{duration:1100+Math.random()*350,easing:'cubic-bezier(.1,.7,.4,1)',fill:'forwards'});
+  }
+  document.body.append(box);setTimeout(()=>box.remove(),1600);
+}
+
+// Activities that arrived while the page was open are marked for a moment.
+let _freshActs=new Set();
+function noteFresh(old,now){
+  if(!old.length)return;
+  const had=new Set(old.map(a=>a.id)),add=now.filter(a=>a.id&&!had.has(a.id));
+  if(!add.length||add.length>20)return;
+  _freshActs=new Set(add.map(a=>a.id));setTimeout(()=>{_freshActs=new Set();},8000);
 }
 
 // The ladder draws itself in only when you arrive at the tab. Re-rendering because
@@ -9581,7 +9886,7 @@ function openGearModal(name){
 }
 
 function closeGearModal(){
-  document.getElementById('gearModalBackdrop').classList.remove('open');
+  shutModal(document.getElementById('gearModalBackdrop'));
   document.body.style.overflow='';
   releaseFocus();
 }
@@ -9596,6 +9901,21 @@ let _actMap=null;
 // The modal's innerHTML is replaced on every open, which destroys the container the
 // map was mounted in, so the map is rebuilt each time rather than reused. Leaflet
 // leaks listeners if the container disappears without remove() being called.
+// The route is drawn from its start, led by the square from the logo.
+function runRoute(map,lines,total,finish){
+  const head=L.marker(lines[0].pts[0],{interactive:false,keyboard:false,icon:L.divIcon({className:'route-head',iconSize:[12,12]})}).addTo(map);
+  const ms=Math.min(1900,900+total*2),t0=performance.now()+260;
+  lines.forEach(l=>l.line.setLatLngs([]));
+  const run=now=>{
+    if(map!==_actMap)return;
+    const t=Math.max(0,Math.min(1,(now-t0)/ms)),k=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    let left=Math.ceil(k*total);
+    lines.forEach(l=>{const n=Math.min(left,l.pts.length);left-=n;if(n!==l.shown){l.shown=n;l.line.setLatLngs(l.pts.slice(0,n));if(n)head.setLatLng(l.pts[n-1]);}});
+    if(t<1){requestAnimationFrame(run);return;}
+    head.remove();finish();
+  };
+  requestAnimationFrame(run);
+}
 function destroyActMap(){
   if(_actMap){try{_actMap.remove();}catch(e){/* container already gone */}_actMap=null;}
 }
@@ -9738,18 +10058,20 @@ function drawActivityMap(segs,col){
     try{
       _actMap=L.map(el,{zoomControl:false,attributionControl:false,scrollWheelZoom:false,preferCanvas:true});
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,opacity:.55}).addTo(_actMap);
-      const all=[];
+      const all=[],lines=[];
       segs.forEach(seg=>{
         const pts=decodePolylinePts(seg);
         if(pts.length<2)return;
-        L.polyline(pts,{color:col,weight:3.5,opacity:.95}).addTo(_actMap);
+        lines.push({pts,line:L.polyline(pts,{color:col,weight:3.5,opacity:.95}).addTo(_actMap)});
         all.push(...pts);
       });
       if(all.length){
         _actMap.fitBounds(L.latLngBounds(all),{padding:[24,24],maxZoom:15});
         // Start and finish, so a loop can be told from a point-to-point at a glance.
         L.circleMarker(all[0],{radius:5,color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1}).addTo(_actMap);
-        L.circleMarker(all[all.length-1],{radius:5,color:'#fff',weight:2,fillColor:'#ef4444',fillOpacity:1}).addTo(_actMap);
+        const finish=()=>L.circleMarker(all[all.length-1],{radius:5,color:'#fff',weight:2,fillColor:'#ef4444',fillOpacity:1}).addTo(_actMap);
+        if(motionOff()||!lines[0].line.setLatLngs)finish();
+        else runRoute(_actMap,lines,all.length,finish);
       }
       _actMap.invalidateSize();
     }catch(e){console.error('Could not draw the activity map:',e);}
@@ -9757,8 +10079,10 @@ function drawActivityMap(segs,col){
 }
 
 function closeActivityModal(){
-  destroyActMap();
-  document.getElementById('actModalBackdrop').classList.remove('open');
+  // The map goes when the window has: taken first, it leaves a grey hole in the fade.
+  const map=_actMap;_actMap=null;
+  if(map)setTimeout(()=>{try{map.remove();}catch(e){/* its container has already been rebuilt */}},180);
+  shutModal(document.getElementById('actModalBackdrop'));
   document.body.style.overflow='';
   releaseFocus();
 }
@@ -10751,6 +11075,7 @@ function afterZwiftSave(saved,prevStatus){
   buildZwiftStatusFilters();
   renderZwiftTable();
   const row=document.getElementById('zwift-row-'+id);
+  if(saved.status==='Complete'&&prevStatus!=='Complete')throwSquares(row);
   if(row){row.classList.add('zwift-row-saved');setTimeout(()=>row.classList.remove('zwift-row-saved'),1000);}
 }
 
@@ -10932,7 +11257,7 @@ function reviewNudge(){
   const el=document.getElementById('rvNudge');if(!el)return;
   const due=hasAdminKey()&&ALL_DATA.length?reviewPrompt(todayISO(),reviewSeen()):null;
   if(!due||!ALL_DATA.some(a=>a.date.slice(0,4)===due.year)){el.hidden=true;_reviewNudged='';return;}
-  const key=due.kind+due.year+unit+_dataGen;
+  const key=due.kind+due.year+unit+ALL_DATA.length;
   if(_reviewNudged===key)return;
   _reviewNudged=key;
   reviewZwift();
@@ -10974,6 +11299,7 @@ function renderAll(){
   if(HEALTH)applyGarminActivities();
   renderMorning(!!HEALTH&&hasAdminKey());
   renderScope();
+  const moving=beforeRender(activeTab);
   if(activeTab==='summary'){renderSummary();reviewNudge();}
   else if(activeTab==='charts')renderCharts();
   else if(activeTab==='heatmap')renderHeatmap();
@@ -10991,6 +11317,7 @@ function renderAll(){
   // until the first filter change and no longer.
   restoreLayout(activeTab);
   if(reorderOn&&reorderTab===activeTab)buildReorderControls();
+  afterRender(moving);
 }
 
 
@@ -11081,9 +11408,11 @@ function renderFromData() {
     document.querySelectorAll('.unit-opt').forEach(b=>b.classList.toggle('active',b.dataset.unit===unit));
     activeYear=v.year;activeType=v.type;
     buildYearStepper();buildTypeFilters();
+    const opening=v.tab==='summary'?beforeRender('summary'):null;
     renderSummary();
     renderRecords();
     buildLocationPills();
+    afterRender(opening);
     if(v.tab!=='summary')setTab(v.tab,null,true);
     else if(activeTab==='map')renderMap(activeType==='All'?ALL_DATA:ALL_DATA.filter(a=>mapFilterMatches(a)));
     // After setTab, not before, or activeTab is still 'summary' and the tab drops
@@ -11092,9 +11421,12 @@ function renderFromData() {
     writeView(false);
     return;
   }
+  const moving=activeTab==='summary'?beforeRender('summary'):null;
   renderSummary();
   renderRecords();
   buildLocationPills();
+  afterRender(moving);
+  if(activeTab==='summary')reviewNudge();
   if(activeTab==='map')renderMap(activeType==='All'?ALL_DATA:ALL_DATA.filter(a=>mapFilterMatches(a)));
 }
 
@@ -11293,6 +11625,7 @@ async function loadData(forceRefresh = false) {
     catch (e) { throw new Error('The activities service sent a response that was not valid JSON.'); }
 
     const envelope = normaliseEnvelope(json);
+    noteFresh(ALL_DATA, envelope.data);
     ALL_DATA = envelope.data;
     _dataGen++;
     updatedAt = envelope.updatedAt || new Date().toISOString();
@@ -11431,6 +11764,7 @@ function syncWords(s){
 }
 function syncStart(text){
   if(!_syncStartedAt)_syncStartedAt=Date.now();
+  lapLogo(true);
   syncBar(0.02);
   syncText(text||((_updatedText?_updatedText+' · ':'')+'Syncing…'),text?text.toLowerCase():'syncing…');
   if(_syncPoll)return;
@@ -11454,6 +11788,7 @@ function syncStart(text){
 function syncStop({offline}={}){
   if(_syncPoll){clearInterval(_syncPoll);_syncPoll=null;}
   _syncStartedAt=0;
+  lapLogo(false);
   const bar=document.getElementById('syncBar');
   if(bar&&bar.classList.contains('show')){
     // Finish the line, then take it away.

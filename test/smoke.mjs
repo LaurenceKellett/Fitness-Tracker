@@ -243,7 +243,7 @@ let failed = 0;
 // `npm run smoke -- main touch` runs only those parts. Each part opens its own browser
 // context, so they can also be run side by side in separate processes; with no names
 // everything runs, which is what CI does.
-const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch'];
+const PARTS = ['main', 'errors', 'keys', 'garmin', 'zwift', 'offline', 'touch', 'motion'];
 const ONLY = process.argv.slice(2);
 const unknown = ONLY.filter((p) => !PARTS.includes(p));
 if (unknown.length) { console.error(`No such part: ${unknown.join(', ')}. There is ${PARTS.join(', ')}.`); process.exit(2); }
@@ -3070,6 +3070,88 @@ async function main() {
     });
 
     await check('none of that logged an error', async () => {
+      assert(errors.length === 0, errors.join(' | '));
+    });
+    await ctx.close();
+  }
+
+  // ── 5c. Motion ──────────────────────────────────────────────────────────────
+  // Movement is decoration, so what is checked is that it never becomes anything more:
+  // the right figure is on the page at every moment, and it can all be turned off.
+  if (runs('motion')) {
+    const { ctx, page, errors } = await open();
+    await page.waitForFunction(() => typeof ALL_DATA !== 'undefined' && ALL_DATA.length && !document.body.classList.contains('is-loading'));
+
+    await check('a figure reads right all the way through its roll, and ends as plain text', async () => {
+      const seen = await page.evaluate(async () => {
+        setTab('eddington'); setType('All');
+        const read = () => document.querySelector('#tab-eddington .stat-value').childNodes[0].textContent.trim();
+        await new Promise((r) => setTimeout(r, 900));
+        const all = read();
+        setType('Run');
+        const want = read(), during = [];
+        let rolled = false;
+        for (let i = 0; i < 14; i++) { await new Promise((r) => setTimeout(r, 70)); during.push(read()); rolled = rolled || !!document.querySelector('#tab-eddington .roll'); }
+        const left = document.querySelectorAll('#tab-eddington .roll').length;
+        setType('All');
+        return { all, want, during: [...new Set(during)], rolled, left };
+      });
+      assert(seen.all !== seen.want, 'the filter did not change the figure, so nothing was tested');
+      assert(seen.during.length === 1 && seen.during[0] === seen.want, `it read ${seen.during} on the way to ${seen.want}`);
+      assert(seen.rolled, 'the figure did not roll');
+      assert(seen.left === 0, 'the roll was left in the page');
+    });
+
+    await check('the underline slides and leaves nothing behind', async () => {
+      const seen = await page.evaluate(async () => {
+        const strip = document.getElementById('tabRow');
+        setTab('gear');
+        const during = strip.querySelectorAll('.ink').length;
+        await new Promise((r) => setTimeout(r, 500));
+        return { during, after: strip.querySelectorAll('.ink, .ink-soon').length };
+      });
+      assert(seen.during === 1 && seen.after === 0, JSON.stringify(seen));
+    });
+
+    await check('a window counts as closed the moment it is closed', async () => {
+      const seen = await page.evaluate(async () => {
+        openActivityModal(ALL_DATA[0].id);
+        const el = document.getElementById('actModalBackdrop'), open = el.classList.contains('open');
+        closeActivityModal();
+        const at = [el.classList.contains('open'), el.classList.contains('closing')];
+        await new Promise((r) => setTimeout(r, 350));
+        return { open, at, end: getComputedStyle(el).display };
+      });
+      assert(seen.open && !seen.at[0] && seen.at[1] && seen.end === 'none', JSON.stringify(seen));
+    });
+
+    await check('nothing waits to be scrolled to when the page is printed', async () => {
+      const seen = await page.evaluate(async () => {
+        _entered.clear(); setTab('summary'); await new Promise((r) => setTimeout(r, 60));
+        const waiting = document.querySelectorAll('.grow-wait').length;
+        dispatchEvent(new Event('beforeprint'));
+        return { waiting, after: document.querySelectorAll('.grow-wait, .sweep-wait').length };
+      });
+      assert(seen.waiting > 0, 'nothing was waiting, so nothing was tested');
+      assert(seen.after === 0, `${seen.after} still hidden`);
+    });
+
+    await check('with reduced motion asked for, none of it runs', async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const seen = await page.evaluate(async () => {
+        const moving = () => document.querySelectorAll('.roll, .ink, .grow, .grow-wait, .hm-wave, .sweep-wait, .turn-next, .turn-prev').length;
+        await new Promise((r) => setTimeout(r, 1700));   // whatever the last check started
+        const out = { before: moving() };
+        _entered.clear(); _hmYear = null;
+        for (const t of ['summary', 'heatmap', 'eddington']) { setTab(t); out[t] = moving(); }
+        openActivityModal(ALL_DATA[0].id); closeActivityModal();
+        out.closing = document.querySelectorAll('.closing').length;
+        return out;
+      });
+      assert(Object.values(seen).every((n) => n === 0), JSON.stringify(seen));
+    });
+
+    await check('and none of that logged an error', async () => {
       assert(errors.length === 0, errors.join(' | '));
     });
     await ctx.close();

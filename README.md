@@ -66,7 +66,7 @@ that the map mounts when its tab opens), not the libraries themselves. Set `CHRO
 to use a Chromium already on the machine instead of Playwright's own download.
 
 The browser suite is in parts (`main`, `errors`, `keys`, `garmin`, `zwift`, `offline`,
-`touch`), each with its own browser context. `npm run smoke -- touch` runs one, and several
+`touch`, `motion`), each with its own browser context. `npm run smoke -- touch` runs one, and several
 can run side by side in separate processes. With no names it runs them all, as CI does.
 
 ---
@@ -852,7 +852,10 @@ The Worker aggregates the last 30 days of activity data and sends it to `@cf/met
 - **Card colour:** one rule — a 3px `border-top` in the relevant colour. Not a left border, not a `::before` bar. An uncoloured card uses `var(--border)` so it keeps the same height.
 - **Chart marks:** bars promise a zero baseline, so anything compared across a narrow range uses points on a line instead — a band-average chart drawn as bars from zero turns a real 8% difference into five identical rectangles. Reversed pace axes read quicker-is-higher everywhere, and any copy describing a pace chart has to describe the picture rather than the falling number.
 - **Sport colour as data:** it now carries meaning on both calendars, not just decoration. See the CVD caveat under **Calendar colour** before changing a sport colour or adding one.
-- **Motion:** four animations, and each one points at something. The Mex ladder builds left to right on arrival at the tab (not on a filter re-render — `mexAnimate` is set by `setTab` and cleared by `renderMex`, so a re-render reusing the same DOM doesn't replay it). The first-gap cell keeps a slow pulse because it is the one cell that is a to-do. Prior heatmap years fade up as you scroll to them, via an IntersectionObserver that unobserves each element once fired. Cards in the first grid of a tab come in as a short left-to-right run when you switch to it, capped at eight steps of 26ms — `staggerCards` runs *after* `renderAll`, because `renderAll` replaces the grid's `innerHTML`, and removes the class after 700ms so a filter change is instant. All four are switched off wholesale under `prefers-reduced-motion`, which also drops every transition to 0.01ms.
+- **Motion:** things move between two states and hold still while they are being read. A tab makes one entrance a visit: the figures in view roll up digit by digit, bars grow, the heatmap fills a week at a time, and each chart is drawn left to right when it is first scrolled to (Chart.js would play its opening off screen). After that only a *change* moves, and it moves from the old value to the new: a figure rolls to its next number, a colour-field tile grows from the size it was, the underline slides to the control you chose. Windows open upward and leave faster than they came, an activity's route is drawn from its start behind the logo's square, the same square laps its tile while the page is talking to Strava, and a theme opens out of the button that asked for it. Two things predate all this and stay: the Mex ladder builds left to right on arrival, and its first-gap cell keeps a slow pulse because it is the one cell that is a to-do.
+  - The rules live in the **MOTION** section of the script. Every function starts from the finished markup and ends on it, so one cut short leaves the right figures behind, and `textContent` is correct at every frame.
+  - `beforeRender` and `afterRender` bracket `renderAll`, so a renderer never has to know. `whenSeen` runs something when it first comes into view, and everything at once before printing.
+  - Under `prefers-reduced-motion`, or in a background tab, none of it runs (`motionOff`).
 
 ---
 
