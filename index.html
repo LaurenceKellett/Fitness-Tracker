@@ -1584,21 +1584,18 @@ tbody td{padding:10px 14px;vertical-align:middle}
   margin-bottom:10px;padding-bottom:7px;border-bottom:1px solid var(--border)}
 .gear-group-head h3{font-size:12px;font-weight:700;margin:0}
 .gear-group-head span{font-size:11px;color:var(--text-muted)}
-/* ── THE COLOUR WASH ──
-   Product shots are all white backgrounds and three-quarter views, which makes a
-   shelf of them hard to scan. A wash of the sport's own colour, multiplied into the
-   photo, gives each card the identity its top rule already carries — blue for the
-   bikes, red for the running shoes — and lifts on hover, so the real photo is one
-   pointer away. */
-.gear-shot{position:relative;display:block;isolation:isolate;overflow:hidden;background:var(--bg);
+/* ── ONE KIND OF PICTURE ──
+   Every item is the same shot: side-on, facing right, on white, 1000 by 625, with the
+   wheels or the sole at the same place in the frame (README, "Gear photos"). So the
+   picture is shown whole on white in both themes, and nothing is laid over it: a colour
+   wash or a crop would move what the files take care to line up. The sport's colour is
+   the rule along the top of the card. */
+.gear-shot{position:relative;display:block;isolation:isolate;overflow:hidden;background:#fff;
   width:calc(100% + var(--gear-pad-x,0px) * 2);
   margin:calc(-1 * var(--gear-pad-y,0px)) calc(-1 * var(--gear-pad-x,0px)) 12px}
 /* Inside the wrapper the bleed is the wrapper's job, so the photo just fills it —
    including the fallback tile that replaces a photo which will not load. */
 .gear-shot .gear-photo,.gear-shot .gear-icon-tile{width:100%;margin:0}
-.gear-wash{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;transition:opacity .15s}
-.gear-card:hover .gear-wash{opacity:.3}
-@media(prefers-reduced-motion:reduce){.gear-wash{transition:none}}
 /* The photo bleeds out to the card's edges, so the padding is a variable rather
    than a literal — the two have to be the same number and they are set in
    different rules. */
@@ -1614,19 +1611,21 @@ tbody td{padding:10px 14px;vertical-align:middle}
   width:calc(100% + var(--gear-pad-x,0px) * 2);
   margin:calc(-1 * var(--gear-pad-y,0px)) calc(-1 * var(--gear-pad-x,0px)) 12px;
   display:block;background:var(--bg);border-radius:0}
-.gear-photo{height:110px;object-fit:cover}
-/* Same 110px block whether or not the item has a photo, so a row of cards stays level. */
-.gear-icon-tile{height:110px;display:flex;align-items:center;justify-content:center}
+/* The same block whether or not the item has a photo, so a row of cards stays level. */
+.gear-photo,.gear-icon-tile{aspect-ratio:8/5;max-height:190px}
+.gear-photo{object-fit:contain;background:#fff}
+.gear-icon-tile{display:flex;align-items:center;justify-content:center}
 .gear-icon-tile .ms{font-size:34px}
-.gear-icon-inline{width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--bg);flex:none}
+.gear-icon-inline{width:45px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--bg);flex:none}
 .gear-icon-inline .ms{font-size:17px}
 .gear-unresolved{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--text-light);margin-bottom:6px}
 .gear-photo-hint{font-size:11px;color:var(--text-light);line-height:1.5;margin-top:5px}
 .gear-photo-hint.is-hidden{display:none}
 .gear-brand{color:var(--text-light);font-weight:500}
 .gear-retired-tag{display:inline-block;font-size:9px;font-weight:700;background:var(--tag-soft);color:var(--tag-fg);padding:1px 5px;margin-left:4px;vertical-align:1px}
-.gear-card.is-retired{opacity:.72}
-.gear-card.is-retired:hover{opacity:1}
+/* Only the words fade: a dimmed picture would be the one odd tile on the shelf. */
+.gear-card.is-retired>:not(.gear-shot){opacity:.72}
+.gear-card.is-retired:hover>:not(.gear-shot){opacity:1}
 /* ── RETIRED KIT IS OFF THE SHELF ──
    A retired pair is a fact about your history, not a thing you own, so the shelves
    start with what is in rotation and the retired items sit behind one button. The
@@ -1640,7 +1639,7 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .gear-empty{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);
   padding:18px 20px;font-size:12px;color:var(--text-light);line-height:1.55;margin-bottom:24px}
 .gear-photo-hint code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;background:var(--bg);border:1px solid var(--border);padding:0 4px}
-.top-gear-photo{width:28px;height:28px;object-fit:cover;border-radius:0;flex:none}
+.top-gear-photo{width:45px;height:28px;object-fit:contain;background:#fff;border-radius:0;flex:none}
 .gear-name{font-size:13px;font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gear-type{font-size:11px;font-weight:600;margin-bottom:8px}
 /* The card used to be six label/value rows where Distance — the thing you came
@@ -1680,14 +1679,17 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .gear-modal-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:40px 16px}
 .gear-modal-backdrop.open{display:flex}
 .gear-modal{background:var(--surface);border-radius:0;box-shadow:0 12px 40px rgba(15,23,42,.25);width:100%;max-width:640px;margin:auto}
-.gear-modal-photo{width:100%;height:200px;object-fit:cover;border-radius:0;display:block;background:var(--bg)}
+.gear-modal-photo{width:100%;aspect-ratio:8/5;max-height:min(320px,46vh);object-fit:contain;border-radius:0;display:block;background:#fff}
 .gear-modal-head{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 22px 0}
-.gear-modal-icon{width:100%;height:200px;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.gear-modal-icon{width:100%;aspect-ratio:8/5;max-height:min(320px,46vh);display:flex;align-items:center;justify-content:center;background:var(--bg)}
 .gear-modal-icon .ms{font-size:56px;vertical-align:0}
 .gear-modal-title{font-size:18px;font-weight:700}
 .gear-modal-sub{font-size:12px;font-weight:600;margin-top:4px}
 .gear-modal-close{width:28px;height:28px;border:1px solid var(--border-strong);border-radius:0;background:transparent;color:var(--text-muted);cursor:pointer;font-family:inherit;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .gear-modal-close:hover{color:var(--text)}
+.gear-modal-close[data-gear-step]{font-size:18px;line-height:1}
+.gear-modal-btns{display:flex;gap:6px;flex:none}
+#gearModal{margin:0 auto}
 .gear-modal-body{padding:18px 22px 22px}
 .gear-modal-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;margin-bottom:20px}
 .gear-modal-stat-label{font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:3px}
@@ -3482,24 +3484,13 @@ const GEAR_IMAGES={
   'Unbranded Work shoe / Other':'gear-images/unbranded-work-shoe.jpg',
   'Karrimor Skiddaw':'gear-images/karrimor-skiddaw-hiking-boots.jpg',
   'Gelert Off Road Hiking Boot':'gear-images/gelert-hiking-boot.jpg',
-  // The wellies doubled their name; same hotlink as 'Barbour Wellies' until a local file lands.
-  'Barbour Wellies Wellies':'https://media.johnlewiscontent.com/i/JohnLewis/004999350alt1?fmt=auto',
+  'Barbour Wellies':'gear-images/barbour-wellies.jpg',
+  'Barbour Wellies Wellies':'gear-images/barbour-wellies.jpg',
   'Nike ACG Pegasus Trail':'gear-images/nike-acg-pegasus-trail.jpg',
   'Nike Pegasus 42':'gear-images/nike-pegasus-42.jpg',
   'Zwift Bike':'gear-images/zwift-bike.jpg',
-  // ── Remote, pending local copies ───────────────────────────────────────────
-  // The three items above that had no picture, filled from the "Product photos"
-  // sheet in Drive. These hotlink to third-party CDNs rather than sitting in
-  // gear-images/, which is a stopgap, not the pattern: they are someone else's
-  // bandwidth, they rotate without warning, and some hosts refuse requests that
-  // carry a foreign Referer. When one goes, the card falls back to its sport
-  // icon rather than breaking — but it should still be downloaded into
-  // gear-images/ and moved up into the block above. See the README.
-  'Rose':'https://www.cycleexchange.co.uk/cdn/shop/files/70959481-001.jpg?v=1733400261',
-  'Barbour Wellies':'https://media.johnlewiscontent.com/i/JohnLewis/004999350alt1?fmt=auto&$background-off-white$',
-  // Weakest of the three: a Google Images thumbnail-cache URL. Low resolution and
-  // the token is not a stable address — expect this one to go first.
-  'Under Armour UA Thrill 3':'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS5wY6VS80V-woI10KU9YfYvQYc9oN0iPfqP-tDacNOiQ&s',
+  'Rose':'gear-images/storck-aernario.jpg',
+  'Under Armour UA Thrill 3':'gear-images/under-armour-ua-thrill-3.jpg',
 };
 let GEAR_DATA={};
 // Brand, model and retired flag by gear name, from the Worker envelope. The
@@ -3614,7 +3605,14 @@ function gearGuessPath(name){
   const slug=gearSlug(name);
   return slug?'gear-images/'+slug+'.jpg':null;
 }
+// Pictures keep their filenames when they are replaced, and both the browser and the
+// service worker hold on to files by address. Raise this when the set changes.
+const GEAR_PHOTO_SET=2;
 function gearPhoto(name){
+  const src=gearPhotoPath(name);
+  return src&&!/^https?:/i.test(src)?src+'?v='+GEAR_PHOTO_SET:src;
+}
+function gearPhotoPath(name){
   const mapped=GEAR_IMAGE_INDEX[gearKey(name)];
   // A raw Strava id is not a product, so never guess a filename from one.
   if(isUnresolvedGear(name))return mapped||null;
@@ -3622,10 +3620,9 @@ function gearPhoto(name){
   const m=GEAR_META[name],product=m&&m.brand&&m.model&&GEAR_IMAGE_INDEX[gearKey(m.brand+' '+m.model)];
   if(product&&!/^https?:/i.test(product)&&(!mapped||/^https?:/i.test(mapped)))return product;
   const guess=gearGuessPath(name);
-  // A local file beats a hotlink to someone else's CDN. Three entries in the map
-  // are remote stopgaps; pointing at the local slug first means dropping the file
-  // into gear-images/ is all it takes to retire one, and until then the remote
-  // URL is carried on the element as the first fallback.
+  // A local file beats a hotlink to someone else's CDN. Should an entry ever be remote,
+  // the local slug is tried first, so dropping the file into gear-images/ retires it, and
+  // the remote URL is carried on the element as the first fallback.
   if(mapped&&/^https?:/i.test(mapped))return guess||mapped;
   return mapped||guess;
 }
@@ -3641,7 +3638,8 @@ function isUnresolvedGear(name){return /^[bg]\d{5,}$/i.test(String(name||''));}
 // Only shown when it adds something the name does not already say.
 function gearMetaLine(name){
   const m=GEAR_META[name];if(!m)return'';
-  const bits=[m.brand,m.model].filter(Boolean);
+  // Strava insists on a brand and model, so a made-up "--" is nothing to repeat.
+  const bits=[m.brand,m.model].filter(b=>/[a-z0-9]/i.test(b||''));
   if(!bits.length)return'';
   const joined=bits.join(' ');
   if(gearKey(joined)===gearKey(name))return'';
@@ -3668,10 +3666,6 @@ function gearPhotoFailed(img){
   s.textContent=img.dataset.icon||'bolt';
   d.appendChild(s);
   const modal=img.closest('#gearModal');
-  // The wash belongs to the photograph; over the icon tile's own soft fill it would
-  // only muddy it.
-  const shot=img.closest('.gear-shot');
-  if(shot){const wash=shot.querySelector('.gear-wash');if(wash)wash.remove();}
   img.replaceWith(d);
   // Only now do we know there is no picture for this item — the guessed filename
   // was the last thing to try. Reveal how to supply one.
@@ -10501,7 +10495,7 @@ function gearCardHtml([name,s]){
     const col=groupColor(sport);
     const img=gearPhoto(name);
     return`<div class="gear-card${isRetiredGear(name)?' is-retired':''}" style="border-top:3px solid ${col}" data-gear="${escapeAttr(name)}" tabindex="0" role="button" aria-label="${escapeAttr(gearLabel(name)+', '+fmtDist(s.dist)+' '+distUnit())}">
-      ${img?`<span class="gear-shot"><img class="gear-photo" src="${escapeAttr(img)}" alt="${escapeAttr(name)}" loading="lazy" data-tile="gear-icon-tile" data-soft="${groupSoft(sport)}" data-colour="${col}" data-icon="${gearIconName(sport)}" data-fallback="${escapeAttr(gearPhotoFallback(name))}" onerror="gearPhotoFailed(this)"><i class="gear-wash" style="background:linear-gradient(180deg,${hexA(col,.12)},${hexA(col,.4)})"></i></span>`:gearIconTile(sport,'gear-icon-tile')}
+      ${img?`<span class="gear-shot"><img class="gear-photo" src="${escapeAttr(img)}" alt="${escapeAttr(name)}" loading="lazy" data-tile="gear-icon-tile" data-soft="${groupSoft(sport)}" data-colour="${col}" data-icon="${gearIconName(sport)}" data-fallback="${escapeAttr(gearPhotoFallback(name))}" onerror="gearPhotoFailed(this)"></span>`:gearIconTile(sport,'gear-icon-tile')}
       <div class="gear-name" title="${escapeAttr(gearLabel(name))}">${escapeHtml(gearLabel(name))}</div>
       ${isUnresolvedGear(name)?`<div class="gear-unresolved">${escapeHtml(name)}</div>`:''}
       <div class="gear-type" style="color:${col}">${typeEmoji(sport)} ${sport}${gearMetaLine(name)}${gearRetiredTag(name)}</div>
@@ -10757,9 +10751,38 @@ document.addEventListener('keydown',e=>{
 // The gear window reads what renderGear() works out, so opened from anywhere else before
 // that tab has been visited it had nothing to show and opened nothing.
 function ensureGearData(){if(!Object.keys(GEAR_DATA).length)renderGear();}
-function openGearModal(name){
+// ── FLICKING THROUGH THE GEAR ──
+// The arrows, the arrow keys and a swipe across the picture walk the shelves in the order
+// they are on the page, round and round. The window stays where it is and the picture's
+// place in it is fixed, so only the item changes.
+let _gearOpen=null;
+function gearBeside(name){
+  const row=[...document.querySelectorAll('#gearCards .gear-card')].map(c=>c.dataset.gear),i=row.indexOf(name);
+  return i<0||row.length<2?[]:[row[(i-1+row.length)%row.length],row[(i+1)%row.length]];
+}
+function stepGear(dir){
+  const to=gearBeside(_gearOpen)[dir<0?0:1];if(!to)return;
+  openGearModal(to,true);
+  const b=document.querySelector(`#gearModal [data-gear-step="${dir<0?-1:1}"]`);if(b)b.focus({preventScroll:true});
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  if(!_gearOpen||openDialogId()!=='gearModal')return;
+  e.preventDefault();stepGear(e.key==='ArrowLeft'?-1:1);
+});
+(()=>{
+  const m=document.getElementById('gearModal');let x=0,y=0,on=false;
+  m.addEventListener('touchstart',e=>{on=e.touches.length===1&&!!e.target.closest('.gear-modal-photo,.gear-modal-icon');if(on){x=e.touches[0].clientX;y=e.touches[0].clientY;}},{passive:true});
+  m.addEventListener('touchend',e=>{
+    if(!on)return;on=false;const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+    if(Math.abs(dx)>=45&&Math.abs(dx)>=Math.abs(dy)*1.5)stepGear(dx<0?1:-1);
+  },{passive:true});
+})();
+
+function openGearModal(name,stepping){
   const s=GEAR_DATA[name];
   if(!s)return;
+  _gearOpen=name;
   const topType=dominantType(s.types);
   const sport=gearSport(name,gearKind(name,topType),topType);
   const col=groupColor(sport);
@@ -10791,7 +10814,7 @@ function openGearModal(name){
       <div><div class="gear-modal-title">${escapeHtml(gearLabel(name))}</div><div class="gear-modal-sub" style="color:${col}">${typeEmoji(sport)} ${sport}${sport!==topType?` · mostly ${topType.toLowerCase()}`:''}</div>${isUnresolvedGear(name)
         ?`<div class="gear-unresolved" style="margin-top:4px">Strava id ${escapeHtml(name)} — the name lookup failed. It is retried on every sync, so this usually fixes itself.</div>`
         :`<div class="gear-photo-hint is-hidden">No photo yet — drop one in as <code>gear-images/${escapeHtml(gearSlug(name))}.jpg</code> and it appears here, no code change needed.</div>`}</div>
-      <button class="gear-modal-close" onclick="closeGearModal()">✕</button>
+      <div class="gear-modal-btns">${gearBeside(name).length?`<button class="gear-modal-close" data-gear-step="-1" onclick="stepGear(-1)" aria-label="Previous item" title="Previous item">‹</button><button class="gear-modal-close" data-gear-step="1" onclick="stepGear(1)" aria-label="Next item" title="Next item">›</button>`:''}<button class="gear-modal-close" onclick="closeGearModal()" aria-label="Close">✕</button></div>
     </div>
     <div class="gear-modal-body">
       <div class="gear-modal-stats">${stats.map(s=>`<div><div class="gear-modal-stat-label">${s.label}</div><div class="gear-modal-stat-value">${s.value}</div></div>`).join('')}</div>
@@ -10800,12 +10823,16 @@ function openGearModal(name){
       <div class="gear-modal-section-title">All activities (${s.acts.length})</div>
       <div class="gear-modal-acts">${actRows}</div>
     </div>`;
+  // The neighbours' pictures are fetched ahead, so a step never shows an empty frame.
+  gearBeside(name).forEach(n=>{const p=gearPhoto(n);if(p)new Image().src=p;});
+  if(stepping)return;
   document.getElementById('gearModalBackdrop').classList.add('open');
   trapFocus('gearModal');
   document.body.style.overflow='hidden';
 }
 
 function closeGearModal(){
+  _gearOpen=null;
   shutModal(document.getElementById('gearModalBackdrop'));
   document.body.style.overflow='';
   releaseFocus();
@@ -12138,7 +12165,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=54a5fdf2';
+const REVIEW_SRC='review.js?v=1a8b00d2';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy

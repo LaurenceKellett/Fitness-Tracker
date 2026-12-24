@@ -281,7 +281,7 @@ function rvCards(r,env){
   if(r.gear.length){const g=r.gear[0],img=env.photo;
     add({key:'gear',kicker:'Gear',bg:RV_PAPER,ink:RV_INK,alt:`Most used: ${gearLabel(g.name)}, ${rvInt(rvDist(g.mi))} ${rvDistUnit()}.`,draw(p){
       let y=560;const k=p.at(.1,1.2),c=p.c;
-      if(img){const w=RV_W,h=620,s=Math.max(w/img.width,h/img.height)*(1.12-.12*k);c.save();c.globalAlpha=rvClamp(k*2);c.beginPath();c.rect(0,140,w,h);c.clip();c.drawImage(img,w/2-img.width*s/2,140+h/2-img.height*s/2,img.width*s,img.height*s);c.restore();y=870;}
+      if(img){const w=RV_W,h=620,s=Math.min(w/img.width,h/img.height)*(1.12-.12*k);c.save();c.globalAlpha=rvClamp(k*2);c.beginPath();c.rect(0,140,w,h);c.clip();c.fillStyle='#fff';c.fillRect(0,140,w,h);c.drawImage(img,w/2-img.width*s/2,140+h/2-img.height*s/2,img.width*s,img.height*s);c.restore();y=870;}
       // No picture of it: where it went instead.
       const went=img?[]:drawn.filter(a=>a.gear===g.name),cols=9,s=RV_CW/cols;
       if(went.length>=cols){const n=Math.min(cols*6,went.length);y=900;

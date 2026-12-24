@@ -1846,28 +1846,55 @@ async function main() {
       await page.evaluate(() => { try { localStorage.removeItem('fitness_gear_retired_v1'); } catch (e) {} });
     });
 
-    await check('a gear photo carries a wash in its sport colour', async () => {
+    await check('every gear picture is shown whole, on white, in the same block', async () => {
       const r = await page.evaluate(() => {
-        // Only a photo that loaded keeps its wash; the icon tile it falls back to has
-        // a soft fill of its own. Either way the slot is the same block.
-        const shot = document.querySelector('.gear-shot');
-        const wash = document.querySelector('.gear-wash');
+        const cards = [...document.querySelectorAll('.gear-card')];
+        const pics = cards.map((c) => c.querySelector('.gear-photo, .gear-icon-tile'));
+        const photo = document.querySelector('.gear-photo');
+        const cs = photo && getComputedStyle(photo);
         return {
-          shots: document.querySelectorAll('.gear-shot').length,
-          hasImg: !!(shot && shot.querySelector('.gear-photo, .gear-icon-tile')),
-          blend: wash ? getComputedStyle(wash).mixBlendMode : null,
-          bg: wash ? wash.getAttribute('style') : null,
-          washesWithoutPhoto: [...document.querySelectorAll('.gear-shot')]
-            .filter((s) => !s.querySelector('.gear-photo') && s.querySelector('.gear-wash')).length,
+          cards: cards.length,
+          bare: pics.filter((p) => !p).length,
+          heights: [...new Set(pics.filter(Boolean).map((p) => Math.round(p.getBoundingClientRect().height)))],
+          fit: cs && cs.objectFit, bg: cs && cs.backgroundColor,
+          over: document.querySelectorAll('.gear-shot > :not(img):not(.gear-icon-tile)').length,
         };
       });
-      assert(r.shots > 0, 'no photo wrappers on the gear cards');
-      assert(r.hasImg, 'the wrapper holds neither a photo nor a tile');
-      assert(r.washesWithoutPhoto === 0, 'a wash outlived the photo it belonged to');
-      if (r.blend) {
-        assert(r.blend === 'multiply', `the wash blends as ${r.blend}`);
-        assert(/rgba\(/.test(r.bg), `the wash is not a colour gradient: ${r.bg}`);
+      assert(r.cards > 0, 'no gear cards');
+      assert(r.bare === 0, 'a card has neither a picture nor a tile');
+      assert(r.heights.length === 1, `the pictures are ${r.heights.join(', ')}px tall`);
+      assert(r.over === 0, 'something is laid over the picture');
+      if (r.fit) {
+        assert(r.fit === 'contain', `the picture is fitted by ${r.fit}`);
+        assert(r.bg === 'rgb(255, 255, 255)', `the picture sits on ${r.bg}`);
       }
+    });
+
+    await check('stepping through the gear changes the item and nothing moves', async () => {
+      await page.evaluate(() => window.setTab('gear'));
+      await page.waitForTimeout(500);
+      const order = await page.evaluate(() => [...document.querySelectorAll('.gear-card')].map((c) => c.dataset.gear));
+      assert(order.length > 1, 'needs two items to step between');
+      await page.locator('.gear-card').first().click();
+      await page.waitForTimeout(500);
+      const at = () => page.evaluate(() => {
+        const box = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(','); };
+        return { place: [box('#gearModal .gear-modal-photo, #gearModal .gear-modal-icon'), box('#gearModal [data-gear-step="1"]')].join(' '), name: _gearOpen };
+      });
+      const first = await at();
+      assert(first.name === order[0], `opened ${first.name}`);
+      await page.keyboard.press('ArrowRight');
+      const next = await at();
+      assert(next.name === order[1], `the right arrow went to ${next.name}`);
+      assert(next.place === first.place, `the window moved: ${first.place} to ${next.place}`);
+      await page.locator('#gearModal [data-gear-step="-1"]').click();
+      await page.locator('#gearModal [data-gear-step="-1"]').click();
+      const round = await at();
+      assert(round.name === order[order.length - 1], `back past the first went to ${round.name}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      const shut = await page.evaluate(() => ({ open: document.getElementById('gearModalBackdrop').classList.contains('open'), held: _gearOpen }));
+      assert(!shut.open && shut.held === null, 'Escape did not close the gear window');
     });
 
     await check('the gear photo runs to the top and both sides of its card', async () => {

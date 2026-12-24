@@ -10,6 +10,7 @@
  *   app shell (this origin)  network-first, cache fallback. The dashboard is one
  *                            big HTML file that changes on every deploy, so a stale
  *                            copy must never win while the network is up.
+ *   gear pictures            stale-while-revalidate, as they can change under one name.
  *   icons / manifest         cache-first. Content-addressed in practice; refetching
  *                            them costs more than it can possibly gain.
  *   CDN libraries            stale-while-revalidate. Chart.js and Leaflet are pinned
@@ -23,10 +24,11 @@
  *
  * Bump CACHE_VERSION when the shell list changes; activate() drops every older cache.
  */
+// v5: gear pictures refresh themselves in the background instead of being kept for good.
 // v4: review.js (the Year in Review tab) joins the shell, so it opens offline too.
 // v3: calc.js is requested with a content stamp (calc.js?v=…), and the shell's offline
 // fallback matches it ignoring the query. v2: the app icons changed (the Signal mark).
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE = `fitness-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `fitness-assets-${CACHE_VERSION}`;
 const LIB_CACHE = `fitness-libs-${CACHE_VERSION}`;
@@ -149,6 +151,12 @@ self.addEventListener('fetch', (event) => {
 
   if (isShellRequest(url, request)) {
     event.respondWith(networkFirst(request, SHELL_CACHE));
+    return;
+  }
+  // A gear picture keeps its filename when it is replaced, so the held copy is shown at
+  // once and refreshed behind it.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/gear-images/')) {
+    event.respondWith(staleWhileRevalidate(request, ASSET_CACHE));
     return;
   }
   if (url.origin === self.location.origin) {

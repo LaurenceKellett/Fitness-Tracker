@@ -94,7 +94,8 @@ Two independent layers:
   this device" strip rather than an empty page.
 - **The app shell** (`index.html`, `calc.js`, `review.js`, icons, and the two CDN libraries) is cached by
   `sw.js`, so the page itself opens without a network. The shell is network-first — a stale
-  copy never wins while the network is up — and the libraries are stale-while-revalidate.
+  copy never wins while the network is up — and the libraries are stale-while-revalidate, as
+  are the gear pictures, which can change under the same filename.
 
 The Worker API is deliberately **not** cached by the service worker. Activity data already
 has its own cache with its own freshness rules, and a second invisible copy at the network
@@ -624,14 +625,6 @@ forecast. The bar is green, amber then red by how far through the life it is, de
 *not* the sport colour: `groupColor('Run')` is red, so a brand-new pair would have come out
 the same red as a worn-out one.
 
-**The colour wash.** Product shots are all white backgrounds and three-quarter views, which
-makes a shelf of them hard to scan. Each photo carries a gradient of its sport's own colour,
-multiplied into the image — blue for the bikes, red for the running shoes, the same colour
-the card's top rule and type line already use — and it lifts to 30% on hover, so the real
-photograph is one pointer away. A photo that fails to load falls back to the icon tile as
-before and drops the wash with it: the tile already has a soft fill of that colour, and two
-would only muddy it.
-
 ## Eddington number
 
 **E is the largest number for which you have E days of at least E units.** An E of 37 means
@@ -705,9 +698,36 @@ switch. A smoke check now asserts the two surfaces agree in both units.
 ## Gear photos
 
 Strava's API does not expose gear pictures, so `GEAR_IMAGES` in `index.html` maps each
-item's Strava nickname to an image by hand. The provenance for those files is the
-**Product photos** sheet in Drive, which lists each item beside the page its picture came
-from.
+item's Strava nickname to a file in `gear-images/` by hand.
+
+### One kind of picture
+
+Every picture is the same shot, so moving from one item to the next changes the item and
+nothing else: side-on, facing right, on plain white, no shadow, 1000 by 625, JPEG.
+
+| | Size | Stands on | Placed |
+|---|---|---|---|
+| Bikes | 884px from tyre to tyre | y = 592 | centred; on every road bike the wheels are 179px in radius, centred at x = 237 and x = 763 |
+| Shoes and boots | 790px from heel to toe, one shoe only | y = 560 | centred |
+| Anything else | 790px wide | | centred both ways |
+
+They come from shops and reviews rather than from the shelf at home, matched on model and
+colour. Each bike was warped slightly so both wheels are true circles in those places. The
+two Wallis bikes were never sold anywhere to be photographed, so they are cut out of the
+owner's own photos with the spokes redrawn. Three are close rather than exact: the Storck is
+the right model and colour but the disc-brake version, the goggles and the work shoe are
+plain stand-ins.
+
+The card, the gear window and the Summary's top gear list show the picture whole on white in
+both themes, with nothing laid over it, and a retired item fades its words but not its
+picture. In the gear window the arrows, the arrow keys and a swipe across the picture step
+through the shelves in page order.
+
+A new picture can be any shape and will still be shown whole, but it only lines up if it
+follows the table. When a file is replaced under its old name, raise `GEAR_PHOTO_SET` in
+`index.html` by one, or browsers may keep showing the copy they hold.
+
+### Matching the name
 
 Matching is **normalised** — lowercased with punctuation and spaces stripped — so
 `Salomon S-LAB 2` and `Salomon S/Lab 2` resolve to the same entry and a rename in Strava
@@ -720,35 +740,12 @@ picking a winner — `Eddy Merckx` and `Merckx EMX-3` are one bike and share
 `merckx-emx-3.jpg`. Strava renamed a run of gear in 2026 (`Nike React Pegasus Trail 3`
 became `Nike Pegasus Trail 3`, the S-LAB gained a slash and a "Speed", the work shoe
 swapped its punctuation, the wellies doubled their name) and every rename silently blanked a
-photo the repo already had; each new spelling now has its own key. A unit test checks that
-every local path in the map is a file that exists.
+photo the repo already had; each new spelling now has its own key. Unit tests check that
+every path in the map is a local file that exists and is 1000 by 625.
 
 An item with no entry, or whose picture fails to load, falls back to a tile carrying its
 sport icon — derived from the activities logged against it, not from its name. The tile is
-the same 110px block as a photo, so cards stay level either way.
-
-### The three remote entries
-
-`Rose`, `Barbour Wellies` and `Under Armour UA Thrill 3` currently **hotlink to
-third-party CDNs** rather than sitting in `gear-images/`. That is a stopgap: those URLs
-are someone else's bandwidth, they rotate without notice, and some hosts refuse requests
-carrying a foreign `Referer`. The Under Armour one is a Google Images thumbnail-cache
-address and is the least durable of the three.
-
-To finish the job properly, download each into `gear-images/` and move its entry up into
-the local block:
-
-```sh
-curl -L -o gear-images/rose.jpg \
-  'https://www.cycleexchange.co.uk/cdn/shop/files/70959481-001.jpg?v=1733400261'
-curl -L -o gear-images/barbour-wellies.jpg \
-  'https://media.johnlewiscontent.com/i/JohnLewis/004999350alt1?fmt=auto'
-curl -L -o gear-images/under-armour-ua-thrill-3.jpg \
-  'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS5wY6VS80V-woI10KU9YfYvQYc9oN0iPfqP-tDacNOiQ&s'
-```
-
-Then check each file is actually an image (`file gear-images/*.jpg`) — a hotlink refusal
-often arrives as an HTML error page with a `.jpg` name.
+the same block as a photo, so cards stay level either way.
 
 ---
 

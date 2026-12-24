@@ -35,4 +35,26 @@ describe('the gear photo map', () => {
     const missing = locals.filter(([, , file]) => !existsSync(path.join(root, file))).map(([, name, file]) => `${name} → ${file}`);
     expect(missing, 'photos named but not on disk').toEqual([]);
   });
+
+  // Side-on, on white, wheels and soles at the same place: none of that can be tested, but
+  // one size can, and a picture that skipped the treatment is almost never this shape.
+  it('holds only local pictures, all of one size', () => {
+    const html = readFileSync(path.join(root, 'index.html'), 'utf8');
+    const block = /const GEAR_IMAGES=\{([\s\S]*?)\n\};/.exec(html)[1];
+    expect(block.match(/'https?:[^']+'/g), 'a picture on someone else\'s server').toBeNull();
+    const files = [...new Set([...block.matchAll(/'(gear-images\/[^']+)'/g)].map((m) => m[1]))];
+    expect(files.length).toBeGreaterThan(20);
+    expect(files.filter((f) => jpegSize(readFileSync(path.join(root, f))) !== '1000x625')).toEqual([]);
+  });
 });
+
+// Width and height from the first start-of-frame marker.
+function jpegSize(b) {
+  for (let i = 2; i < b.length;) {
+    if (b[i] !== 0xff) return 'not a jpeg';
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return `${b.readUInt16BE(i + 7)}x${b.readUInt16BE(i + 5)}`;
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return 'no size';
+}
