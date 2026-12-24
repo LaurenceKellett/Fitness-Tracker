@@ -18,7 +18,7 @@ const {
   zwiftYearStats, zwiftYearVerdict, ZW_PACE_MIN_DAYS, zwiftPlanState, parseZwiftTime,
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
-  streakUpTo, careerReview, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
+  streakUpTo, careerReview, reviewSpan, reviewBars, crc32, zipParts, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope,
 } = calc;
 
@@ -2043,6 +2043,77 @@ describe('firsts, and every year at once', () => {
     const run = (i, y) => a('p' + y + i, `${y}-0${1 + i % 9}-1${i % 9}`, 'Run', 4 + i % 4, { hr: 140 + i % 11, elv: 100 + 40 * (i % 5), mt: (4 + i % 4) * (y === 2024 ? 480 : 460) });
     const acts = [2024, 2025].flatMap((y) => Array.from({ length: 30 }, (_, i) => run(i, y)));
     expect(sameHeartRate(acts, 'run', true).rows.map((r) => r.key)).toEqual(['2024', '2025']);
+  });
+});
+
+describe('a look back over the last days rather than a year', () => {
+  const a = (date, dist_mi, o = {}) => ({ id: date + dist_mi, date, time: '08:00', name: date, type: 'Run', dist_mi, mt: dist_mi * 600, elv: 50, ...o });
+  const daily = (from, to, mi = 2) => { const out = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 86400000) out.push(a(new Date(t).toISOString().slice(0, 10), mi)); return out; };
+  const at = (acts, scope, today = '2026-12-24') => yearReview(acts, scope, { today, unit: 'mi' });
+
+  it('covers exactly the days the header does', () => {
+    expect(reviewSpan('30d', '2026-12-24')).toMatchObject({ from: '2026-11-25', to: '2026-12-24', len: 30, partial: false });
+    expect(reviewSpan('12m', '2026-12-24')).toMatchObject({ from: '2025-12-25', to: '2026-12-24', len: 365 });
+    expect(reviewSpan('2026', '2026-12-24')).toMatchObject({ from: '2026-01-01', to: '2026-12-24', len: 365, through: 358, partial: true });
+    const r = at([a('2026-11-24', 5), a('2026-11-25', 3), a('2026-12-24', 4)], '30d');
+    expect([r.n, r.mi, r.from, r.to]).toEqual([2, 7, '2026-11-25', '2026-12-24']);
+  });
+  it('puts every activity in one bar and one point of the climb', () => {
+    const acts = daily('2025-06-01', '2026-12-24');
+    [['30d', 30, 'day', 30], ['90d', 13, 'week', 13], ['12m', 13, 'month', 53], ['2026', 12, 'month', 53]].forEach(([s, n, word, points]) => {
+      const r = at(acts, s);
+      expect([s, r.bars.length, r.barWord, r.weekFt.length]).toEqual([s, n, word, points]);
+      expect(r.bars.reduce((x, b) => x + b.mi, 0)).toBeCloseTo(r.mi, 6);
+      expect(r.weekFt.reduce((x, y) => x + y, 0)).toBeCloseTo(r.ft, 6);
+      expect(r.days.filter((d) => d.g).length).toBe(r.activeDays);
+    });
+    // The newest week is a whole one, so the last bar is never low for being cut short.
+    expect(at(acts, '90d').bars.map((b) => b.n)).toEqual([6, ...Array(12).fill(7)]);
+  });
+  it('is held against the same days of other years', () => {
+    const acts = [...daily('2024-12-01', '2024-12-10'), ...daily('2025-12-01', '2025-12-20'), ...daily('2026-12-01', '2026-12-24', 1)];
+    const r = at(acts, '30d');
+    expect(r.years.map((y) => [y.y, y.n])).toEqual([['2026', 24], ['2025', 20], ['2024', 10]]);
+    expect([r.prev.n, r.rank.days, r.rank.mi]).toEqual([20, 1, 2]);
+    expect(at(acts, '30d', '2024-02-29')).toBeNull();
+    expect(at([a('2023-02-28', 1), a('2024-02-29', 1)], '30d', '2024-02-29').years.map((y) => y.n)).toEqual([1, 1]);
+  });
+  it('is only the biggest yet when no stretch as long ever held more', () => {
+    const quiet = daily('2026-01-01', '2026-12-24', 1);
+    expect(at([...quiet, ...daily('2026-12-10', '2026-12-24', 6)], '30d').headline).toBe('Your biggest 30 days yet');
+    // More than the same days last year, but not more than that June.
+    expect(at([...daily('2025-06-01', '2025-06-30', 9), ...quiet, ...daily('2026-12-10', '2026-12-24', 6)], '30d').headline).not.toMatch(/biggest/);
+  });
+  it('does not call today missed before it is over', () => {
+    const r = at(daily('2025-12-01', '2026-12-23'), '30d');
+    expect([r.activeDays, r.through, r.headline]).toEqual([29, 29, 'Not a day missed']);
+    const y = at(daily('2026-01-01', '2026-12-23'), '2026');
+    expect([y.activeDays, y.through, y.daysLeft]).toEqual([357, 357, 7]);
+    expect(y.reach[0]).toMatchObject({ goal: 365, left: 8 });
+    expect(at(daily('2026-01-01', '2026-12-22'), '2026').through).toBe(357);   // yesterday is over
+  });
+  it('is nothing when nothing was done', () => { expect(at([a('2026-01-01', 3)], '30d')).toBeNull(); });
+});
+
+describe('one file for many', () => {
+  const bytes = (s) => new TextEncoder().encode(s);
+  it('has the checksum everyone else gets', () => { expect(crc32(bytes('123456789'))).toBe(0xCBF43926); expect(crc32(bytes(''))).toBe(0); });
+  it('says where each file is, and each is there whole', () => {
+    const files = [{ name: '2025/a.png', data: bytes('one') }, { name: 'Värmland.png', data: new Uint8Array(70000).map((_, i) => i * 7) }, { name: 'c', data: bytes('') }];
+    const parts = zipParts(files, new Date(2026, 11, 24, 9, 30, 10)), all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let o = 0; parts.forEach((p) => { all.set(p, o); o += p.length; });
+    const v = new DataView(all.buffer), end = all.length - 22;
+    expect(v.getUint32(end, true)).toBe(0x06054b50); expect(v.getUint16(end + 10, true)).toBe(3);
+    let at = v.getUint32(end + 16, true); expect(at + v.getUint32(end + 12, true)).toBe(end);
+    files.forEach((f) => {
+      expect(v.getUint32(at, true)).toBe(0x02014b50);
+      const n = v.getUint16(at + 28, true), size = v.getUint32(at + 24, true), where = v.getUint32(at + 42, true);
+      expect(new TextDecoder().decode(all.subarray(at + 46, at + 46 + n))).toBe(f.name);
+      expect(v.getUint32(where, true)).toBe(0x04034b50); expect(v.getUint32(where + 14, true)).toBe(crc32(f.data));
+      const from = where + 30 + v.getUint16(where + 26, true); expect(size).toBe(f.data.length);
+      expect(Buffer.compare(Buffer.from(all.subarray(from, from + size)), Buffer.from(f.data))).toBe(0);
+      at += 46 + n;
+    });
   });
 });
 

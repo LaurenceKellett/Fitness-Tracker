@@ -272,7 +272,7 @@ function assert(cond, msg) {
 // Anchor on the path: /activities must be followed by a query string or nothing.
 const ACTIVITIES_ROUTE = /\/activities(\?|$)/;
 
-const TABS = ['summary', 'map', 'charts', 'heatmap', 'records', 'mex', 'eddington', 'social', 'gear', 'log', 'zwift', 'review'];
+const TABS = ['summary', 'review', 'map', 'charts', 'heatmap', 'records', 'mex', 'eddington', 'social', 'gear', 'log', 'zwift'];
 
 async function main() {
   const { server, port } = await serve();
@@ -728,7 +728,7 @@ async function main() {
       assert(tab === 'map', `ArrowRight landed on ${tab}`);
       await page.keyboard.press('End');
       await page.waitForTimeout(300);
-      assert((await page.evaluate(() => activeTab)) === 'review', 'End did not reach the last tab');
+      assert((await page.evaluate(() => activeTab)) === 'zwift', 'End did not reach the last tab');
       await page.evaluate(() => window.setTab('summary'));
     });
 
@@ -770,6 +770,73 @@ async function main() {
       await page.evaluate((yr) => { _rvHeld.clear(); setYear('All'); setYear(yr); }, y);
       await page.waitForTimeout(2500);
       assert(await page.evaluate(() => document.getElementById('tab-review')._made.r.year) === y, 'the all-years page came back over the year picked after it');
+    });
+
+    await check('it follows whatever the header says, the last 90 days included', async () => {
+      for (const s of ['30d', '90d', '12m']) {
+        await page.evaluate((v) => window.setYear(v), s);
+        await page.waitForFunction((v) => { const t = document.getElementById('tab-review'); return t._made && t._made.r.year === v && t.querySelector('.rv-grid'); }, s, { timeout: 8000 });
+        const r = await page.evaluate(async (v) => {
+          const t = document.getElementById('tab-review'), m = t._made, out = [];
+          for (let i = 0; i < m.cards.length; i++) if (!m.cards[i].priv) out.push((await rvBlob(m, i, 'post')).size > 5000);
+          return { n: m.r.n, real: ALL_DATA.filter((a) => scopeIncludes(a.date, v)).length, drawn: out.every(Boolean), alts: m.cards.every((c) => c.alt && !/undefined|NaN|null/.test(c.alt)), warn: document.getElementById('scopeLine').textContent.trim(), words: t.querySelector('.rv-main').textContent, said: t.querySelector('.rv-gets').textContent };
+        }, s);
+        assert(r.n === r.real && r.drawn && r.alts, JSON.stringify(r));
+        assert(!r.warn && /the last (30 days|90 days|12 months)/.test(r.words) && /the last/.test(r.said), JSON.stringify(r));
+      }
+    });
+
+    await check('all of a year comes down as one zip, without the private card', async () => {
+      const y = String(new Date().getFullYear() - 1);
+      await page.evaluate((v) => window.setYear(v), y);
+      await page.waitForFunction((v) => { const t = document.getElementById('tab-review'); return t._made && t._made.r.year === v && t.querySelector('.rv-get'); }, y, { timeout: 8000 });
+      const want = await page.evaluate(() => { const m = document.getElementById('tab-review')._made; m.cards.push({ ...m.cards[0], key: 'secret', priv: true }); return m.cards.filter((c) => !c.priv).length; });
+      const [got] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-rv-get="zip"]')]);
+      const b = fs.readFileSync(await got.path()), end = b.length - 22;
+      assert(got.suggestedFilename() === `${y}-post.zip`, got.suggestedFilename());
+      assert(b.readUInt32LE(end) === 0x06054b50 && b.readUInt16LE(end + 10) === want, `${b.readUInt16LE(end + 10)} of ${want} in it`);
+      assert(!b.includes('secret'), 'the private card is in the zip');
+      await page.waitForFunction(() => !_rvJob, null, { timeout: 5000 });
+      assert(/Download all/.test(await page.textContent('[data-rv-get="zip"]')), 'the button did not go back to what it said');
+      await page.evaluate(() => { document.getElementById('tab-review')._made.cards.pop(); });
+    });
+
+    await check('a phone that refuses is asked again, then ten at a time, until it has them all', async () => {
+      const r = await page.evaluate(async () => {
+        const until = (f) => new Promise((ok, no) => { const t0 = Date.now(), go = () => (f() ? ok() : Date.now() - t0 > 20000 ? no(new Error('waited too long: ' + (_rvJob && _rvJob.say))) : setTimeout(go, 20)); go(); });
+        const mm = window.matchMedia, got = [], said = []; let calls = 0;
+        window.matchMedia = (q) => (/pointer:coarse/.test(q) ? { matches: true } : mm.call(window, q));
+        Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+        Object.defineProperty(navigator, 'share', { configurable: true, value: async (o) => { calls++; if (calls === 1 || o.files.length > 10) throw new DOMException('no', 'NotAllowedError'); got.push(...o.files.map((f) => f.name)); } });
+        await rvRenderTab(); const press = () => document.querySelector('[data-rv-get="photos"]').click(), say = () => document.querySelector('[data-rv-get="photos"] b').textContent;
+        const n = rvShared(document.getElementById('tab-review')._made).length;
+        press(); await until(() => _rvJob && _rvJob.ready); said.push(say());
+        for (let i = 0; i < 6 && _rvJob && !_rvJob.over; i++) { const c = calls; press(); await until(() => calls > c); await new Promise((ok) => setTimeout(ok, 60)); if (_rvJob && !_rvJob.over) said.push(say()); }
+        const end = say(); await until(() => !_rvJob);
+        window.matchMedia = mm; delete navigator.canShare; delete navigator.share; await rvRenderTab();
+        return { n, got: got.length, unique: new Set(got).size, said, end };
+      });
+      assert(r.got === r.n && r.unique === r.n && r.end === 'Saved', JSON.stringify(r));
+      assert(/tap to save all/.test(r.said[0]) && (r.n <= 10 || /1 to 10/.test(r.said.join())), JSON.stringify(r));
+    });
+
+    await check('a download can be stopped, and place names are kept one by one', async () => {
+      const r = await page.evaluate(async () => {
+        const real = window.fetch, out = {}, spot = (k) => `${k}.00,1.00`; let asked = 0;
+        window.fetch = async (u, o) => { if (!/nominatim/.test(u)) return real(u, o); asked++; return new Response(JSON.stringify({ address: { county: 'Shire ' + asked } }), { status: 200 }); };
+        _placeFailed.clear(); _placeQueue = [];
+        const left = []; const all = namePlaces([spot(1), spot(2)], (n) => left.push(n));
+        await new Promise((ok) => setTimeout(ok, 500));
+        out.first = JSON.parse(localStorage.getItem('nominatim_v1') || '{}')[spot(1)]; out.second = placeNames()[spot(2)] || '';
+        await all; out.left = left.join(); out.done = placeNames()[spot(2)]; window.fetch = real;
+        document.querySelector('[data-rv-get="zip"]').click(); await new Promise((ok) => setTimeout(ok, 30));
+        document.querySelector('[data-rv-get="zip"]').click(); out.said = document.querySelector('[data-rv-get="zip"] b').textContent;
+        await new Promise((ok) => setTimeout(ok, 2200)); out.idle = !_rvJob;
+        return out;
+      });
+      assert(/^Shire/.test(r.first) && r.second === '', `after one answer: ${JSON.stringify(r)}`);
+      assert(/^Shire/.test(r.done) && r.left === '2,1', JSON.stringify(r));
+      assert(r.said === 'Stopped' && r.idle, JSON.stringify(r));
     });
 
     await check('its pictures are the two sizes Instagram takes, and never hold Garmin data', async () => {
