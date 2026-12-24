@@ -2128,7 +2128,7 @@ function stepsSplit(total,p){
  * them), so these are set here.
  */
 const GOAL_SPORTS=[['Ride','Cycling'],['Run','Running'],['Walk','Walking']];
-const GOAL_START={Ride:5000,Run:1000};
+const GOAL_START={Ride:5000,Run:1000,Walk:750};
 const goalGroup=a=>isCycling(a)?'Ride':typeGroup(a.type);
 function yearMiles(acts){const out={};(acts||[]).forEach(a=>{const y=a.date.slice(0,4),g=goalGroup(a);(out[y]=out[y]||{})[g]=(out[y][g]||0)+(a.dist_mi||0);});return out;}
 /* The next step on the line through the last three finished years, never less than last year

@@ -2728,6 +2728,8 @@ async function main() {
       });
       await check('targets show with the key, and a changed one is kept', async () => {
         assert(state.goal, 'the targets are not on the Summary tab');
+        const start = await page.evaluate(() => ['Ride', 'Run', 'Walk'].map((k) => goalsFor(todayISO().slice(0, 4))[k]).join());
+        assert(start === '5000,1000,750', `the targets start at ${start}`);
         await page.evaluate(() => { setTab('summary'); editGoals(true); document.querySelector('#goalForm [name=Ride]').value = '4200'; document.getElementById('goalForm').requestSubmit(); });
         await page.evaluate(() => _notesLine);
         const y = String(new Date().getFullYear());

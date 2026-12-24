@@ -2271,7 +2271,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=5de6bfad"></script>
+<script src="calc.js?v=a894ac05"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -6757,8 +6757,7 @@ function goalsFor(y){
   const g=NOTES&&NOTES.goals||{},own=g[y];
   if(own)return{...own,own:true};
   const before=Object.keys(g).filter(k=>k<y).sort().pop(),last=before?g[before]:GOAL_START;
-  const w=suggestTarget(once('years',()=>yearMiles(ALL_DATA)),'Walk',+y);
-  return{...(last.Ride?{Ride:last.Ride}:{}),...(last.Run?{Run:last.Run}:{}),...(w?{Walk:w}:{}),suggested:!!w};
+  return{...last};
 }
 function renderGoals(){
   const card=document.getElementById('goalCard');if(!card)return;
@@ -6783,7 +6782,9 @@ function renderGoals(){
       const near=Math.abs(s.ahead)<s.target/100;
       say=`${n(s.togo)} ${u} to go in ${s.left} day${s.left===1?'':'s'}`+(s.left>13?`, or ${n(s.perWeek)} a week. `:'. ')+(near?'Right on an even pace.':`${n(Math.abs(s.ahead))} ${u} ${s.ahead>0?'ahead of':'behind'} an even pace.`)+(s.left>13&&s.yearEnd?` At this rate the year ends on ${n(s.yearEnd)}.`:'');
     }
-    if(k==='Walk'&&goals.suggested)say+=` This target is a suggestion: ${[3,2,1].map(i=>String(+y-i)).filter(p=>miles[p]&&miles[p].Walk).map(p=>`${n(miles[p].Walk)} in ${p}`).join(', ')}, carried on.`;
+    // Next year's walking target is worth a second look if you have already outwalked it.
+    const next=k==='Walk'&&y>now&&!goals.own?suggestTarget(miles,'Walk',+y):null;
+    if(next>s.target)say+=` Carrying on the last three years would be ${n(next)}.`;
     return`<div class="goal-row"><div class="goal-name"><i style="background:${col}"></i>${label}</div><div class="goal-fig"><strong>${n(s.done)}</strong> of ${n(s.target)} ${u}</div>
       <div class="goal-bar" role="img" aria-label="${escapeAttr(`${Math.floor(s.share*100)}% of the target`)}"><i style="width:${pct(s.share*100)};background:${col}"></i>${y===now&&s.left?`<b style="left:${pct(s.should/s.target*100)}"></b>`:''}</div>
       <div class="goal-say">${say}</div></div>`;
