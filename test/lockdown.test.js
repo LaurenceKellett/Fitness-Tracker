@@ -55,6 +55,9 @@ const GATED = [
   ['GET', '/zwift-routes?refresh=true'],
   ['PATCH', '/zwift-routes/abc123', { status: 'Complete' }],
   ['PUT', '/prefs', { prefs: { layout: {} }, updatedAt: 5 }],
+  ['GET', '/notes'],
+  ['PUT', '/notes', { notes: { events: [] }, base: 0 }],
+  ['POST', '/calendar-around', { ranges: [{ from: '2026-01-01', to: '2026-01-07' }] }],
 ];
 
 describe('routes that need the admin key', () => {

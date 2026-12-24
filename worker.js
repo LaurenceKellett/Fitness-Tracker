@@ -13,6 +13,8 @@
 //   GET /zwift-routes?refresh=true → forces a fresh pull from Notion
 //   PATCH /zwift-routes/{pageId} → updates Status/Planned Ride/Date completed/Time on one route,
 //                             and moves its Google Calendar event to match (calendar.js)
+//   GET /notes         → life events, targets and data-check answers (admin key), PUT saves
+//   POST /calendar-around → what the diary says near given days (admin key), titles only
 //   GET /calendar-sync → reconciles planned rides with Google Calendar now (also runs
 //                             every 15 minutes; see CAL_CRON)
 //   GET /health → the owner's daily Garmin numbers (sleep, HRV, resting HR, steps…),
@@ -27,7 +29,8 @@
 // full Strava pull on the first visit after the 24h TTL lapses.
 // =============================================================================
 
-import { syncCalendar, syncCalendarRoute, calendarConfigured, calNotionDate, CAL_DEFAULT_TZ } from './calendar.js';
+import calc from './calc.js';
+import { syncCalendar, syncCalendarRoute, calendarConfigured, calNotionDate, diaryAround, CAL_DEFAULT_TZ } from './calendar.js';
 import { refreshGarmin, readGarmin, garminConfigured } from './garmin.js';
 import { buildWeekly, weekFor, maybeSendWeekly, sendWeekly, weeklyStatus } from './weekly.js';
 import { forgetEndpoints } from './jmap.js';
@@ -309,6 +312,10 @@ async function route(request, env, ctx) {
     case '/prefs':
       if (request.method === 'PUT') { const no = await admin(); if (no) return no; }
       return handlePrefs(request, env);
+    // What the owner says about their own training: life events, targets, and what the data
+    // check has been told is right. Private in both directions, unlike /prefs.
+    case '/notes':              return (await admin()) || handleNotes(request, env);
+    case '/calendar-around':    return (await admin()) || handleCalendarAround(request, env);
     case '/refresh-status':     return handleRefreshStatus(env);
     // Is this key good? The Settings pane asks before it keeps one. Open to ask, and it
     // only ever names the key that was just offered, never any other.
@@ -1030,6 +1037,55 @@ const ZWIFT_STATUS_VALUES = ['Not started', 'Blocked', 'Planned', 'Complete'];
  */
 const PREFS_KEY = 'prefs_v1';
 const PREFS_MAX = 64 * 1024;
+
+/* ── NOTES ──
+ * One record, read and written only with an admin key: { events, goals, seen, updatedAt }.
+ * A write says which copy it was made from (`base`). If another device has written since,
+ * it is refused with the newer copy, and the page puts its change on top of that and tries
+ * again, so an event added on the phone never disappears under one added on the laptop.
+ * cleanNotes (calc.js) decides what may be kept.
+ */
+const NOTES_KEY = 'notes_v1';
+const NOTES_MAX = 200000;
+async function handleNotes(request, env) {
+  const headers = { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, private' };
+  const say = (status, body) => new Response(JSON.stringify(body), { status, headers });
+  if (!env.CACHE) return say(500, { error: true, message: 'KV namespace not bound' });
+  let now = { events: [], goals: {}, seen: {}, updatedAt: 0 };
+  let raw;
+  // A failed read is not an empty record: answering with nothing would invite a write over the top.
+  try { raw = await env.CACHE.get(NOTES_KEY); } catch (err) { return say(503, { error: true, message: 'Your notes could not be read just now' }); }
+  if (raw) { try { now = JSON.parse(raw); } catch (err) { return say(500, { error: true, message: 'The stored notes cannot be read' }); } }
+  if (request.method === 'GET') return say(200, now);
+  if (request.method !== 'PUT') return say(405, { error: true, message: 'GET or PUT' });
+  let body;
+  try { body = await request.json(); } catch (err) { return say(400, { error: true, message: 'Body must be JSON' }); }
+  if (!body || typeof body !== 'object' || !body.notes || typeof body.notes !== 'object') return say(400, { error: true, message: 'Expected { notes, base }' });
+  // KV can answer with a copy up to a minute old. A page that built on a newer one than this
+  // read shows is right, and refusing it would undo its last change.
+  const base = Number(body.base) || 0, held = Number(now.updatedAt) || 0;
+  if (base < held) return say(409, now);
+  const next = { ...calc.cleanNotes(body.notes), updatedAt: Math.max(Date.now(), base + 1) };
+  const record = JSON.stringify(next);
+  if (record.length > NOTES_MAX) return say(413, { error: true, message: 'Too much to keep' });
+  try { await env.CACHE.put(NOTES_KEY, record); } catch (err) { return say(503, { error: true, message: 'Could not be saved just now: ' + err.message }); }
+  return say(200, next);
+}
+
+// The diary around a few stretches of days, for naming a dip in training. Titles and dates
+// only, from the owner's main calendar, and never stored.
+async function handleCalendarAround(request, env) {
+  const headers = { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, private' };
+  const say = (status, body) => new Response(JSON.stringify(body), { status, headers });
+  if (!calendarConfigured(env)) return say(200, { configured: false, found: [] });
+  if (request.method !== 'POST') return say(405, { error: true, message: 'POST { ranges: [{ from, to }] }' });
+  let body;
+  try { body = await request.json(); } catch (err) { return say(400, { error: true, message: 'Body must be JSON' }); }
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const ranges = (Array.isArray(body && body.ranges) ? body.ranges : []).filter(r => r && day.test(r.from) && day.test(r.to) && r.to >= r.from).slice(0, 12);
+  try { return say(200, { configured: true, found: await diaryAround(env, ranges) }); }
+  catch (err) { return say(502, { error: true, message: err.message }); }
+}
 
 async function handlePrefs(request, env) {
   const headers = { ...CORS, 'Content-Type': 'application/json' };

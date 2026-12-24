@@ -8,8 +8,8 @@
  *
  * WHICH EVENT IS WHOSE. Every event this writes carries two private extended
  * properties, zwiftSync=1 and zwiftRouteId=<Notion page id>. Nothing else is stored:
- * no table of event ids to lose or drift, and the main calendar's other events are
- * never read for anything but that tag.
+ * no table of event ids to lose or drift, and the sync never looks at the calendar's
+ * other events. diaryAround, further down, is the one thing that does.
  *
  * WHO WINS. When the two sides disagree, the one changed last does. Notion keeps
  * last_edited_time to the minute, so Google wins only when its event changed more
@@ -24,7 +24,7 @@
  */
 import calc from './calc.js';
 
-const { zwiftFit, zwiftPredictSec } = calc;
+const { zwiftFit, zwiftPredictSec, diaryGuesses, dayOn } = calc;
 
 export const CAL_TAG = 'zwiftSync';
 export const CAL_ROUTE = 'zwiftRouteId';
@@ -233,6 +233,25 @@ async function listTaggedEvents(token, routeId) {
     out.push(...(json.items || []));
     page = json.nextPageToken || '';
   } while (page);
+  return out;
+}
+
+/* ── What else was going on ──
+ * The one place that reads events this app did not write, and only for a caller with the
+ * admin key: the main calendar, three days either side of each stretch, for the title and
+ * the dates. Nothing is kept. diaryGuesses (calc.js) picks which could be the reason. */
+export async function diaryAround(env, ranges) {
+  if (!ranges.length) return [];
+  const token = await googleToken(env), out = [];
+  for (const { from, to } of ranges) {
+    const q = new URLSearchParams({
+      singleEvents: 'true', orderBy: 'startTime', maxResults: '250',
+      timeMin: dayOn(from, -3) + 'T00:00:00Z', timeMax: dayOn(to, 4) + 'T00:00:00Z',
+      fields: 'items(summary,start,end,status,recurringEventId,eventType,extendedProperties/private)',
+    });
+    const json = await gcal(token, '?' + q.toString());
+    out.push({ from, to, events: diaryGuesses((json && json.items) || [], from, to) });
+  }
   return out;
 }
 

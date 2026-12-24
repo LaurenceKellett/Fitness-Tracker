@@ -1152,7 +1152,8 @@ function readingFaults(g){
     (r.splits||[]).forEach((t,i)=>{if(t>0&&t<SPLIT_LEAST[i])out.push({k:'split',i,what:'Fastest '+SPLIT_NAMES[i],says:fmtPRTime(t)});});
   }
   (g&&g.pc||[]).forEach((w,i)=>{if(w>PC_MOST[i])out.push({k:'power',i,what:'Best '+pcLabel(PC_SECS[i])+' of power',says:Math.round(w)+' W'});});
-  return out;
+  // What you have said is right after all (the data check) is no longer a fault.
+  return g&&g.right?out.filter(f=>!g.right.includes(f.k)):out;
 }
 // A run's form with what was never measured, and what cannot be right, taken out.
 function runForm(g){
@@ -1879,6 +1880,402 @@ function regularRoutes(acts,opts){
   return{routes,total,covered:routes.reduce((s,r)=>s+r.n,0)};
 }
 
+/* ── WHAT GARMIN AND STRAVA SAY TOGETHER ──
+ * Everything below takes Strava's activities, `byAct` (Strava id to Garmin record, from
+ * garminMatch) and, where it needs one, the highest heart rate the zones hang from.
+ */
+function dayOn(iso,n){const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+// Days from one to the other: 0 for the same day (daysBetween counts both ends).
+const gapDays=(a,b)=>daysBetween(a,b)-1;
+const isFootRun=a=>typeGroup(a.type)==='Run';
+const isCycling=a=>{const g=typeGroup(a.type);return g==='Ride'||g==='Virtual';};
+
+/* Garmin works its load out on the watch, so a ride that never went through one (most of
+ * Zwift) has none and the week looks lighter than it was. The same person's effort (time and
+ * heart rate) is known for both kinds, so the ratio of load to effort on the activities that
+ * have both turns one into the other. By sport, because the two do not scale alike; `miss` is
+ * how far out the estimate typically is on activities where the answer is known. */
+const LOAD_LEAST=20;
+function loadModel(acts,byAct,max){
+  const by={},all=[];
+  (acts||[]).forEach(a=>{const g=byAct&&byAct[String(a.id)],e=effortOf(a,max);
+    if(g&&g.load>0&&e>0){const k=typeGroup(a.type),r=g.load/e;(by[k]=by[k]||[]).push(r);all.push(r);}});
+  if(all.length<LOAD_LEAST)return null;
+  const rate={},enough=k=>by[k]&&by[k].length>=LOAD_LEAST;
+  const of=k=>rate[k]||(rate[k]=medianOf(enough(k)?by[k]:k==='Virtual'&&enough('Ride')?by.Ride:all));
+  const off=Object.keys(by).flatMap(k=>by[k].map(r=>Math.abs(of(k)/r-1)));
+  return{n:all.length,of,miss:medianOf(off)};
+}
+/* Load a day: what Garmin counted, and what it would have for the rest. An activity is left
+ * alone when Garmin holds load for something under way at the same time, whatever the two
+ * services call it, so nothing is counted twice. */
+function loadDays(acts,byAct,garminActs,max){
+  const model=loadModel(acts,byAct,max),out={},busy={};
+  const at=(d,t)=>Date.parse(d+'T'+(t||'12:00').slice(0,5)+':00Z')/60000;
+  Object.values(garminActs||{}).forEach(g=>{
+    if(!g||!(g.load>0)||!g.start)return;const d=g.start.slice(0,10),s=at(d,g.start.slice(11,16));
+    (out[d]=out[d]||{known:0,est:0}).known+=g.load;(busy[d]=busy[d]||[]).push([s,s+(g.dur||0)/60]);
+  });
+  let missed=0;
+  if(model)(acts||[]).forEach(a=>{
+    const g=byAct&&byAct[String(a.id)];if(g&&g.load>0)return;
+    const e=effortOf(a,max);if(!e)return;
+    const s=at(a.date,a.time),f=s+a.mt/60;
+    if((busy[a.date]||[]).some(([x,y])=>Math.min(f,y)-Math.max(s,x)>.5*Math.min(f-s,y-x)))return;
+    (out[a.date]=out[a.date]||{known:0,est:0}).est+=e*model.of(typeGroup(a.type));missed++;
+  });
+  return{days:out,model,missed};
+}
+
+/* ── WORTH A LOOK ──
+ * What the data check lists. Each item has a key, so one you have said is right stays gone.
+ */
+const RACE_WORDS=/\b(marathon|triathlon|duathlon|aquathlon|race|parkrun|time trial|ultra|ironman|fun run|championships?)\b/i;
+const RACE_NOT=/\b(training|recce|recovery|before|after|watch\w*|prep|warm|cool|shakeout|support\w*|spectat\w*|practice|pace)\b/i;
+// Strava can only mark runs and rides as races, so a swim is never suggested.
+function likelyRaces(acts){
+  return(acts||[]).filter(a=>/^(Run|TrailRun|Ride)$/.test(a.type)&&!isRace(a)&&RACE_WORDS.test(a.name||'')&&!RACE_NOT.test(a.name||''));
+}
+/* The same outing saved twice: started within two minutes of each other and running
+ * together for most of the shorter one. A walk to the pool overlaps the swim too, but
+ * starts half an hour before it. */
+function savedTwice(acts){
+  const by={},out=[],min=a=>+a.time.slice(0,2)*60+ +a.time.slice(3,5);
+  (acts||[]).forEach(a=>{if(a.time&&a.mt>0)(by[a.date]=by[a.date]||[]).push(a);});
+  Object.values(by).forEach(l=>{
+    for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){
+      const[x,y]=min(l[i])<=min(l[j])?[l[i],l[j]]:[l[j],l[i]],gap=min(y)-min(x);if(gap>2)continue;
+      const long=a=>(a.et||a.mt)/60,both=Math.min(min(x)+long(x),min(y)+long(y))-min(y);
+      if(both>.5*Math.min(long(x),long(y)))out.push([x,y]);
+    }});
+  return out;
+}
+// Miles an hour no average gets to: the watch left running in the car, or the wrong sport.
+const SPEED_MOST={Walk:5.5,Run:13,Ride:35,Virtual:35};
+function tooQuick(acts){
+  return(acts||[]).filter(a=>{const m=SPEED_MOST[typeGroup(a.type)];return m&&a.dist_mi>=.5&&a.mt>120&&a.dist_mi/(a.mt/3600)>m;});
+}
+/* Garmin's lactate threshold against zone 4, the one Strava calls threshold: 80 to 90% of
+ * the highest heart rate here. Said when it falls outside, or has moved by four beats in six
+ * months. `lt` is monthlyLatest(). */
+function thresholdCheck(lt,max){
+  const last=(lt||[])[lt?lt.length-1:0];if(!last||!(max>0))return null;
+  const lo=Math.round(max*.8),hi=Math.round(max*.9),half=dayOn(last.month+'-01',-182).slice(0,7);
+  const then=[...lt].reverse().find(x=>x.month<=half)||null,moved=then?last.value-then.value:0;
+  const outside=last.value<lo||last.value>hi;
+  return outside||Math.abs(moved)>=4?{value:Math.round(last.value),month:last.month,lo,hi,outside,then,moved:Math.round(moved)}:null;
+}
+function dataChecks({acts,garmin,byAct,max,seen}){
+  const out=[],done=seen||{},add=x=>{if(!done[x.key])out.push(x);};
+  const twin={};Object.entries(byAct||{}).forEach(([sid,g])=>{twin[g.start+'|'+g.type]=sid;});
+  oddReadings(garmin).forEach(f=>{const sid=twin[f.start+'|'+f.type];
+    add({kind:'reading',key:`odd:${f.id}:${f.k}${f.i==null?'':':'+f.i}`,date:f.start.slice(0,10),id:sid,gid:f.id,what:f.what,says:f.says,why:f.why});});
+  tooQuick(acts).forEach(a=>add({kind:'speed',key:'fast:'+a.id,date:a.date,id:String(a.id),mph:a.dist_mi/(a.mt/3600)}));
+  savedTwice(acts).forEach(([x,y])=>add({kind:'twice',key:`two:${x.id}:${y.id}`,date:x.date,id:String(y.id),other:String(x.id)}));
+  likelyRaces(acts).forEach(a=>add({kind:'race',key:'race:'+a.id,date:a.date,id:String(a.id)}));
+  const z=garmin?thresholdCheck(fitnessSeries(garmin).lt,max):null;
+  if(z)add({kind:'zones',key:'zones:'+z.value,date:z.month+'-01',...z});
+  return out.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+}
+
+/* ── SHOES AND FORM ──
+ * Ground contact or stride for each pair at the same pace. Raw averages mostly say which
+ * shoes do the fast days: pace moves both figures far more than any shoe does.
+ */
+const FORM_LEAST=8;
+const formRows=(acts,byAct,k)=>(acts||[]).map(a=>{
+  if(!isFootRun(a)||!(a.dist_mi>=1)||!(a.mt>0))return null;
+  const g=byAct[String(a.id)],v=g?runForm(g)[k]:null,s=mPerMin(a);
+  return v&&s>115&&s<322?{a,v,s}:null;}).filter(Boolean);
+function shoeForm(acts,byAct,k){
+  const by={};formRows(acts,byAct,k).forEach(r=>{if(r.a.gear)(by[r.a.gear]=by[r.a.gear]||[]).push(r);});
+  const names=Object.keys(by).filter(n=>by[n].length>=FORM_LEAST);
+  if(names.length<2)return null;
+  const rows=names.flatMap(n=>by[n]),at=medianOf(rows.map(r=>r.s));
+  const X=rows.map(r=>[...names.map(n=>n===r.a.gear?1:0),r.s-at]),fit=leastSquares(X,rows.map(r=>r.v));
+  if(!fit)return null;
+  const sd=Math.sqrt(fit.res.reduce((s,v)=>s+v*v,0)/Math.max(1,rows.length-names.length-1));
+  return{k,pace:1609.344/at*60,n:rows.length,rows:names.map((name,i)=>{
+    const e=1.96*sd*Math.sqrt(fit.inv[i][i]);
+    return{name,n:by[name].length,v:fit.b[i],lo:fit.b[i]-e,hi:fit.b[i]+e,raw:by[name].reduce((s,r)=>s+r.v,0)/by[name].length,last:by[name].reduce((m,r)=>r.a.date>m?r.a.date:m,'')};
+  }).sort((a,b)=>a.v-b.v)};
+}
+
+/* ── TIRED LEGS ──
+ * Runs the day after a hard ride against runs after a day with neither a run nor a ride, at
+ * the same pace. Hard is the top quarter of your own days on the bike. Year is held level as
+ * well, or a year with more of both would answer for the riding.
+ */
+const TIRED_LEAST=10;
+const TIRED_ROWS=[['gct','Ground contact'],['stride','Stride'],['cad','Cadence'],['vr','Vertical ratio'],['hr','Heart rate']];
+function tiredLegs(acts,byAct,max){
+  const ride={},ran={};
+  (acts||[]).forEach(a=>{const e=effortOf(a,max)||(a.mt||0)/60;if(isCycling(a))ride[a.date]=(ride[a.date]||0)+e;else if(isFootRun(a))ran[a.date]=1;});
+  const days=Object.values(ride).sort((a,b)=>a-b);if(days.length<20)return null;
+  const hard=days[Math.floor(days.length*.75)];
+  const side=a=>{const y=dayOn(a.date,-1);return ride[y]>=hard?1:!ride[y]&&!ran[y]?0:null;};
+  const out=TIRED_ROWS.map(([k,name])=>{
+    const rows=(k==='hr'?(acts||[]).filter(a=>isFootRun(a)&&a.dist_mi>=1&&a.hr>90&&mPerMin(a)>115&&mPerMin(a)<322).map(a=>({a,v:a.hr,s:mPerMin(a)})):formRows(acts,byAct||{},k))
+      .map(r=>({...r,t:side(r.a)})).filter(r=>r.t!=null);
+    const n=[rows.filter(r=>!r.t).length,rows.filter(r=>r.t).length];
+    if(Math.min(...n)<TIRED_LEAST)return null;
+    const at=medianOf(rows.map(r=>r.s)),years=[...new Set(rows.map(r=>r.a.date.slice(0,4)))].sort().slice(1);
+    const share=years.map(y=>rows.filter(r=>r.a.date.slice(0,4)===y).length/rows.length);
+    const X=rows.map(r=>[1,r.t,r.s-at,...years.map((y,i)=>(r.a.date.slice(0,4)===y?1:0)-share[i])]),fit=leastSquares(X,rows.map(r=>r.v));
+    if(!fit)return null;
+    const e=1.96*clusteredSe(X,fit,rows.map(r=>r.a.date.slice(0,7)),1),d=fit.b[1];
+    return{k,name,n,fresh:fit.b[0],tired:fit.b[0]+d,d,lo:d-e,hi:d+e,real:d-e>0||d+e<0,pace:1609.344/at*60};
+  }).filter(Boolean);
+  return out.length?{hard,rows:out}:null;
+}
+
+/* ── EASY DAYS THAT WERE NOT ──
+ * Runs you called easy (3 or less out of 10) against the heart rate easy running stays
+ * under: 89% of Garmin's threshold, or 80% of the highest heart rate without one.
+ */
+const EASY_RPE=3;
+function easyRuns(acts,byAct,lt,max){
+  const top=Math.round(lt>0?lt*.89:max>0?max*.8:0);if(!top)return null;
+  const runs=(acts||[]).map(a=>{const g=byAct&&byAct[String(a.id)],hr=a.hr||g&&g.hr;
+    return isFootRun(a)&&g&&g.rpe>0&&g.rpe<=EASY_RPE&&hr>60&&a.mt>=600?{a,hr,rpe:g.rpe,over:hr>top}:null;}).filter(Boolean);
+  return{top,from:lt>0?'threshold':'highest',runs,over:runs.filter(r=>r.over)};
+}
+
+/* ── HOW LONG YOU TAKE TO RECOVER ──
+ * Every big day (the top tenth of your training days by effort) lined up on the day, with
+ * overnight HRV and resting heart rate as a share of what they were over the four weeks
+ * before. Another big day ends the count, or a stage trip would look like one long recovery.
+ */
+const RECOVER_DAYS=7,RECOVER_LEAST=6;
+function recoveryTime(days,acts,max,from,to){
+  const eff={};(acts||[]).forEach(a=>{const e=effortOf(a,max);if(e)eff[a.date]=(eff[a.date]||0)+e;});
+  const sorted=Object.values(eff).sort((a,b)=>a-b);if(sorted.length<40)return null;
+  const big=sorted[Math.floor(sorted.length*.9)];
+  const starts=Object.keys(eff).filter(d=>eff[d]>=big&&(!from||d>=from)&&(!to||d<=to)).sort();
+  const one=k=>{
+    const lag=Array.from({length:RECOVER_DAYS+1},()=>[]);let used=0;
+    starts.forEach(d=>{
+      const before=[];for(let i=1;i<=28;i++){const r=days[dayOn(d,-i)];if(r&&r[k]>0)before.push(r[k]);}
+      if(before.length<10)return;
+      const base=medianOf(before);let any=false;
+      for(let i=0;i<=RECOVER_DAYS;i++){
+        if(i>1&&eff[dayOn(d,i-1)]>=big)break;
+        const r=days[dayOn(d,i)];if(r&&r[k]>0){lag[i].push((r[k]/base-1)*100);if(i)any=true;}
+      }
+      if(any)used++;
+    });
+    if(used<RECOVER_LEAST)return null;
+    const pts=lag.map((xs,i)=>{if(xs.length<RECOVER_LEAST)return{day:i,n:xs.length,v:null};const sd=sdOf(xs);return{day:i,n:xs.length,v:avgOf(xs),e:1.96*sd/Math.sqrt(xs.length)};});
+    // Worse is lower for HRV and higher for resting heart rate. Settled is three quarters of the way back.
+    const sign=k==='hrv'?-1:1,after=pts.slice(1,4).filter(p=>p.v!=null);if(!after.length)return null;
+    const worst=after.reduce((b,p)=>p.v*sign>b.v*sign?p:b),hit=worst.v*sign-worst.e>0;
+    const back=hit?pts.find(p=>p.day>worst.day&&p.v!=null&&p.v*sign<=worst.v*sign*.25):null;
+    return{pts,n:used,worst,hit,settled:hit?(back?back.day:null):0};
+  };
+  const hrv=one('hrv'),rhr=one('rhr');
+  return hrv||rhr?{big,events:starts.length,hrv,rhr}:null;
+}
+
+/* ── MARATHON BUILDS ──
+ * The sixteen weeks before a marathon, counted back from the start line, against another
+ * block of the same length. `upto` is the last day to count, so a build still going on is
+ * held to the same point of the one before.
+ */
+const BUILD_WEEKS=16;
+function marathonsIn(acts){
+  return(acts||[]).filter(a=>isFootRun(a)&&a.dist_mi>=25.8&&a.dist_mi<=27.5&&a.mt>0)
+    .map(a=>({id:String(a.id),date:a.date,name:a.name||'Marathon',sec:a.pr_mar||a.mt})).sort((a,b)=>a.date<b.date?1:-1);
+}
+function buildBlock(acts,days,end,upto){
+  const from=dayOn(end,-7*BUILD_WEEKS),weeks=Array.from({length:BUILD_WEEKS},(_,i)=>({from:dayOn(from,7*i),run:0,runs:0,long:0,ride:0}));
+  const last=upto&&upto<dayOn(end,-1)?upto:dayOn(end,-1),ix=d=>Math.floor(gapDays(from,d)/7);
+  (acts||[]).forEach(a=>{
+    if(a.date<from||a.date>last)return;const w=weeks[ix(a.date)];if(!w)return;
+    if(isFootRun(a)){w.run+=a.dist_mi||0;w.runs++;w.long=Math.max(w.long,a.dist_mi||0);}
+    else if(isCycling(a))w.ride+=(a.mt||0)/3600;
+  });
+  const span=Math.min(BUILD_WEEKS*7,gapDays(from,last)+1),done=span/7,got={};
+  Object.keys(days||{}).forEach(d=>{if(d<from||d>last)return;const r=days[d];
+    [['sleep',r.sleepSec],['score',r.sleepScore],['rhr',r.rhr],['hrv',r.hrv]].forEach(([k,v])=>{if(v>0)(got[k]=got[k]||[]).push(v);});});
+  const sum=f=>weeks.reduce((s,w)=>s+f(w),0);
+  weeks.forEach((w,i)=>{w.on=i<Math.ceil(done);w.part=i===Math.ceil(done)-1&&done%1>0;});
+  return{from,to:last,end,weeks,done,run:sum(w=>w.run)/done,runs:sum(w=>w.runs)/done,ride:sum(w=>w.ride)/done,long:Math.max(...weeks.map(w=>w.long)),
+    ...Object.fromEntries(['sleep','score','rhr','hrv'].map(k=>[k,got[k]&&got[k].length>=14?avgOf(got[k]):null]))};
+}
+
+/* ── STEPS OUTSIDE WORKOUTS ──
+ * Steps taken in runs and recorded walks, worked out from cadence (Strava counts one leg on
+ * foot), so what is left of the day's total is ordinary moving about. An outing without a
+ * cadence uses your own usual steps to the mile for that sport.
+ */
+function stepsParts(acts,byAct){
+  const foot=(acts||[]).filter(a=>['Run','Walk'].includes(typeGroup(a.type))&&a.mt>0),rate={};
+  const own=a=>{const g=byAct&&byAct[String(a.id)],c=a.cad>30?(a.cad<130?a.cad*2:a.cad):g&&g.run&&g.run.cad>60?g.run.cad:0;return c>60&&c<240?c*a.mt/60:null;};
+  foot.forEach(a=>{const s=own(a);if(s&&a.dist_mi>.3)(rate[typeGroup(a.type)]=rate[typeGroup(a.type)]||[]).push(s/a.dist_mi);});
+  const per={Run:rate.Run?medianOf(rate.Run):1500,Walk:rate.Walk?medianOf(rate.Walk):2100},out={};
+  foot.forEach(a=>{const g=typeGroup(a.type),s=own(a)||(a.dist_mi||0)*per[g],d=out[a.date]=out[a.date]||{run:0,walk:0};d[g==='Run'?'run':'walk']+=s;});
+  return out;
+}
+// A day's total split three ways. The parts are estimates, so they never add to more than it.
+function stepsSplit(total,p){
+  if(!(total>=0))return null;
+  const run=Math.min(total,p?p.run:0),walk=Math.min(total-run,p?p.walk:0);
+  return{run,walk,rest:total-run-walk};
+}
+
+/* ── TARGETS ──
+ * Miles for a calendar year. Strava keeps its own goals to itself (there is no way to read
+ * them), so these are set here.
+ */
+const GOAL_SPORTS=[['Ride','Cycling'],['Run','Running'],['Walk','Walking']];
+const GOAL_START={Ride:5000,Run:1000};
+const goalGroup=a=>isCycling(a)?'Ride':typeGroup(a.type);
+function yearMiles(acts){const out={};(acts||[]).forEach(a=>{const y=a.date.slice(0,4),g=goalGroup(a);(out[y]=out[y]||{})[g]=(out[y][g]||0)+(a.dist_mi||0);});return out;}
+/* The next step on the line through the last three finished years, never less than last year
+ * and never more than 15% above it: a target you cannot reach is one you stop reading. */
+function suggestTarget(miles,sport,year){
+  const ys=[3,2,1].map(n=>String(year-n)),v=ys.map(y=>miles[y]&&miles[y][sport]||0);
+  if(!v[2])return null;
+  const slope=v[0]&&v[1]?(v[2]-v[0])/2:0,next=avgOf(v[0]&&v[1]?v:[v[2]])+2*slope;
+  return Math.max(50,Math.round(Math.min(v[2]*1.15,Math.max(v[2],next))/50)*50);
+}
+function targetState(done,target,year,today){
+  const n=daysInYear(+year),t=today||todayISO(),now=t.slice(0,4),gone=now>String(year)?n:now<String(year)?0:dayOfYear(t),left=n-gone;
+  const should=target*gone/n,togo=Math.max(0,target-done);
+  return{done,target,should,togo,left,share:target?done/target:0,met:done>=target,perWeek:left>0?togo/(left/7):null,ahead:done-should,yearEnd:gone>=30?done/gone*n:null};
+}
+
+/* ── WHAT WAS GOING ON ──
+ * Things you say happened (a holiday, an injury, a new bike), drawn on the charts over time,
+ * and the stretches of training that look as if something did.
+ */
+const EVENT_KINDS={holiday:['Holiday','beach_access'],health:['Ill or injured','healing'],race:['Race','flag'],kit:['New kit','directions_bike'],life:['Life','favorite'],other:['Something else','push_pin']};
+const isDay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&!isNaN(Date.parse(s+'T12:00:00Z'));
+// What may be kept: the Worker holds every write to this, whatever a page sends it.
+function cleanNotes(n){
+  const o=n&&typeof n==='object'?n:{},obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+  const events=(Array.isArray(o.events)?o.events:[]).filter(e=>e&&isDay(e.from)&&String(e.title||'').trim()).slice(-400).map(e=>({
+    id:String(e.id||e.from+':'+e.title).slice(0,60),from:e.from,to:isDay(e.to)&&e.to>=e.from?e.to:e.from,title:String(e.title).trim().slice(0,80),kind:EVENT_KINDS[e.kind]?e.kind:'other'}))
+    .sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);
+  const goals={};Object.entries(obj(o.goals)).forEach(([y,g])=>{if(!/^20\d\d$/.test(y))return;const r={};GOAL_SPORTS.forEach(([k])=>{const v=Math.round(+obj(g)[k]);if(v>0&&v<=50000)r[k]=v;});if(Object.keys(r).length)goals[y]=r;});
+  const seen={};Object.entries(obj(o.seen)).slice(-1000).forEach(([k,v])=>{if(k.length<=120&&+v>0)seen[k]=+v;});
+  return{events,goals,seen};
+}
+function bucketEnd(key,unit){
+  if(unit==='day')return key.slice(0,10);
+  if(unit==='week')return dayOn(key,6);
+  if(unit==='year')return key.slice(0,4)+'-12-31';
+  const y=+key.slice(0,4),m=+key.slice(5,7);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);
+}
+// The events that touch the stretch of time a point on a chart stands for.
+function eventsIn(events,key,unit){
+  const from=key.length===4?key+'-01-01':key.length===7?key+'-01':key,to=bucketEnd(from,unit);
+  return(events||[]).filter(e=>e.from<=to&&e.to>=from);
+}
+/* Weeks well under what was usual for you, holidays and injuries being the usual reasons.
+ * Walks are left out: most of them go on whatever happens. Usual is the middle of the twelve
+ * weeks before. */
+const DIP_SHARE=.4,DIP_LEAST=120;
+function trainingDips(acts,today){
+  const by={};let first=null;(acts||[]).forEach(a=>{if(typeGroup(a.type)==='Walk'||!a.date)return;by[a.date]=(by[a.date]||0)+(a.mt||0)/60;if(!first||a.date<first)first=a.date;});
+  if(!first)return[];
+  const weeks=[],end=weekStartISO(today||todayISO());
+  for(let w=weekStartISO(first);w<end;w=dayOn(w,7)){let s=0;for(let i=0;i<7;i++)s+=by[dayOn(w,i)]||0;weeks.push([w,s]);}
+  const out=[];let cur=null;
+  weeks.forEach(([w,s],i)=>{
+    if(i<8)return;
+    const usual=cur&&dayOn(cur.to,1)===w?cur.usual:medianOf(weeks.slice(Math.max(0,i-12),i).map(x=>x[1]));
+    if(!(usual>=DIP_LEAST&&s<usual*DIP_SHARE))return;
+    if(cur&&dayOn(cur.to,1)===w){cur.to=dayOn(w,6);cur.mins.push(s);}
+    else out.push(cur={from:w,to:dayOn(w,6),usual,mins:[s]});
+  });
+  // Named by the days with nothing in them, which is what a diary would call it.
+  return out.map(d=>{
+    let a=d.from,b=d.to;while(!by[dayOn(a,-1)]&&gapDays(dayOn(a,-1),d.from)<=6&&!by[a])a=dayOn(a,-1);
+    while(by[a]&&a<b)a=dayOn(a,1);while(!by[dayOn(b,1)]&&dayOn(b,1)<(today||todayISO())&&gapDays(d.to,dayOn(b,1))<=6&&!by[b])b=dayOn(b,1);while(by[b]&&b>a)b=dayOn(b,-1);
+    return{from:a,to:b,usual:d.usual,week:avgOf(d.mins)};});
+}
+/* When the usual week itself changed: eight weeks against the eight before, at least half as
+ * much again or a third less, taken where the change was sharpest. */
+function trainingShifts(acts,today){
+  const by={};let first=null;(acts||[]).forEach(a=>{if(typeGroup(a.type)==='Walk'||!a.date)return;const w=weekStartISO(a.date);by[w]=(by[w]||0)+(a.mt||0)/60;if(!first||w<first)first=w;});
+  if(!first)return[];
+  const ws=[],end=weekStartISO(today||todayISO());for(let w=first;w<end;w=dayOn(w,7))ws.push(w);
+  const min=l=>l.map(w=>by[w]||0),c=[];
+  for(let i=8;i+8<=ws.length;i++){
+    const was=min(ws.slice(i-8,i)),is=min(ws.slice(i,i+8)),a=medianOf(was),b=medianOf(is);
+    if(Math.max(a,b)<DIP_LEAST||Math.min(a,b)<30)continue;
+    // The middles say it changed; they read the same for weeks either side, so the averages say when.
+    const r=Math.log(b/a);if(r>=Math.log(1.5)||r<=Math.log(.67))c.push({i,from:ws[i],before:a,after:b,r,at:Math.abs(avgOf(is)-avgOf(was))});
+  }
+  const out=[];c.sort((x,y)=>y.at-x.at||x.i-y.i).forEach(x=>{if(!out.some(o=>Math.abs(o.i-x.i)<16))out.push(x);});
+  return out.sort((a,b)=>a.from<b.from?-1:1);
+}
+// The first outing on anything you went on to use at least ten times.
+function newKit(acts){
+  const by={};(acts||[]).forEach(a=>{if(!a.gear||/^(none|n\/a)$/i.test(a.gear))return;const g=by[a.gear]=by[a.gear]||{name:a.gear,first:a.date,n:0,bike:isCycling(a)};g.n++;if(a.date<g.first)g.first=a.date;});
+  const start=(acts||[]).reduce((m,a)=>!m||a.date<m?a.date:m,null);
+  return Object.values(by).filter(g=>g.n>=10&&gapDays(start,g.first)>30).sort((a,b)=>a.first<b.first?1:-1);
+}
+/* What to offer: never what an event already covers, nor what you have turned down. Bikes
+ * only among the kit, since shoes come round every few months. Newest first. */
+function eventIdeas(acts,events,seen,today){
+  const done=seen||{},hit=(from,to)=>(events||[]).some(e=>e.from<=to&&e.to>=from),out=[];
+  trainingDips(acts,today).forEach(d=>{if(!hit(d.from,d.to))out.push({key:'dip:'+d.from,type:'dip',from:d.from,to:d.to,usual:d.usual,week:d.week});});
+  trainingShifts(acts,today).forEach(s=>{if(!hit(dayOn(s.from,-7),dayOn(s.from,13))&&!out.some(o=>o.from<=dayOn(s.from,13)&&o.to>=dayOn(s.from,-7)))out.push({key:'shift:'+s.from,type:s.r>0?'up':'down',from:s.from,to:s.from,before:s.before,after:s.after});});
+  newKit(acts).filter(g=>g.bike).forEach(g=>{if(!(events||[]).some(e=>e.kind==='kit'&&e.title===g.name))out.push({key:'kit:'+g.name.slice(0,80),type:'kit',from:g.first,to:g.first,name:g.name,n:g.n});});
+  return out.filter(o=>!done[o.key]).sort((a,b)=>a.from<b.from?1:-1);
+}
+
+// What sort of thing a diary entry is, going by its name; you can change it.
+function eventKindOf(title,away){
+  const t=String(title||'');
+  if(/\b(marathon|triathlon|race|sportive|parkrun|10k|half)\b/i.test(t))return'race';
+  if(/\b(ill|sick|covid|flu|injur\w*|hospital|surgery|operation|physio|doctors?|a&e)\b/i.test(t))return'health';
+  return away?'holiday':'life';
+}
+/* What a diary says about a stretch of days, best guess first. Trips are what stop training
+ * most often, so days away outrank evenings; anything that comes round again (bins, birthdays,
+ * rehearsals) is not news. `items` are Google's own event objects. */
+const DIARY_AWAY=/✈|🛫|🛬|flight|airport|hotel|airbnb|hostel|check-?in|🏨|🛏|holiday|ferry|⛴|apartment|villa|camp(ing|site)/iu;
+const DIARY_BIG=/funeral|wedding|hospital|surgery|operation|doctor|a&e|physio|injur|\bill\b|sick|covid|baby|birth\b|due date|scan|moving|move house|christmas|race|marathon|triathlon|sportive/i;
+const DIARY_SKIP=/birthday|🎂|\bbin\b|payday|renew|insurance|haircut|✂|delivery|check-?out|🛎/iu;
+const tidyTitle=s=>String(s||'').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu,'').split(/\s+\|\s+|\n/)[0].replace(/\s+/g,' ').trim().slice(0,80);
+function diaryGuesses(items,from,to){
+  const out={};
+  (items||[]).forEach(e=>{
+    if(!e||e.status==='cancelled'||e.recurringEventId||e.eventType==='birthday'||e.extendedProperties&&e.extendedProperties.private&&e.extendedProperties.private.zwiftSync)return;
+    const raw=e.summary||'',title=tidyTitle(raw);if(!title||DIARY_SKIP.test(raw))return;
+    const all=!!(e.start&&e.start.date),s=all?e.start.date:e.start&&e.start.dateTime||'',f=all?e.end&&e.end.date:e.end&&e.end.dateTime||'';if(!s)return;
+    const a=s.slice(0,10),b=all?dayOn((f||s).slice(0,10),f&&f>s?-1:0):(f||s).slice(0,10);
+    const hours=all?(gapDays(a,b)+1)*24:Math.max(0,(Date.parse(f)-Date.parse(s))/3600000);
+    const inside=Math.max(0,gapDays(a>from?a:from,b<to?b:to)+1);
+    let score=(inside?0:-3)+Math.min(8,hours/12)+(DIARY_AWAY.test(raw)?4:0)+(DIARY_BIG.test(raw)?6:0)+(all?1:0);
+    if(hours<3&&!DIARY_AWAY.test(raw)&&!DIARY_BIG.test(raw))score-=2;
+    const o=out[title];if(o){o.score=Math.max(o.score,score)+.5;if(a<o.from)o.from=a;if(b>o.to)o.to=b;}else out[title]={title,from:a,to:b,score,away:DIARY_AWAY.test(raw)||hours>=20};
+  });
+  return Object.values(out).filter(o=>o.score>1).sort((x,y)=>y.score-x.score||(x.from<y.from?-1:1)).slice(0,6).map(({title,from:f,to:t,away})=>({title,from:f,to:t,away}));
+}
+
+/* ── TAKING IT WITH YOU ──
+ * An activity as the services gave it: Garmin's figures laid over Strava's come off, and so
+ * does anything the page only keeps for itself.
+ */
+function plainActivity(a){
+  const o={};Object.keys(a).forEach(k=>{if(k[0]!=='_'&&k!=='zMeasured')o[k]=a[k];});
+  if(a._zEst)[1,2,3,4,5].forEach((n,i)=>{o['z'+n]=a._zEst[i];});
+  if(a._hrFill)o.hr=null;
+  return o;
+}
+const CSV_COLS=[['Date',a=>a.date],['Time',a=>a.time],['Name',a=>a.name],['Sport',a=>a.sport||a.type],['Miles',a=>a.dist_mi],['Moving seconds',a=>a.mt],['Elapsed seconds',a=>a.et],
+  ['Feet climbed',a=>a.elv],['Average heart rate',a=>a.hr],['Highest heart rate',a=>a.max_hr],['Average watts',a=>a.pwr],['Cadence',a=>a.cad],['Calories',a=>a.cal],['Gear',a=>a.gear],
+  ['Race',a=>isRace(a)?'yes':''],['Commute',a=>a.commute?'yes':''],['Strava link',a=>a.id?'https://www.strava.com/activities/'+a.id:'']];
+function activitiesCsv(acts){
+  // A cell that opens with one of these is run as a formula by a spreadsheet; a name should not be.
+  const cell=v=>{if(v==null)return'';let t=String(v);if(typeof v==='string'&&/^[=+\-@\t]/.test(t))t="'"+t;return/[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+  return'\ufeff'+[CSV_COLS.map(c=>c[0]),...(acts||[]).map(plainActivity).map(a=>CSV_COLS.map(c=>c[1](a)))].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
+}
+
 /* ── TEST HOOKS ──
  * Browser-invisible: `module` is undefined in a classic script, so this whole
  * block is skipped there. In Node it exposes the functions plus a setter for the
@@ -1905,6 +2302,9 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
+    marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,suggestTarget,targetState,
+    EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,
     setScope(s){
       if(s.unit!==undefined)unit=s.unit;
       if(s.activeYear!==undefined)activeYear=s.activeYear;

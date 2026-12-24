@@ -40,6 +40,7 @@ The Worker holds all secrets and does all the heavy work. The Pages frontend is 
 | `manifest.webmanifest`, `icons/` | Web app manifest and icons, so it installs to a phone home screen |
 | `test/calc.test.js` | Vitest unit tests for `calc.js` |
 | `test/calendar.test.js` | Unit tests for the calendar sync's decisions, and the 15-minute cron end to end against a stubbed Google and Notion |
+| `test/together.test.js`, `test/notes.test.js` | Everything Garmin and Strava say together (load, shoes, recovery, builds, targets, dips, the backup), and the notes record and diary lookup through the Worker |
 | `test/garmin.test.js`, `test/weekly.test.js` | The Garmin reads against a stubbed Garmin, and the weekly email: what it says, when it goes (against a stubbed Fastmail), and that it needs the key |
 | `test/smoke.mjs` | Playwright smoke test — boots the real page against a stubbed Worker and drives every tab |
 | `.github/workflows/test.yml` | Runs both suites on every push |
@@ -240,13 +241,14 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 |-----|---------------|
 | Summary | Leads with the present tense — this calendar week's hours (Monday to today) against the same point in your last four weeks, with the rolling 7-day/28-day load chart beside it; then the same week in distance with its own rolling chart and a per-sport split of the week so far; a one-line read across load/year/sport; cumulative distance — or time, or activity count, switchable on the card — against the same day last year; consistency over the last 12 weeks; and a per-sport row. Career totals sit on one line at the bottom. Then activity breakdown, year-by-year table, location pills, top gear and recent activities (see below) |
 | Map | Route heatmap — all GPS routes rendered as semi-transparent polylines on a dark basemap, coloured by sport type — plus **route replay** and **Ground covered** (see below) |
-| Charts | Three sections. **Volume** — training load, cumulative against last year, monthly distance, rolling twelve months, activity mix, elevation. **Intensity** — heart-rate zones, effort, pace against distance, pace at the same heart rate, whether riding helps your running, power, cadence. **Habits** — regular routes, time of day, moving vs stopped, race day. Training load can count hours or effort |
+| Charts | Three sections. **Volume** — training load, cumulative against last year, monthly distance, rolling twelve months, activity mix, elevation. **Intensity** — heart-rate zones, effort, pace against distance, pace at the same heart rate, whether riding helps your running, power, cadence. **Habits** — regular routes, time of day, moving vs stopped, race day. Training load can count hours or effort. **Volume** ends with *What was going on* and, with the key, **Recovery**, **Performance** and **Running** follow; **Intensity** has the marathon-build comparison |
 | Heatmap | GitHub-style activity calendar, coloured by the sport you spent most time on each day, with every prior year listed beneath |
 | Records | A hero row of records that stand clear, then per-sport tables with a Standing column, then all-time totals (see below) |
 | Mex | Mex score — the ladder of whole-unit distance buckets, the first gap, which gaps are worth most, and the distance distribution the ladder reduces to a yes/no (see below) |
 | Eddington | Eddington number — the curve the figure comes from, what each of the next five steps actually costs in qualifying days, each year counted on its own, and a per-sport breakdown. Switchable between counting by day and by activity (see below) |
 | Social | One count of who you train with, the named partners as a table, and the solo-vs-company chart (see below). Anyone you have not been out with in the last six weeks — Occasional and Lapsed alike — is folded into one collapsed group at the foot of the table, so the people you actually train with are not pushed off the screen by a long tail. The group opens by itself when nobody is current, and remembers its state across re-renders |
 | Gear | Bike and shoe mileage, shelved by kind, with each pair's life drawn out and a wear bar held to the pairs you have already retired (see below) |
+| Data check | Readings, names and copies that look wrong. There only with the admin key, and only while there is something on it (see **Garmin and Strava together**) |
 | Activity Log | Searchable, sortable full activity table — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
 | Zwift Routes | Live two-way view of the "Zwift Routes" Notion database, grouped by map. Route catalog (name, map, distance, elevation, links) is read-only, managed in Notion; Status/Date completed/Time can be edited from the app and are written straight back to Notion |
 | Year in Review | Any year, or every year at once, as a set of cards: played as a story, or saved as Instagram pictures (see **Year in review**) |
@@ -396,6 +398,8 @@ This repository is public, so the Worker's address is public. **Reading is open*
 | `GET /zwift-routes?refresh=true` | **Needs the admin key.** Bypasses cache, re-fetches all routes from Notion |
 | `PATCH /zwift-routes/{pageId}` | **Needs the admin key.** Updates `status`/`planned_ride`/`date_completed`/`time` on one route, writes straight to Notion. `planned_ride` is a day or a day and start time (`2026-10-28T18:30`); the route's Google Calendar event follows |
 | `GET /health` | **Needs the admin key.** The owner's daily Garmin numbers, never cached; `?refresh=1` reads Garmin first. See **Recovery (Garmin)** |
+| `GET /notes`, `PUT /notes` | **Need the admin key.** What you have said about your training: `{ events, goals, seen, updatedAt }`. A write is `{ notes, base }`, where `base` is the `updatedAt` it was made from; if the record is newer, the answer is 409 with the newer copy. See **Notes** |
+| `POST /calendar-around` | **Needs the admin key.** `{ ranges: [{ from, to }] }`, twelve at most: names and dates of what your main Google calendar has around those days. Read only, never stored |
 | `GET /weekly/preview`, `GET /weekly/status`, `POST /weekly/send` | **Need the admin key.** The Tuesday email: see **Weekly email** |
 | `GET /calendar-sync` | **Needs the admin key.** Reconciles planned rides with Google Calendar now and answers with what it did (it also runs every 15 minutes). See **Google Calendar sync** |
 | `GET /whoami` | Open. Is the key in `X-Admin-Key` a good admin key? `{ level: 'admin', label: 'PHONE' }` or `{ level: 'none' }`. Names only the key it was just given, never another, and is never cached |
@@ -2037,8 +2041,76 @@ it, the stored days are kept and the chart says *"Garmin refused the GARMIN_API 
 probably expired"*. Make a new key in Garmin Connect and replace the `GARMIN_API` secret.
 
 **Not built yet**: sleep against riding efficiency (worth showing only past ~30 nights, and
-saying so if there is no link), recovery time after big efforts, and RPE against Training
-Effect (worth it only once RPE has been logged for a while).
+saying so if there is no link), and RPE against Training Effect (worth it only once RPE has
+been logged for a while).
+
+## Garmin and Strava together
+
+The sums are in `calc.js` under *What Garmin and Strava say together*, and need the admin key
+unless it says otherwise. Every one is worked out in the browser; nothing new is asked of
+either service.
+
+**Data check.** A tab that appears, with a count, only while something looks wrong, and goes
+when you leave it with nothing left. `dataChecks()` lists:
+
+| What | Rule |
+|---|---|
+| Readings no one could have done | The odd readings the Running cards already leave out |
+| Too quick to be true | An average over 5.5 mph for a walk, 13 for a run, 35 for a ride |
+| Saved twice | Two activities that started within two minutes and ran side by side |
+| Races not marked | A name that says race on a run or ride not marked as one |
+| Heart-rate zones | Garmin's lactate threshold falls outside zone 4 here, or has moved four beats in six months |
+
+Nothing is changed for you: a fix is made on Strava and arrives with the next full pull (three
+a day). An answer is kept in the notes as `seen[key]`: 1 is *leave it*, 2 is *this reading is
+right*, which puts a running-form reading back into the charts. The zones compared are this
+app's own, from your highest heart rate, because Strava's need a permission the app lacks.
+
+**Heart rate Strava does not have.** `applyGarminActivities()` fills an activity's average from
+its Garmin twin and marks it `_hrFill`; the activity says *from Garmin*. Effort needs a heart
+rate, so it reads higher on a device with the key than on one without. The fill is undone when
+the key goes, and never reaches the stored copy or the backup.
+
+**Load for what Garmin missed.** Garmin works load out on the watch, so a ride that never went
+through one has none. `loadModel()` takes the ratio of Garmin's load to this app's effort (time
+and heart rate) on every activity that has both, by sport, and `loadDays()` applies the middle
+one to the rest. The card draws it paler, and says how far out the estimate typically is on
+activities where the answer is known. No heart rate, no estimate.
+
+**The other cards**: shoes at the same pace, and the day after a hard ride against a rested day
+(regressions, so that pace and year are held level, with a 95% range); runs you rated 3 or less
+that went over 89% of threshold; HRV and resting heart rate for a week after your biggest days;
+steps outside runs and recorded walks (from cadence); and the last sixteen weeks against those
+before a marathon. That last one is open to all, apart from its sleep and heart-rate rows. Add
+your next marathon as a *Race* and it lines up with the start line.
+
+### Notes
+
+One KV record, `notes_v1`, no TTL, read and written only with the admin key and held in memory
+by the page: life events, yearly targets, and what the data check has been told. `cleanNotes()`
+decides what may be kept, on both sides. Changes show at once; taps in quick succession go in
+one write, since KV takes about one a second to a record. `base` stops two devices writing over
+each other, but KV can serve a copy up to a minute old, so changes made on two devices inside
+the same minute can still lose one.
+
+**Targets.** Strava has goals but no way to read them, so they are set on the Summary card:
+5,000 miles of cycling (Zwift included) and 1,000 of running until changed. Walking is
+suggested by `suggestTarget()`: the next step on the line through your last three full years,
+never under last year nor over 15% above it. A year without targets of its own takes the
+latest earlier one's. Next year's can be set from 1 December.
+
+**Events.** Shaded on the charts over time, with a mark to hover or tap for the name. Not on
+yearly views, where everything touches something. *Did something happen here?* offers weeks
+under 40% of usual (`trainingDips`), changes in the usual week (`trainingShifts`) and new bikes.
+With the calendar set up it also offers what the diary has within three days of each, trips
+first, repeating events and birthdays left out. Only the main calendar is read, only names and
+dates, only when the card is on screen, and nothing is kept until you add it.
+
+### Backup
+
+Settings, *Backup*, with the key: everything as JSON (activities as Strava gave them, gear,
+Zwift routes, Garmin days and activities, notes, layout) or the activities as a CSV. There is
+no way to load one back in. The JSON holds health data.
 
 ## Weekly email
 

@@ -499,6 +499,75 @@ a{color:inherit;text-decoration:none}
 .odd-what{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .odd-on{grid-row:2;font-size:12px;color:var(--text-muted)}
 .odd-mark{display:block;font-size:11px;font-weight:600;color:var(--warn)}
+/* The data check: one box per kind of thing, one row per thing, and what to do about it. */
+.tab-btn[hidden]{display:none}
+.tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;font-size:10px;font-weight:700;color:var(--warn);background:var(--warn-soft);border:1px solid var(--warn-border);font-variant-numeric:tabular-nums}
+.tab-count[hidden]{display:none}
+@media(max-width:640px){#tabbtn-check{position:relative}#tabbtn-check .tab-count{position:absolute;top:2px;left:calc(50% + 6px)}}
+.ck-box{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);margin-bottom:16px}
+.ck-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px;padding:16px 20px}
+.ck-head>div:first-child{flex:1 1 260px;min-width:0}
+.ck-head h3{font-size:13px;font-weight:600;margin:0 0 4px}
+.ck-head p{font-size:12px;line-height:1.55;color:var(--text-muted);margin:0;max-width:72ch}
+.ck-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 20px;border-top:1px solid var(--border)}
+.ck-say{flex:1 1 260px;min-width:0}
+.ck-what{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ck-on{font-size:12px;color:var(--text-muted);margin-top:2px;line-height:1.5;font-variant-numeric:tabular-nums}
+.act-row{display:flex;flex-wrap:wrap;gap:6px}
+.act-row .page-btn{display:inline-flex;align-items:center;gap:5px;min-height:32px;text-decoration:none;font-weight:600}
+.act-row .page-btn .ms{font-size:15px;vertical-align:0;color:var(--text-muted)}
+@media(pointer:coarse){.act-row .page-btn{min-height:40px;padding-left:12px;padding-right:12px}}
+.ck-done{padding:56px 20px;text-align:center;font-size:13px;color:var(--text-muted)}
+.notes-msg{font-size:12px;color:var(--danger);margin:0 0 12px}
+.notes-msg:empty{display:none}
+.sm-check{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--warn);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* One line per pair of shoes: the likeliest figure, and how sure that is. */
+.rg-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) auto;gap:4px 14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.rg-row:last-child{border-bottom:0}
+.rg-name{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-name small{display:block;font-size:11px;font-weight:500;color:var(--text-light)}
+.rg-track{position:relative;height:18px}
+.rg-track::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--border)}
+.rg-track i{position:absolute;top:5px;height:8px;opacity:.28}
+.rg-track b{position:absolute;top:2px;width:4px;height:14px;margin-left:-2px}
+.rg-val{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:52px}
+@media(max-width:480px){.rg-row{grid-template-columns:minmax(0,1fr) auto}.rg-track{grid-column:1/-1;grid-row:2}}
+.plain-list{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--border)}
+.plain-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid var(--border);background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer;align-items:center}
+.plain-list strong{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plain-list span{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.plain-list span:nth-child(3){grid-column:1/-1}
+/* Targets: how far along, and the mark an even pace would be at today. */
+.goal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--border)}
+.goal-row:last-child{border-bottom:0;padding-bottom:2px}
+.goal-name{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:600}
+.goal-name i{width:8px;height:8px;align-self:center;flex-shrink:0}
+.goal-fig{font-size:13px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.goal-fig strong{font-size:16px;font-weight:700;color:var(--text)}
+.goal-bar{grid-column:1/-1;position:relative;height:10px;background:var(--bg);border:1px solid var(--border)}
+.goal-bar i{position:absolute;left:0;top:0;bottom:0;max-width:100%}
+.goal-bar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--text)}
+.goal-say{grid-column:1/-1;font-size:12px;color:var(--text-muted);line-height:1.5;font-variant-numeric:tabular-nums}
+.zwift-edit-form.goal-form{margin:14px 0 0}
+.zwift-edit-form.goal-form label,.zwift-edit-form.ev-form label{flex:1 1 130px;width:auto}
+.zwift-edit-form.ev-form .ev-title{flex:2 1 220px}
+.zwift-edit-form[hidden],.zwift-edit-form [hidden],.goal-change[hidden]{display:none!important}
+/* What was going on: your events, and the places that look as if something was. */
+.ev-list{display:flex;flex-direction:column;margin:4px 0 0}
+.ev-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 0;border-bottom:1px solid var(--border)}
+.ev-row>div:first-child{flex:1 1 220px;min-width:0}
+.ev-name{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.ev-name .ms{font-size:17px;color:var(--text-muted);vertical-align:0}
+.ev-when{font-size:12px;color:var(--text-muted);margin-top:2px;line-height:1.5}
+.ev-h{font-size:12px;font-weight:700;margin:22px 0 2px}
+.ev-more{margin-top:12px}
+.ev-more[hidden]{display:none}
+.chart-wrap .ev-marks{position:absolute;inset:0;pointer-events:none}
+.ev-mark{position:absolute;top:0;width:20px;height:20px;margin-left:-10px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:inherit;font-size:11px;font-weight:700;line-height:1;pointer-events:auto;cursor:help}
+.ev-mark .ms{font-size:13px;vertical-align:0}
+.ev-mark:hover,.ev-mark:focus-visible{border-color:var(--text)}
+.fig-table td:not(:first-child),.fig-table th{white-space:nowrap}
+@media(pointer:coarse){.ev-mark::after{content:"";position:absolute;inset:-8px}}
 .charts-grid.wide{grid-template-columns:1fr}
 /* ── INK & SIGNAL, IN BOXES ──
    Every tile is a box: the surface colour, a hairline border and the slight shadow in
@@ -546,13 +615,13 @@ a{color:inherit;text-decoration:none}
   padding:12px 14px;cursor:grab;touch-action:none;user-select:none;
   background:var(--surface);border:1px solid var(--border-strong);
   box-shadow:var(--shadow);margin:0}
-.reordering [data-zone]{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.reordering [data-zone]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
 .reordering [data-panel]>*{display:none}
 .reordering [data-panel]>.reorder-grip,
 .reordering [data-panel]>.reorder-name,
 .reordering [data-panel]>.reorder-ctl{display:flex}
 .reorder-name{flex:1;min-width:0;align-items:center;font-size:12.5px;font-weight:600;
-  color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  color:var(--text);flex-wrap:wrap;gap:0 .3em;overflow-wrap:anywhere}
 /* A panel hidden by the current scope is still yours to place. Shown greyed with a
    reason, because a card you cannot see is one you cannot put anywhere. */
 .reordering [data-panel].is-hidden{display:flex;opacity:.55;border-style:dashed}
@@ -565,7 +634,7 @@ a{color:inherit;text-decoration:none}
 .reordering>.section-header,.reordering [data-panel].span-full{grid-column:1 / -1}
 .reordering>.section-header{margin:14px 0 2px}
 .reordering{padding-bottom:84px}
-@media(max-width:700px){.reordering [data-zone]{grid-template-columns:1fr}}
+@media(max-width:700px){.reordering [data-zone]{grid-template-columns:minmax(0,1fr)}}
 /* Boxed and clipped, both of them. A Material Symbol is a ligature: until the font
    arrives — or for good, if it never does — `drag_indicator` renders as those
    fourteen literal characters, and an unclipped 110px-wide "icon" pushes the card
@@ -1466,7 +1535,7 @@ tbody td{padding:10px 14px;vertical-align:middle}
    line up digit under digit. */
 #yearTable td,#yearTable th{font-variant-numeric:tabular-nums}
 #yearTable tfoot td{padding:13px 14px;vertical-align:middle;white-space:nowrap;font-weight:700;color:var(--text);background:var(--bg);border-top:2px solid var(--border)}
-#yearTable tfoot td:first-child{color:var(--text-muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+#yearTable tfoot td:first-child{color:var(--text-muted);font-size:12px}
 /* EARLY YEARS TOGGLE */
 .early-years-toggle{cursor:pointer;color:var(--text-muted);font-size:12px;padding:10px 14px;background:var(--bg);border-top:1px solid var(--border);text-align:left;transition:color .15s}
 .early-years-toggle:hover{color:var(--text)}
@@ -2038,6 +2107,8 @@ body.is-loading .stats-grid *{visibility:hidden}
           <button class="tab-btn" role="tab" id="tabbtn-log" aria-controls="tab-log" aria-selected="false" tabindex="-1" onclick="setTab('log')"><span class="ms">format_list_bulleted</span><span class="tab-label">Activity Log</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-zwift" aria-controls="tab-zwift" aria-selected="false" tabindex="-1" onclick="setTab('zwift')"><span class="ms">route</span><span class="tab-label">Zwift Routes</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-review" aria-controls="tab-review" aria-selected="false" tabindex="-1" onclick="setTab('review')"><span class="ms">auto_stories</span><span class="tab-label">Year in Review</span></button>
+          <!-- There only while something in the data looks wrong, and only with the key. -->
+          <button class="tab-btn" role="tab" id="tabbtn-check" aria-controls="tab-check" aria-selected="false" tabindex="-1" onclick="setTab('check')" hidden><span class="ms">fact_check</span><span class="tab-label">Data check</span><span class="tab-count" id="checkCount"></span></button>
         </div>
       </div>
       <!-- One control, not five. Units, theme, refresh and the profile link all
@@ -2129,6 +2200,16 @@ body.is-loading .stats-grid *{visibility:hidden}
     </div>
     <div class="admin-key-msg" id="weeklyMsg" role="status" aria-live="polite"></div>
   </div>
+  <!-- Everything the page can see, in one file. It carries health data, so only with the key. -->
+  <div class="sheet-sec" id="settingsBackupSec" hidden>
+    <div class="sheet-lbl">Backup</div>
+    <div class="admin-key-state">Saved to this device. The full copy holds your health data, so mind where you keep it.</div>
+    <div class="sheet-chips">
+      <button type="button" id="backupAllBtn" onclick="saveBackup('all')"><span class="ms">download</span>Everything (JSON)</button>
+      <button type="button" onclick="saveBackup('csv')"><span class="ms">table</span>Activities (spreadsheet)</button>
+    </div>
+    <div class="admin-key-msg" id="backupMsg" role="status" aria-live="polite"></div>
+  </div>
   <div class="settings-actions">
     <!-- Where the boxes sit is a preference like units and the theme, so it is set
          from the same place they are. The button does not open another panel: it
@@ -2188,7 +2269,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=543ebcc8"></script>
+<script src="calc.js?v=5de6bfad"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -2274,6 +2355,21 @@ body.is-loading .stats-grid *{visibility:hidden}
     <div id="sumDistSplit"></div>
     <div id="sumDistChips" class="chart-chips"></div>
     <div id="sumDistVerdict" class="chart-verdict"></div>
+  </div>
+
+  <!-- Yearly targets: private, so only with the key (renderGoals). -->
+  <div class="chart-card span-full is-hidden" id="goalCard" data-panel="sum-goals" data-panel-label="Targets for the year">
+    <div class="chart-head">
+      <div class="chart-head-text">
+        <div class="chart-title" id="goalTitle">Targets</div>
+        <div class="chart-sub" id="goalSub" style="margin-bottom:0"></div>
+      </div>
+      <div class="chart-ctl" id="goalYears" role="group" aria-label="Which year"></div>
+    </div>
+    <div class="notes-msg" role="status"></div>
+    <div id="goalRows"></div>
+    <form class="zwift-edit-form goal-form" id="goalForm" onsubmit="saveGoals(event)" hidden></form>
+    <div class="act-row" style="margin-top:12px"><button type="button" class="page-btn goal-change" id="goalChange" onclick="editGoals(true)"><span class="ms">edit</span>Change the targets</button></div>
   </div>
 
   <!-- The read across all three signals at once. Deliberately quiet type: it is not
@@ -2480,6 +2576,22 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div id="elevChips" class="chart-chips"></div>
       <div id="elevVerdict" class="chart-verdict"></div>
     </div>
+    <!-- What was going on: private, so only with the key (renderEvents). -->
+    <div class="chart-card span-full is-hidden" id="eventsCard" data-panel="events">
+      <div class="chart-title">What was going on</div>
+      <div class="chart-sub">Holidays, injuries, a new bike. Each is marked on the charts over time, and only devices with your key see them.</div>
+      <div class="notes-msg" role="status"></div>
+      <form class="zwift-edit-form ev-form" id="evForm" onsubmit="saveEvent(event)">
+        <label class="ev-title">What happened<input id="evTitle" maxlength="80" required autocomplete="off"></label>
+        <label>From<input type="date" id="evFrom" required></label>
+        <label>To<input type="date" id="evTo"></label>
+        <label>Kind<select id="evKind"></select></label>
+        <button type="submit" class="page-btn" id="evSave">Add</button>
+        <button type="button" class="page-btn" id="evCancel" onclick="editEvent()" hidden>Cancel</button>
+      </form>
+      <div id="evList"></div>
+      <div id="evIdeas"></div>
+    </div>
   </div>
   <!-- Garmin health data. Hidden until /health answers this device's admin key, and
        never drawn from anything stored on the device. -->
@@ -2491,6 +2603,18 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="chart-wrap"><canvas id="chartReadiness"></canvas></div>
       <div id="readinessChips" class="chart-chips"></div>
       <div id="readinessVerdict" class="chart-verdict"></div>
+    </div>
+    <div class="chart-card span-full" data-panel="loadday">
+      <div class="chart-head">
+        <div class="chart-head-text">
+        <div class="chart-title">Training load, with what Garmin missed</div>
+        <div class="chart-sub" id="loaddaySub">Garmin's training load, and an estimate for the activities that never reached the watch</div>
+        </div>
+        <div class="chart-ctl" role="group" aria-label="Group by"><button type="button" class="chart-ctl-btn" data-unit-for="loadday" data-unit="day" onclick="setUnitPick('loadday','day')">Days</button><button type="button" class="chart-ctl-btn" data-unit-for="loadday" data-unit="week" onclick="setUnitPick('loadday','week')">Weeks</button><button type="button" class="chart-ctl-btn" data-unit-for="loadday" data-unit="month" onclick="setUnitPick('loadday','month')">Months</button><button type="button" class="chart-ctl-btn" data-unit-for="loadday" data-unit="year" onclick="setUnitPick('loadday','year')">Years</button></div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartLoadday"></canvas></div>
+      <div id="loaddayChips" class="chart-chips"></div>
+      <div id="loaddayVerdict" class="chart-verdict"></div>
     </div>
     <div class="chart-card span-full" data-panel="sleep">
       <div class="chart-head">
@@ -2537,6 +2661,10 @@ body.is-loading .stats-grid *{visibility:hidden}
         <div class="chart-head-text">
           <div class="chart-title">Steps</div>
           <div class="chart-sub" id="stepsSub">Steps a day</div>
+        </div>
+        <div class="chart-ctl" role="group" aria-label="Show steps as">
+          <button type="button" class="chart-ctl-btn" data-stepview="total" onclick="setStepView('total')">Total</button>
+          <button type="button" class="chart-ctl-btn" data-stepview="split" onclick="setStepView('split')">Split</button>
         </div>
         <div class="chart-ctl" role="group" aria-label="Group steps by"><button type="button" class="chart-ctl-btn" data-unit-for="steps" data-unit="day" onclick="setUnitPick('steps','day')">Days</button><button type="button" class="chart-ctl-btn" data-unit-for="steps" data-unit="week" onclick="setUnitPick('steps','week')">Weeks</button><button type="button" class="chart-ctl-btn" data-unit-for="steps" data-unit="month" onclick="setUnitPick('steps','month')">Months</button><button type="button" class="chart-ctl-btn" data-unit-for="steps" data-unit="year" onclick="setUnitPick('steps','year')">Years</button></div>
       </div>
@@ -2586,6 +2714,13 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="chart-wrap"><canvas id="chartStress"></canvas></div>
       <div id="stressChips" class="chart-chips"></div>
       <div id="stressVerdict" class="chart-verdict"></div>
+    </div>
+    <div class="chart-card span-full" data-panel="recover">
+      <div class="chart-title">How long you take to recover</div>
+      <div class="chart-sub" id="recoverSub">HRV and resting heart rate in the week after your biggest days</div>
+      <div class="chart-wrap"><canvas id="chartRecover"></canvas></div>
+      <div id="recoverChips" class="chart-chips"></div>
+      <div id="recoverVerdict" class="chart-verdict"></div>
     </div>
   </div>
   <div class="section-header" id="perfHeader" hidden><h2>Performance</h2><span class="badge">From Garmin · shown only on a device with the admin key</span></div>
@@ -2645,6 +2780,38 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div id="runbestsVerdict" class="chart-verdict"></div>
       <div id="runbestsOdd"></div>
     </div>
+    <div class="chart-card" data-panel="shoes">
+      <div class="chart-head">
+        <div class="chart-head-text">
+        <div class="chart-title">Which shoes, at the same pace</div>
+        <div class="chart-sub" id="shoesSub">Each pair with pace held level</div>
+        </div>
+        <div class="chart-ctl" role="group" aria-label="Compare shoes by"><button type="button" class="chart-ctl-btn" data-shoeview="gct" onclick="setShoeView('gct')">Ground contact</button><button type="button" class="chart-ctl-btn" data-shoeview="stride" onclick="setShoeView('stride')">Stride</button></div>
+      </div>
+      <div id="shoesRows"></div>
+      <div id="shoesChips" class="chart-chips"></div>
+      <div id="shoesVerdict" class="chart-verdict"></div>
+    </div>
+    <div class="chart-card" data-panel="tired">
+      <div class="chart-title">The day after a hard ride</div>
+      <div class="chart-sub" id="tiredSub">Runs the day after your hardest rides, against runs on fresh legs, at the same pace</div>
+      <div id="tiredTable"></div>
+      <div id="tiredChips" class="chart-chips"></div>
+      <div id="tiredVerdict" class="chart-verdict"></div>
+    </div>
+    <div class="chart-card" data-panel="easy">
+      <div class="chart-head">
+        <div class="chart-head-text">
+        <div class="chart-title">Easy runs that were not</div>
+        <div class="chart-sub" id="easySub">Runs you rated easy, and whether your heart rate agreed</div>
+        </div>
+        <div class="chart-ctl" role="group" aria-label="Group by"><button type="button" class="chart-ctl-btn" data-unit-for="easy" data-unit="day" onclick="setUnitPick('easy','day')">Days</button><button type="button" class="chart-ctl-btn" data-unit-for="easy" data-unit="week" onclick="setUnitPick('easy','week')">Weeks</button><button type="button" class="chart-ctl-btn" data-unit-for="easy" data-unit="month" onclick="setUnitPick('easy','month')">Months</button><button type="button" class="chart-ctl-btn" data-unit-for="easy" data-unit="year" onclick="setUnitPick('easy','year')">Years</button></div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartEasy"></canvas></div>
+      <div id="easyChips" class="chart-chips"></div>
+      <div id="easyVerdict" class="chart-verdict"></div>
+      <div id="easyList"></div>
+    </div>
   </div>
   <div class="section-header"><h2>Intensity</h2><span class="badge">How hard — the half of training volume can't tell you</span></div>
   <div class="charts-grid chart-zone" data-zone="intensity" data-zone-label="Intensity">
@@ -2689,6 +2856,19 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="chart-wrap"><canvas id="chartLink"></canvas></div>
       <div id="linkChips" class="chart-chips"></div>
       <div id="linkVerdict" class="chart-verdict"></div>
+    </div>
+    <div class="chart-card span-full" data-panel="build">
+      <div class="chart-head">
+        <div class="chart-head-text">
+        <div class="chart-title">Against a marathon build</div>
+        <div class="chart-sub" id="buildSub">Miles a week over the sixteen weeks before a marathon</div>
+        </div>
+        <div class="chart-ctl" id="buildCtl" role="group" aria-label="Which marathon"></div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartBuild"></canvas></div>
+      <div id="buildTable" style="margin-top:14px"></div>
+      <div id="buildChips" class="chart-chips"></div>
+      <div id="buildVerdict" class="chart-verdict"></div>
     </div>
     <div class="chart-card" data-panel="power">
       <div class="chart-title">Power trend</div>
@@ -2919,6 +3099,9 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- YEAR IN REVIEW: drawn by review.js, which is fetched the first time it is wanted -->
 <div id="tab-review" class="tab-content" role="tabpanel" tabindex="0" aria-labelledby="tabbtn-review" hidden><div class="rv-wait" role="status">Putting the year together…</div></div>
 
+<!-- DATA CHECK: see refreshChecks -->
+<div id="tab-check" class="tab-content" role="tabpanel" tabindex="0" aria-labelledby="tabbtn-check" hidden></div>
+
 <!-- ZWIFT ROUTES -->
 <div id="tab-zwift" class="tab-content" role="tabpanel" tabindex="0" aria-labelledby="tabbtn-zwift" hidden>
   <div class="zwift-status-bar" id="zwiftStatusFilters"></div>
@@ -3029,7 +3212,7 @@ let _dataGen=0;
 // view. They now live in the query string — which makes the back button work
 // and a view shareable — and fall back to the last one you used.
 const VIEW_KEY='ft-view-v1';
-const VALID_TABS=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review'];
+const VALID_TABS=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review','check'];
 // ── ON-DEMAND LIBRARIES ──
 // One promise per URL, cached, so concurrent callers share a single fetch and a
 // repeat call after it resolves is free.
@@ -3071,7 +3254,7 @@ function ensureCharts(){
   if(CHARTS_OK===false)return Promise.resolve();
   return loadScriptOnce(CHART_JS_SRC).then(()=>{
     CHARTS_OK=true;
-    Chart.register(chartMotion);
+    Chart.register(chartMotion,eventMarks);
     syncChartTheme();
   }).catch(err=>{
     CHARTS_OK=false;
@@ -3691,6 +3874,8 @@ function renderAdminKeyState(){
   if(entry)entry.hidden=has;
   const wk=document.getElementById('settingsWeeklySec');
   if(wk)wk.hidden=!has;
+  const bk=document.getElementById('settingsBackupSec');
+  if(bk)bk.hidden=!has;
 }
 function weeklyMessage(text,kind){
   const m=document.getElementById('weeklyMsg');
@@ -4416,8 +4601,10 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.getElementById('scopeSheet').classList.contains('open'))closeScopeSheet();
 });
 
-const TAB_ORDER=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review'];
+const TAB_ORDER=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review','check'];
 function setTab(tab,dir,fromPop){
+  // The data check is there only for a device with the key; it hides itself once left.
+  if(tab==='check'&&!hasAdminKey())tab='summary';
   // Leaving the charts ends the edit: the bar is fixed to the viewport and would
   // otherwise sit over the Heatmap offering to reorder something that isn't there.
   if(reorderOn&&tab!==reorderTab)endReorder(true);
@@ -4452,6 +4639,7 @@ function setTab(tab,dir,fromPop){
     const cls=TAB_ORDER.indexOf(tab)>from?'turn-next':'turn-prev';
     el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),260);
   }
+  refreshChecks();
   slideInk(row,ink);
   // The tab strip is the navigation now, so a tab reached by swiping has to be
   // scrolled back into view or you lose track of where you are.
@@ -4474,16 +4662,16 @@ function setTab(tab,dir,fromPop){
 // pattern. Activation follows focus, which is the right choice here: every panel
 // is already rendered client-side, so there is nothing to wait for.
 function focusTab(i){
-  const btns=[...document.querySelectorAll('#tabRow .tab-btn')];
+  const btns=[...document.querySelectorAll('#tabRow .tab-btn:not([hidden])')];
   if(!btns.length)return;
-  const wrapped=(i+btns.length)%btns.length;
-  setTab(TAB_ORDER[wrapped]);
-  btns[wrapped].focus();
+  const b=btns[(i+btns.length)%btns.length];
+  setTab(b.id.slice(7));
+  b.focus();
 }
 document.addEventListener('keydown',e=>{
   const btn=e.target.closest&&e.target.closest('#tabRow .tab-btn');
   if(!btn)return;
-  const btns=[...document.querySelectorAll('#tabRow .tab-btn')];
+  const btns=[...document.querySelectorAll('#tabRow .tab-btn:not([hidden])')];
   const i=btns.indexOf(btn);
   const key=e.key;
   if(key==='ArrowRight'||key==='ArrowDown')      {e.preventDefault();focusTab(i+1);}
@@ -4531,9 +4719,9 @@ window.addEventListener('popstate',()=>{
     const dx=e.changedTouches[0].clientX-sx;
     const dy=e.changedTouches[0].clientY-sy;
     if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
-    const idx=TAB_ORDER.indexOf(activeTab);
-    if(dx<0&&idx<TAB_ORDER.length-1)setTab(TAB_ORDER[idx+1],'next');
-    else if(dx>0&&idx>0)setTab(TAB_ORDER[idx-1],'prev');
+    const row=TAB_ORDER.filter(tabShown),idx=row.indexOf(activeTab);
+    if(dx<0&&idx<row.length-1)setTab(row[idx+1],'next');
+    else if(dx>0&&idx>0)setTab(row[idx-1],'prev');
   },{passive:true});
 })();
 
@@ -5197,6 +5385,7 @@ function upsertChart(key,ctx,config){
   // so no renderer has to know. Whether a chart wanted one is read before it goes.
   const wantsKey=chartKeyWanted(config);
   silenceCanvasLegend(config);
+  withEvents(config);
   const prev=charts[key]||_retiredCharts[key];
   if(chartCanReuse(prev,ctx,config)){
     delete _retiredCharts[key];
@@ -5454,7 +5643,7 @@ function renderCharts(){
         return{label:t,data:monthKeys.map(m=>{const v=(monthDist[m]||{})[t]||0;return unit==='mi'?+v.toFixed(1):+(v*1.60934).toFixed(1);})
           ,backgroundColor:colorFull[i],borderRadius:0,borderSkipped:false,hidden:!visible};
       }).filter(ds=>ds.data.some(v=>v>0))},
-      options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}},responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,grid:{display:false},ticks:{font:{size:10}}},y:{stacked:true,grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v+' '+distUnit()}}},interaction:{mode:'index'}}
+      options:{eventAxis:{keys:monthKeys,unit:'month'},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}},responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,grid:{display:false},ticks:{font:{size:10}}},y:{stacked:true,grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v+' '+distUnit()}}},interaction:{mode:'index'}}
     });
   }
 
@@ -5486,7 +5675,7 @@ function renderCharts(){
   destroyChart('elev');
   charts.elev=upsertChart('elev',document.getElementById('chartElev').getContext('2d'),{
     type:'bar',data:{labels:monthKeys.map(monthLabel),datasets:[{data:monthKeys.map(m=>Math.round(monthElv[m]||0)),backgroundColor:'#6366f1',borderRadius:0}]},
-    options:{plugins:{legend:{display:false}},responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:chartGrid()},ticks:{callback:v=>v.toLocaleString()+elevUnitStr,font:{size:11}}}}}
+    options:{eventAxis:{keys:monthKeys,unit:'month'},plugins:{legend:{display:false}},responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:chartGrid()},ticks:{callback:v=>v.toLocaleString()+elevUnitStr,font:{size:11}}}}}
   });
 
   // Calories had its own monthly bar chart here. It was Monthly Distance with a
@@ -5672,7 +5861,7 @@ function renderMaxHr(data,monthKeys){
       {label:'Average heart rate',data:avgs,borderColor:'#94a3b8',
        backgroundColor:'transparent',fill:false,tension:.25,pointRadius:0,borderWidth:2,spanGaps:true},
     ]},
-    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},
+    options:{eventAxis:{keys:monthKeys,unit:'month'},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},
       tooltip:{mode:'index',intersect:false,callbacks:{label:c=>c.parsed.y==null?null:`${c.dataset.label}: ${c.parsed.y} bpm`}}},
       responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       scales:{x:{grid:{display:false},ticks:{font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:12}},
@@ -5791,7 +5980,7 @@ function renderRolling12(isSpecificType){
     data:{labels:pts.map(p=>monthLabel(p.m)),datasets:[{
       data:pts.map(p=>Math.round(p.v)),borderColor:col,backgroundColor:col+'14',
       fill:true,tension:.25,pointRadius:0,pointHitRadius:12,borderWidth:2.5}]},
-    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y.toLocaleString()+' '+distUnit()+' in the year to '+c.label}}},
+    options:{eventAxis:{keys:pts.map(p=>p.m),unit:'month'},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y.toLocaleString()+' '+distUnit()+' in the year to '+c.label}}},
       responsive:true,maintainAspectRatio:false,
       scales:{x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:10}},y:{grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v.toLocaleString()}}}}
   });
@@ -6363,8 +6552,20 @@ function yearRamp(n,i){
 // ── RECOVERY ──
 // Asked for only with a key, and forgotten the moment the key is. A refused key (401)
 // or a Worker without GARMIN_API leaves HEALTH null and the section hidden.
+let _healthDone=false;
 async function loadHealth(){
-  if(!hasAdminKey()){HEALTH=null;applyGarminActivities();renderRecovery();return;}
+  if(!hasAdminKey()){
+    const had=!!(HEALTH||NOTES);HEALTH=null;NOTES=_notesSaved=null;DIARY={};applyGarminActivities();
+    if(had){
+      // Not only out of sight: what was drawn from it goes from the page, whichever tab is open.
+      renderGoals();renderEvents();renderCheck();
+      document.querySelectorAll(['recovery','perf','run'].map(z=>`#${z}Zone .chart-chips,#${z}Zone .chart-verdict,#${z}Zone [id$="Odd"],#${z}Zone [id$="Table"]`).join()+',#shoesRows,#easyList').forEach(e=>{e.innerHTML='';});
+      if(ALL_DATA.length)renderAll();
+    }
+    if(activeTab==='check')setTab('summary');
+    refreshChecks();renderRecovery();return;
+  }
+  const notes=loadNotes();
   try{
     const res=await fetch(API_BASE+'/health',{headers:adminHeaders(),cache:'no-store'});
     const j=res.ok?await res.json():null;
@@ -6373,7 +6574,9 @@ async function loadHealth(){
   }catch(e){HEALTH=null;}
   // Measured zones change the zone charts and the activity pop-ups, so a full render;
   // the Recovery section and the morning line whatever tab is showing.
-  if(applyGarminActivities()&&ALL_DATA.length)renderAll();
+  await notes;_healthDone=true;applyRight();
+  if((applyGarminActivities()||NOTES)&&ALL_DATA.length)renderAll();
+  refreshChecks();if(activeTab==='check')renderCheck();
   renderRecovery();
 }
 
@@ -6382,13 +6585,14 @@ async function loadHealth(){
  * Garmin measured: time in each heart-rate zone, Training Effect and the Body Battery
  * it used. The zones replace the estimate in place (a.z1…a.z5), so every zone view
  * uses them, and the estimate is kept to put back the moment the key goes. Returns
- * whether anything changed.
+ * whether anything changed. Where Strava has no heart rate at all, Garmin's average fills
+ * it, marked so that it comes off again the same way and never reaches a backup.
  */
 let GARMIN_BY_ACT={};
 function applyGarminActivities(){
   const acts=HEALTH&&hasAdminKey()&&HEALTH.acts||null;
   const next=acts?garminMatch(ALL_DATA,acts):{};
-  let changed=false;
+  let changed=false,filled=false;
   ALL_DATA.forEach(a=>{
     const g=next[String(a.id)];
     const z=g&&g.zones&&g.zones.some(v=>v>0)?g.zones:null;
@@ -6401,10 +6605,354 @@ function applyGarminActivities(){
       [1,2,3,4,5].forEach((n,i)=>{a['z'+n]=a._zEst[i];});
       delete a._zEst;delete a.zMeasured;changed=true;
     }
+    if(g&&g.hr>0&&(!a.hr||a._hrFill)){if(a.hr!==g.hr){a.hr=g.hr;a._hrFill=true;filled=true;}}
+    else if(a._hrFill){a.hr=null;delete a._hrFill;filled=true;}
   });
   if(Object.keys(next).length!==Object.keys(GARMIN_BY_ACT).length)changed=true;
   GARMIN_BY_ACT=next;
-  return changed;
+  // Several sums are kept until the data changes, and this is a change.
+  if(filled)_dataGen++;
+  return changed||filled;
+}
+
+/* ── NOTES ──
+ * What you have said about your own training: life events, targets, and which odd-looking
+ * things are right. Read from the Worker with the key and held only in memory, like the
+ * Garmin data. A change shows at once and is sent after; where another device got there
+ * first the Worker answers with its copy, and the change goes on top of that. `change`
+ * must come out the same when it is made twice.
+ */
+let NOTES=null,_notesSaved=null,_notesLine=Promise.resolve(),_notesTodo=[],_notesSending=false,_notesAt=0;
+async function loadNotes(){
+  let got=null;
+  if(hasAdminKey()){try{const r=await fetch(API_BASE+'/notes',{headers:adminHeaders(),cache:'no-store'});got=r.ok?await r.json():null;}catch(e){}}
+  // A key taken away while the answer was on its way.
+  if(!hasAdminKey())got=null;
+  if(_notesSending&&got)return;
+  _notesSaved=got;NOTES=got?withNotes(got,()=>{}):null;
+  if(!NOTES)DIARY={};
+}
+function withNotes(from,change){
+  const n=cleanNotes(from);change(n);
+  return{...cleanNotes(n),updatedAt:from.updatedAt||0};
+}
+const NOTES_GAP=1200,pause=ms=>new Promise(ok=>setTimeout(ok,ms));
+function changeNotes(change){
+  if(!NOTES)return;
+  notesMessage('');
+  NOTES=withNotes(NOTES,change);_notesTodo.push(change);notesChanged();
+  if(!_notesSending)_notesLine=sendNotes();
+}
+// The store takes one write a second to a record, so what is tapped in between goes together.
+async function sendNotes(){
+  _notesSending=true;
+  while(_notesTodo.length&&_notesSaved){
+    const wait=_notesAt+NOTES_GAP-Date.now();if(wait>0)await pause(wait);
+    const batch=_notesTodo.slice(),all=n=>batch.forEach(f=>f(n));let why='The Worker could not be reached.';
+    for(let go=0;go<4&&_notesSaved;go++){
+      const next=withNotes(_notesSaved,all);let res;
+      try{res=await fetch(API_BASE+'/notes',{method:'PUT',headers:adminHeaders({'Content-Type':'application/json'}),cache:'no-store',body:JSON.stringify({notes:next,base:_notesSaved.updatedAt||0})});}catch(e){break;}
+      const j=await res.json().catch(()=>null);_notesAt=Date.now();
+      // The key went while this was on its way: nothing private comes back with the answer.
+      if(!hasAdminKey()||!_notesSaved)break;
+      if(res.ok&&j){_notesSaved=j;why='';break;}
+      if(res.status===409&&j){_notesSaved=j;continue;}
+      why=res.status===401?'The Worker did not accept this device\'s key.':j&&j.message||'The Worker answered '+res.status+'.';
+      if(res.status!==503)break;
+      if(go<3)await pause(NOTES_GAP);
+    }
+    if(!hasAdminKey()||!_notesSaved)break;
+    _notesTodo.splice(0,batch.length);
+    const now=withNotes(_notesSaved,n=>_notesTodo.forEach(f=>f(n))),same=JSON.stringify(cleanNotes(NOTES))===JSON.stringify(cleanNotes(now));
+    NOTES=now;if(!same)notesChanged();
+    if(why)notesMessage('Not saved. '+why);
+  }
+  _notesTodo=[];_notesSending=false;
+}
+function notesMessage(t){document.querySelectorAll('.notes-msg').forEach(e=>{e.textContent=t;});}
+function notesChanged(){applyRight();refreshChecks();if(ALL_DATA.length)renderAll();}
+// Readings you have said are right go back into the charts (readingFaults honours `right`).
+function applyRight(){
+  const acts=HEALTH&&HEALTH.acts;if(!acts)return;
+  Object.values(acts).forEach(g=>{if(g&&g.right)delete g.right;});
+  Object.entries(NOTES&&NOTES.seen||{}).forEach(([k,v])=>{const m=v===2&&/^odd:(.+):([a-z]+)$/.exec(k),g=m&&acts[m[1]];if(g)(g.right=g.right||[]).push(m[2]);});
+}
+const topHr=()=>HR_ZONE_META&&HR_ZONE_META.athleteMaxHr||0;
+// Worked out once for each set of data: every change of period redraws these cards.
+const _once={};
+function once(k,f){const at=[_dataGen,HEALTH,NOTES],c=_once[k];if(c&&c.at.every((x,i)=>x===at[i]))return c.v;const v=f();_once[k]={at,v};return v;}
+const dayWords=(d,o)=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',...(o||{})});
+const spanWords=(a,b)=>a===b?dayWords(a):`${a.slice(0,7)===b.slice(0,7)?+a.slice(8):dayWords(a,a.slice(0,4)===b.slice(0,4)?{year:undefined}:{})} to ${dayWords(b)}`;
+const milesIn=v=>unit==='mi'?v:v*1.60934;
+
+/* ── DATA CHECK ──
+ * A tab that is there only while there is something on it (dataChecks in calc.js), and only
+ * for a device with the key. What you deal with goes at once; the tab itself stays until you
+ * leave it, so it is never pulled out from under you.
+ */
+let CHECKS=[];
+function refreshChecks(){
+  CHECKS=hasAdminKey()&&NOTES&&ALL_DATA.length?once('checks',()=>dataChecks({acts:ALL_DATA,garmin:HEALTH&&HEALTH.acts||null,byAct:GARMIN_BY_ACT,max:topHr(),seen:NOTES.seen})):[];
+  const b=document.getElementById('tabbtn-check'),n=document.getElementById('checkCount');if(!b)return;
+  const show=!!CHECKS.length||activeTab==='check';
+  if(b.hidden===show){b.hidden=!show;dispatchEvent(new Event('resize'));}
+  if(n){n.textContent=CHECKS.length||'';n.hidden=!CHECKS.length;}
+}
+const tabShown=t=>{const b=document.getElementById('tabbtn-'+t);return!!b&&!b.hidden;};
+const CHECK_KINDS=[
+  ['reading','Readings no one could have done','Your watch wrote these down wrongly. They are left out of every chart, average and best. Say one is right and it goes back in.','Hide'],
+  ['speed','Too quick to be true','Usually the watch was still going in the car, or the sport is wrong. These count in your totals until you change them on Strava.','It is right'],
+  ['twice','Saved twice','Two activities that started together and ran side by side. Both count in your totals, so delete the one you do not want on Strava.','Keep both'],
+  ['race','Races not marked as races','Each has a race sort of name. Marked on Strava, it joins the race charts here.','Not a race'],
+  ['zones','Heart-rate zones','',''],
+];
+const checkOne=(a)=>a?`${a.dist_mi?fmtDist(a.dist_mi)+' '+distUnit()+' in ':''}${fmtTime(a.mt)}`:'';
+function checkRow(c,no){
+  const a=c.id?actById(c.id):null,b=c.other?actById(c.other):null,name=x=>escapeHtml(x&&x.name||'Untitled'),day=fmtDate(c.date);
+  const strava=(id,t)=>`<a class="page-btn" href="https://www.strava.com/activities/${encodeURIComponent(id)}/edit" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>${t}</a>`;
+  const open=(id,t)=>`<button type="button" class="page-btn" data-ck-open="${escapeAttr(id)}">${t}</button>`;
+  const done=(t,v)=>`<button type="button" class="page-btn" data-ck="${escapeAttr(c.key)}" data-v="${v||1}">${t}</button>`;
+  let what='',on='',acts='';
+  if(c.kind==='reading'){
+    what=`${escapeHtml(c.what)} ${escapeHtml(c.says)}`;on=`${c.why?escapeHtml(c.why[0].toUpperCase()+c.why.slice(1))+' · ':''}${a?name(a):'On Garmin only'} · ${day}`;
+    acts=(a?open(c.id,'Open'):`<a class="page-btn" href="https://connect.garmin.com/modern/activity/${encodeURIComponent(c.gid)}" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>On Garmin</a>`)+(/^odd:.+:(split|power):/.test(c.key)?'':done('It is right',2))+done('Hide');
+  }else if(c.kind==='speed'){
+    what=`${name(a)}: ${fmtSpeed(c.mph)}`;on=`A ${typeGroup(a.type)==='Virtual'?'ride':typeGroup(a.type).toLowerCase()}, ${checkOne(a)} · ${day}`;
+    acts=open(c.id,'Open')+strava(c.id,'Change on Strava')+done(no);
+  }else if(c.kind==='twice'){
+    what=`${name(b)} and ${a.name===b.name?'another of the same name':name(a)}`;on=`${typeGroup(b.type)}, ${checkOne(b)} · ${typeGroup(a.type)}, ${checkOne(a)} · ${day}`;
+    acts=open(c.other,'Open the first')+open(c.id,'Open the second')+done(no);
+  }else if(c.kind==='race'){
+    what=name(a);on=`${checkOne(a)} · ${day}`;acts=open(c.id,'Open')+strava(c.id,'Mark on Strava')+done(no);
+  }else{
+    const m=monthLabel(c.month),past=c.then?` It was ${Math.round(c.then.value)} in ${monthLabel(c.then.month)}.`:'';
+    what=`Garmin puts your threshold at ${c.value} bpm`;
+    on=(c.outside?`Zone 4 here, the threshold one, runs from ${c.lo} to ${c.hi} bpm, so it sits ${c.value<c.lo?'below':'above'} where Garmin puts it (${m}).`:`It has moved ${Math.abs(c.moved)} beats ${c.moved>0?'up':'down'} in six months (${m}), though it is still inside zone 4 here, ${c.lo} to ${c.hi} bpm.`)+past
+      +` These are the zones worked out from your highest heart rate, not the ones you set on Strava, which this page may not read. Worth comparing the two.`;
+    acts=`<a class="page-btn" href="https://www.strava.com/settings/performance" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>Your zones on Strava</a>`+done('Leave them');
+  }
+  return`<div class="ck-row"><div class="ck-say"><div class="ck-what">${what}</div><div class="ck-on">${on}</div></div><div class="act-row">${acts}</div></div>`;
+}
+function renderCheck(){
+  const el=document.getElementById('tab-check');if(!el)return;
+  if(!CHECKS.length){
+    el.innerHTML=`<div class="notes-msg" role="status"></div><div class="ck-box"><div class="ck-done">${!hasAdminKey()?'This needs an admin key.':!_healthDone?'Checking…':!NOTES?'The Worker did not answer, so nothing could be checked.':'Nothing left to check. This tab goes when you leave it, and comes back if something looks wrong.'}</div></div>`;return;
+  }
+  el.innerHTML=`<div class="notes-msg" role="status"></div>`+CHECK_KINDS.map(([k,title,why,no])=>{
+    const list=CHECKS.filter(c=>c.kind===k);if(!list.length)return'';
+    return`<section class="ck-box"><div class="ck-head"><div><h3>${title}${k==='zones'?'':` · ${list.length}`}</h3>${why?`<p>${why}</p>`:''}</div>${list.length>2&&k!=='zones'?`<div class="act-row"><button type="button" class="page-btn" data-ck-all="${k}">${{reading:'Hide them all',speed:'They are all right',twice:'Keep them all',race:'None are races'}[k]}</button></div>`:''}</div>${list.map(c=>checkRow(c,no)).join('')}</section>`;
+  }).join('');
+}
+document.getElementById('tab-check').addEventListener('click',e=>{
+  const o=e.target.closest('[data-ck-open]'),one=e.target.closest('[data-ck]'),all=e.target.closest('[data-ck-all]');
+  if(o){openActivityModal(o.dataset.ckOpen);return;}
+  if(!one&&!all)return;
+  const keys=one?[one.dataset.ck]:CHECKS.filter(c=>c.kind===all.dataset.ckAll).map(c=>c.key),v=one?+one.dataset.v:1;
+  const at=[...e.currentTarget.querySelectorAll('[data-ck]')].indexOf(one);
+  changeNotes(n=>keys.forEach(k=>{n.seen[k]=v;}));
+  // Back to where you were, for a keyboard working down the list.
+  const left=[...document.querySelectorAll('#tab-check [data-ck]')];(left[Math.min(Math.max(0,at),left.length-1)]||document.getElementById('tab-check')).focus();
+});
+
+/* ── TARGETS ──
+ * Miles for a calendar year, whatever the header is on. Strava keeps the goals you set there
+ * to itself, so these are set here. Next year's can be set from December.
+ */
+let goalYear=null;
+function goalsFor(y){
+  const g=NOTES&&NOTES.goals||{},own=g[y];
+  if(own)return{...own,own:true};
+  const before=Object.keys(g).filter(k=>k<y).sort().pop(),last=before?g[before]:GOAL_START;
+  const w=suggestTarget(once('years',()=>yearMiles(ALL_DATA)),'Walk',+y);
+  return{...(last.Ride?{Ride:last.Ride}:{}),...(last.Run?{Run:last.Run}:{}),...(w?{Walk:w}:{}),suggested:!!w};
+}
+function renderGoals(){
+  const card=document.getElementById('goalCard');if(!card)return;
+  const on=!!NOTES&&hasAdminKey()&&ALL_DATA.length>0;card.classList.toggle('is-hidden',!on);
+  if(!on){document.getElementById('goalRows').innerHTML='';return;}
+  const today=todayISO(),now=today.slice(0,4),years=[now];
+  if(today.slice(5)>='12-01')years.push(String(+now+1));
+  if(isYearScope(activeYear)&&NOTES.goals[activeYear]&&!years.includes(activeYear))years.unshift(activeYear);
+  if(!years.includes(goalYear))goalYear=now;
+  const y=goalYear,goals=goalsFor(y),miles=once('years',()=>yearMiles(ALL_DATA)),u=distUnit(),n=v=>Math.round(milesIn(v)).toLocaleString('en-GB');
+  document.getElementById('goalTitle').textContent=`Targets for ${y}`;
+  document.getElementById('goalSub').textContent=y===now?'All sports, whatever the filters above say. The upright mark is where an even pace would have you today.':y>now?'Next year, for when it starts.':'How the year came out.';
+  const ctl=document.getElementById('goalYears');ctl.hidden=years.length<2;
+  ctl.innerHTML=years.map(v=>`<button type="button" class="chart-ctl-btn${v===y?' active':''}" onclick="setGoalYear('${v}')">${v}</button>`).join('');
+  document.getElementById('goalRows').innerHTML=GOAL_SPORTS.filter(([k])=>goals[k]).map(([k,label])=>{
+    const s=targetState(miles[y]&&miles[y][k]||0,goals[k],y,today),col=groupColor(k);
+    const pct=v=>Math.min(100,Math.max(0,v)).toFixed(1)+'%',over=s.done-s.target;let say;
+    if(y>now)say=`${n(s.target/daysInYear(+y)*7)} ${u} a week, every week.`+(miles[now]&&miles[now][k]?` This year is on ${n(miles[now][k])}.`:'');
+    else if(s.met)say=over>=1?`Reached, and ${n(over)} ${u} past it.`:'Reached.';
+    else if(!s.left)say=`Finished ${n(s.togo)} ${u} short.`;
+    else{
+      const near=Math.abs(s.ahead)<s.target/100;
+      say=`${n(s.togo)} ${u} to go in ${s.left} day${s.left===1?'':'s'}`+(s.left>13?`, or ${n(s.perWeek)} a week. `:'. ')+(near?'Right on an even pace.':`${n(Math.abs(s.ahead))} ${u} ${s.ahead>0?'ahead of':'behind'} an even pace.`)+(s.left>13&&s.yearEnd?` At this rate the year ends on ${n(s.yearEnd)}.`:'');
+    }
+    if(k==='Walk'&&goals.suggested)say+=` This target is a suggestion: ${[3,2,1].map(i=>String(+y-i)).filter(p=>miles[p]&&miles[p].Walk).map(p=>`${n(miles[p].Walk)} in ${p}`).join(', ')}, carried on.`;
+    return`<div class="goal-row"><div class="goal-name"><i style="background:${col}"></i>${label}</div><div class="goal-fig"><strong>${n(s.done)}</strong> of ${n(s.target)} ${u}</div>
+      <div class="goal-bar" role="img" aria-label="${escapeAttr(`${Math.floor(s.share*100)}% of the target`)}"><i style="width:${pct(s.share*100)};background:${col}"></i>${y===now&&s.left?`<b style="left:${pct(s.should/s.target*100)}"></b>`:''}</div>
+      <div class="goal-say">${say}</div></div>`;
+  }).join('')||'<div class="chart-empty" style="position:static;height:auto;padding:24px 0">No targets for this year.</div>';
+}
+function setGoalYear(y){goalYear=y;editGoals(false);renderGoals();}
+function editGoals(on){
+  const f=document.getElementById('goalForm'),b=document.getElementById('goalChange');f.hidden=!on;b.hidden=on;
+  if(!on){f.innerHTML='';return;}
+  const g=goalsFor(goalYear);
+  f.innerHTML=GOAL_SPORTS.map(([k,l])=>`<label>${l}, ${distUnit()}<input type="number" inputmode="numeric" min="0" max="50000" step="1" name="${k}" value="${g[k]?Math.round(milesIn(g[k])):''}"></label>`).join('')
+    +'<button type="submit" class="page-btn">Save</button><button type="button" class="page-btn" onclick="editGoals(false)">Cancel</button>';
+  f.querySelector('input').focus();
+}
+function saveGoals(e){
+  e.preventDefault();
+  const f=e.target,y=goalYear,was=goalsFor(y),next={};
+  // A figure left alone keeps its own miles, rather than coming back from kilometres a little off.
+  GOAL_SPORTS.forEach(([k])=>{const v=+f.elements[k].value;if(v>0)next[k]=was[k]&&Math.round(milesIn(was[k]))===v?was[k]:Math.round(unit==='mi'?v:v/1.60934);});
+  editGoals(false);changeNotes(n=>{n.goals[y]=next;});document.getElementById('goalChange').focus();
+}
+
+/* ── WHAT WAS GOING ON ──
+ * Your events, and the places that look as if one is missing (eventIdeas in calc.js), each
+ * with what the diary says about those days. The diary is asked for with the key, for those
+ * days only, and what comes back is held in memory and nowhere else.
+ */
+let DIARY={},_diaryAsking=false,_evEditing=null,_evMore=6,_evTip=false;
+const evIcon=k=>(EVENT_KINDS[k]||EVENT_KINDS.other)[1];
+const hoursIn=m=>fmtTime(Math.round(m)*60);
+function renderEvents(){
+  const card=document.getElementById('eventsCard');if(!card)return;
+  const on=!!NOTES&&hasAdminKey();card.classList.toggle('is-hidden',!on);
+  const list=document.getElementById('evList'),ideas=document.getElementById('evIdeas');
+  if(!on){list.innerHTML='';ideas.innerHTML='';editEvent();return;}
+  const kind=document.getElementById('evKind');
+  if(!kind.options.length)kind.innerHTML=Object.entries(EVENT_KINDS).map(([k,[l]])=>`<option value="${k}">${l}</option>`).join('');
+  const evs=[...NOTES.events].reverse();
+  list.innerHTML=evs.length?`<div class="ev-list">${evs.map(e=>`<div class="ev-row"><div><div class="ev-name"><span class="ms" aria-hidden="true">${evIcon(e.kind)}</span>${escapeHtml(e.title)}</div><div class="ev-when">${EVENT_KINDS[e.kind][0]} · ${spanWords(e.from,e.to)}</div></div>
+    <div class="act-row"><button type="button" class="page-btn" data-ev-edit="${escapeAttr(e.id)}">Change</button><button type="button" class="page-btn" data-ev-drop="${escapeAttr(e.id)}" aria-label="${escapeAttr('Remove '+e.title)}">Remove</button></div></div>`).join('')}</div>`:'';
+  const all=once('ideas',()=>eventIdeas(ALL_DATA,NOTES.events,NOTES.seen,todayISO())),show=all.slice(0,_evMore);
+  ideas.innerHTML=!all.length?'':`<div class="ev-h">Did something happen here?</div><div class="ev-when">Places where your training dropped, changed or gained a bike. Walks are left out of the hours.</div><div class="ev-list">${show.map(o=>{
+    const was=o.type==='dip'?`${hoursIn(o.week)} a week, where ${hoursIn(o.usual)} was usual.`:o.type==='kit'?`Your first ride on it, and ${o.n.toLocaleString('en-GB')} since.`:`Your usual week went from ${hoursIn(o.before)} to ${hoursIn(o.after)}.`;
+    const head=o.type==='kit'?`${escapeHtml(o.name)}, ${dayWords(o.from)}`:o.type==='dip'?spanWords(o.from,o.to):`From ${dayWords(o.from)}`;
+    const said=DIARY[o.key],picks=o.type==='kit'?[{title:o.name,from:o.from,to:o.from,kind:'kit'}]:said||[];
+    return`<div class="ev-row"><div><div class="ev-name">${head}</div><div class="ev-when">${was}${o.type!=='kit'&&!said&&_diaryAsking?' Looking in your diary…':said&&!said.length?' Nothing in your diary stands out.':picks.length&&o.type!=='kit'?' Your diary has:':''}</div></div>
+      <div class="act-row">${picks.map((p,i)=>`<button type="button" class="page-btn" data-ev-pick="${escapeAttr(o.key)}" data-i="${i}" title="${escapeAttr(spanWords(p.from,p.to))}"><span class="ms" aria-hidden="true">add</span>${escapeHtml(o.type==='kit'?'Mark it':p.title)}</button>`).join('')}${o.type==='kit'?'':`<button type="button" class="page-btn" data-ev-other="${escapeAttr(o.key)}">Something else</button>`}<button type="button" class="page-btn" data-ev-no="${escapeAttr(o.key)}">${o.type==='kit'?'No':'Nothing'}</button></div></div>`;
+  }).join('')}</div>${all.length>show.length?`<button type="button" class="page-btn ev-more" data-ev-more>Show ${Math.min(12,all.length-show.length)} older</button>`:''}`;
+  askDiary(show);
+}
+async function askDiary(ideas){
+  const want=ideas.filter(o=>o.type!=='kit'&&!DIARY[o.key]).slice(0,12);
+  if(!want.length||_diaryAsking||!hasAdminKey()||activeTab!=='charts')return;
+  _diaryAsking=true;let found=null;
+  try{
+    // A change has no end, so the fortnight around it.
+    const ranges=want.map(o=>o.type==='dip'?{from:o.from,to:o.to}:{from:dayOn(o.from,-7),to:dayOn(o.from,7)});
+    const r=await fetch(API_BASE+'/calendar-around',{method:'POST',headers:adminHeaders({'Content-Type':'application/json'}),cache:'no-store',body:JSON.stringify({ranges})});
+    const j=r.ok?await r.json():null;if(j&&j.configured)found=ranges.map(x=>(j.found.find(f=>f.from===x.from&&f.to===x.to)||{events:[]}).events);
+  }catch(e){}
+  _diaryAsking=false;
+  if(!hasAdminKey()){DIARY={};return;}
+  // Asked once: with no diary connected the places are still worth showing on their own.
+  want.forEach((o,i)=>{DIARY[o.key]=found?found[i].map(e=>({...e,kind:eventKindOf(e.title,e.away)})):[];if(!found)DIARY[o.key].off=true;});
+  if(activeTab==='charts')renderEvents();
+}
+document.getElementById('eventsCard').addEventListener('click',e=>{
+  const at=s=>e.target.closest('['+s+']'),idea=k=>eventIdeas(ALL_DATA,NOTES.events,NOTES.seen,todayISO()).find(o=>o.key===k);
+  let b;
+  if((b=at('data-ev-drop'))){const id=b.dataset.evDrop;changeNotes(n=>{n.events=n.events.filter(x=>x.id!==id);});}
+  else if((b=at('data-ev-edit')))editEvent(NOTES.events.find(x=>x.id===b.dataset.evEdit));
+  else if((b=at('data-ev-pick'))){const o=idea(b.dataset.evPick);if(!o)return;const p=o.type==='kit'?{title:o.name,from:o.from,to:o.from,kind:'kit'}:DIARY[o.key][+b.dataset.i];putEvent({...p});}
+  else if((b=at('data-ev-other'))){const o=idea(b.dataset.evOther);if(o)editEvent({from:o.from,to:o.to,title:'',kind:'holiday'});}
+  else if((b=at('data-ev-no'))){const k=b.dataset.evNo;changeNotes(n=>{n.seen[k]=1;});}
+  else if(at('data-ev-more')){_evMore+=12;renderEvents();}
+});
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function putEvent(ev){const e={id:ev.id||newId(),title:ev.title,from:ev.from,to:ev.to||ev.from,kind:ev.kind};changeNotes(n=>{n.events=n.events.filter(x=>x.id!==e.id).concat(e);});}
+function editEvent(ev){
+  const $=id=>document.getElementById(id);if(!$('evForm'))return;
+  _evEditing=ev&&ev.id||null;$('evTitle').value=ev?ev.title:'';$('evFrom').value=ev?ev.from:'';$('evTo').value=ev?ev.to:'';if(ev)$('evKind').value=ev.kind;
+  $('evSave').textContent=_evEditing?'Save':'Add';$('evCancel').hidden=!ev;
+  if(ev){$('evForm').scrollIntoView({block:'center',behavior:motionOff()?'auto':'smooth'});$('evTitle').focus({preventScroll:true});}
+}
+function saveEvent(e){
+  e.preventDefault();const v=id=>document.getElementById(id).value.trim();
+  if(!v('evTitle')||!v('evFrom'))return;
+  const to=v('evTo')&&v('evTo')>=v('evFrom')?v('evTo'):v('evFrom'),ev={id:_evEditing||undefined,title:v('evTitle'),from:v('evFrom'),to,kind:v('evKind')||'other'};
+  editEvent();putEvent(ev);
+}
+
+/* Events on the charts over time. A chart that wants them says which stretch of time each of
+ * its points stands for (options.eventAxis: {keys, unit}); the shading is drawn on the canvas
+ * and the marks above it are buttons, because the weeks an event explains are often the ones
+ * with no bar to point at. */
+const eventsOn=ax=>ax&&ax.keys&&ax.keys.length&&ax.unit!=='year'&&NOTES&&NOTES.events.length&&hasAdminKey()?ax.keys.map(k=>eventsIn(NOTES.events,k,ax.unit)):null;
+function withEvents(config){
+  const ax=config.options&&config.options.eventAxis;if(!ax)return;
+  const by=eventsOn(ax);if(!by||!by.some(l=>l.length))return;
+  const o=config.options;o.layout={...(o.layout||{}),padding:{...((o.layout||{}).padding||{}),top:26}};
+  const p=o.plugins=o.plugins||{},t=p.tooltip=p.tooltip||{};
+  t.callbacks={...(t.callbacks||{}),footer:items=>{const l=items[0]?by[items[0].dataIndex]:null;return l&&l.length?l.slice(0,4).map(e=>e.title):'';}};
+}
+function eventSpans(c){
+  const ax=c.config.options&&c.config.options.eventAxis,by=eventsOn(ax),x=c.scales&&c.scales.x;if(!by||!x||!c.chartArea)return[];
+  const out={};by.forEach((l,i)=>l.forEach(e=>{const s=out[e.id]=out[e.id]||{e,i,j:i};s.j=i;}));
+  const step=by.length>1?Math.abs(x.getPixelForValue(1)-x.getPixelForValue(0)):x.width,a=c.chartArea;
+  return Object.values(out).map(s=>({e:s.e,l:Math.max(a.left,x.getPixelForValue(s.i)-step/2),r:Math.min(a.right,x.getPixelForValue(s.j)+step/2)})).sort((p,q)=>p.l-q.l);
+}
+const eventMarks={id:'eventMarks',
+  afterLayout(c){placeEvents(c);},
+  beforeDatasetsDraw(c){
+    const s=c.$spans;if(!s||!s.length||!c.chartArea)return;const x=c.ctx,a=c.chartArea;
+    x.save();x.fillStyle=chartTick();x.globalAlpha=.13;
+    // Two events on the same days are one shade, not a darker one.
+    let to=a.left;s.forEach(p=>{const l=Math.max(p.l,to);if(p.r>l){x.fillRect(l,a.top-6,p.r-l,a.bottom-a.top+6);to=p.r;}});x.restore();
+  },
+  beforeDestroy(c){const m=c.$marks;if(m)m.remove();c.$marks=null;},
+};
+function placeEvents(c){
+  const wrap=c.canvas&&c.canvas.parentElement;if(!wrap)return;
+  c.$spans=eventSpans(c);
+  if(!c.$spans.length){if(c.$marks){c.$marks.remove();c.$marks=null;}return;}
+  const groups=[];c.$spans.forEach(s=>{const at=(s.l+s.r)/2,g=groups[groups.length-1];if(g&&at-g.at<24)g.list.push(s.e);else groups.push({at,list:[s.e]});});
+  if(!c.$marks){c.$marks=document.createElement('div');c.$marks.className='ev-marks';wrap.appendChild(c.$marks);}
+  c.$marks.innerHTML=groups.map(g=>`<button type="button" class="ev-mark" style="left:${Math.min(c.width-11,Math.max(11,g.at)).toFixed(1)}px" data-evs="${escapeAttr(g.list.map(e=>e.id).join(' '))}" aria-label="${escapeAttr(g.list.map(e=>e.title+', '+spanWords(e.from,e.to)).join('; '))}">${g.list.length>1?g.list.length:`<span class="ms" aria-hidden="true">${evIcon(g.list[0].kind)}</span>`}</button>`).join('');
+}
+function showEventTip(b){
+  const el=document.getElementById('dashTooltip'),ids=b.dataset.evs.split(' '),l=(NOTES&&NOTES.events||[]).filter(e=>ids.includes(e.id));if(!l.length)return;
+  el.innerHTML=l.slice(0,8).map(e=>`<div style="margin-top:2px"><strong>${escapeHtml(e.title)}</strong><br><span style="opacity:.75">${spanWords(e.from,e.to)}</span></div>`).join('')+(l.length>8?`<div style="opacity:.75">and ${l.length-8} more</div>`:'');
+  el.style.display='block';
+  const r=b.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+  el.style.left=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8))+'px';el.style.top=(r.bottom+8+h>innerHeight?Math.max(8,r.top-h-8):r.bottom+8)+'px';
+}
+['mouseover','focusin','click'].forEach(t=>document.addEventListener(t,e=>{const b=e.target.closest&&e.target.closest('.ev-mark');if(b)showEventTip(b);else if(t==='click'&&_evTip)hideDashTooltip();_evTip=!!b;}));
+['mouseout','focusout'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('.ev-mark')&&!(t==='mouseout'&&_touchPointer))hideDashTooltip();}));
+document.addEventListener('scroll',()=>{if(_evTip){hideDashTooltip();_evTip=false;}},{passive:true,capture:true});
+
+/* ── BACKUP ──
+ * One file with everything this page can see, or the activities alone for a spreadsheet.
+ */
+async function saveBackup(what){
+  if(!hasAdminKey())return;
+  const m=document.getElementById('backupMsg'),b=document.getElementById('backupAllBtn'),day=todayISO();m.className='admin-key-msg';m.textContent='Putting it together…';b.disabled=true;
+  try{
+    let text,name,type,say;
+    if(what==='csv'){text=activitiesCsv(ALL_DATA);name=`activities-${day}.csv`;type='text/csv';say=`${ALL_DATA.length.toLocaleString('en-GB')} activities.`;}
+    else{
+      const get=async p=>{try{const r=await fetch(API_BASE+p,{headers:adminHeaders(),cache:'no-store'});return r.ok?await r.json():null;}catch(e){return null;}};
+      const[zwift,garmin,notes]=await Promise.all(['/zwift-routes','/health','/notes'].map(get));
+      text=JSON.stringify({savedOn:new Date().toISOString(),activities:ALL_DATA.map(plainActivity),gear:GEAR_META,heartRateZones:HR_ZONE_META,zwiftRoutes:zwift,garmin,notes,layout:readLayout()});
+      name=`fitness-backup-${day}.json`;type='application/json';
+      const gone=[[zwift,'the Zwift routes'],[garmin,'the Garmin data'],[notes,'your events and targets']].filter(x=>!x[0]).map(x=>x[1]);
+      say=`${ALL_DATA.length.toLocaleString('en-GB')} activities, ${(text.length/1e6).toFixed(1)} MB.`+(gone.length?` It is missing ${gone.join(' and ')}, which would not load.`:'');
+    }
+    const f=new File([text],name,{type});
+    // A home-screen app on a phone cannot save a link's download, but it can share a file.
+    let share=false;try{share=matchMedia('(pointer:coarse)').matches&&!!navigator.canShare&&navigator.canShare({files:[f]});}catch(e){}
+    if(share){try{await navigator.share({files:[f]});m.textContent='Saved. '+say;return;}catch(e){if(e.name==='AbortError'){m.textContent='';return;}}}
+    const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+    m.textContent='Saved. '+say;
+  }catch(e){m.textContent='Could not be saved: '+e.message;m.className='admin-key-msg bad';}
+  finally{b.disabled=false;}
 }
 
 let sleepView='score';
@@ -6441,7 +6989,7 @@ function renderRecovery(){
   const acts=show&&HEALTH.acts||{};
   const perf=show&&garminHasPerf(acts),runs=show&&garminHasRuns(acts);
   [['perfHeader',perf],['perfZone',perf],['runHeader',runs],['runZone',runs]].forEach(([id,on])=>{const el=document.getElementById(id);if(el)el.hidden=!on;});
-  if(!show){['readiness','sleep','bedtime','hrv','steps','bbcost','teffect','sleepneed','stress','powercurve','fitness','rechr','runform'].forEach(destroyChart);return;}
+  if(!show){['readiness','sleep','bedtime','hrv','steps','bbcost','teffect','sleepneed','stress','powercurve','fitness','rechr','runform','loadday','recover','easy'].forEach(destroyChart);return;}
   const days=HEALTH.days||{};
   const badge=document.getElementById('recoveryBadge');
   if(badge)badge.textContent=garminHistoryLine(days,HEALTH.backfill);
@@ -6451,6 +6999,8 @@ function renderRecovery(){
   }
   ensureCharts().then(()=>{
     renderReadiness(days);
+    renderLoadDay(days);
+    renderRecoverTime(days);
     renderSleep(days);
     renderBedtime(days);
     renderHrv(days);
@@ -6460,7 +7010,7 @@ function renderRecovery(){
     renderSleepNeed(days);
     renderStress(days);
     if(perf){renderPowerCurve(acts);renderFitness(acts);renderRecHr(acts);}
-    if(runs){renderRunForm(acts);renderRunBests(acts);}
+    if(runs){renderRunForm(acts);renderRunBests(acts);renderShoes();renderTired();renderEasy(acts);}
   });
 }
 
@@ -6498,7 +7048,7 @@ function renderSleepNeed(days){
       {type:'line',label:'Need',data:need,borderColor:'#15803d',borderWidth:2,pointRadius:unit==='day'?2:0,tension:.25,spanGaps:true,order:1},
       {type:'line',label:'Baseline',data:base,borderColor:cssVar('--text-light','#6b7280'),borderDash:[4,4],borderWidth:1.5,pointRadius:0,tension:.25,spanGaps:true,order:2},
     ]},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    options:{eventAxis:{keys:healthBuckets(days,range.from,range.to,unit,()=>null).map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw!=null?`${c.dataset.label} ${fmtTime(Math.round(c.raw*3600))}`:''}}},
       scales:{x:recoveryX(),y:recoveryY({beginAtZero:false,ticks:{font:{size:10},color:chartTick(),callback:v=>v+'h'}})}}
   });
@@ -6538,7 +7088,7 @@ function renderStress(days){
   charts.stress=upsertChart('stress',cv.getContext('2d'),{
     type:'bar',
     data:{labels:series[0].map(b=>bucketLabel(b.key,unit)),datasets:STRESS_LEVELS.map(([k,l],i)=>({label:l,data:series[i].map(b=>b.value!=null?+b.value.toFixed(2):null),backgroundColor:cols[k],borderRadius:0,stack:'s'}))},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    options:{eventAxis:{keys:series[0].map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label} ${fmtTime(Math.round(c.raw*3600))}`}}},
       scales:{x:Object.assign(recoveryX(),{stacked:true}),y:recoveryY({stacked:true,beginAtZero:true,ticks:{font:{size:10},color:chartTick(),callback:v=>v+'h'}})}}
   });
@@ -6723,7 +7273,7 @@ function renderRunForm(acts){
   charts.runform=upsertChart('runform',cv.getContext('2d'),{
     type:'line',
     data:{labels,datasets:pair.map(([l,f,col,ax])=>({label:l,data:vals(f),borderColor:col,backgroundColor:col,borderWidth:2,pointRadius:2.5,tension:.3,spanGaps:true,yAxisID:ax}))},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    options:{eventAxis:{keys:keep.map(i=>base[i].key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       scales:{x:Object.assign(recoveryX(),{offset:labels.length<=8}),y:recoveryY({beginAtZero:false}),y2:recoveryY({beginAtZero:false,position:'right',grid:{display:false}})}}
   });
   const recs=keys.map(k=>rd[k]);
@@ -6760,6 +7310,147 @@ function renderRunBests(acts){
   showOdd('runbests',acts,range,f=>f.k==='split');
 }
 
+/* ── GARMIN AND STRAVA TOGETHER ──
+ * Cards that need both: load for what never reached the watch, recovery after big days,
+ * shoes, tired legs and easy days. The sums are in calc.js; these draw them.
+ */
+function renderLoadDay(days){
+  const cv=document.getElementById('chartLoadday');if(!cv)return;
+  const acts=HEALTH.acts||{},L=once('load',()=>loadDays(ALL_DATA,GARMIN_BY_ACT,acts,topHr())),since=Object.keys(L.days).filter(d=>L.days[d].known>0).sort()[0];
+  // Before the watch counted load there was nothing for it to miss.
+  const own={};Object.keys(L.days).forEach(d=>{if(since&&d>=since)own[d]=1;});
+  const range=since?healthRange(activeYear,own):null;
+  const keys=range?Object.keys(own).filter(d=>d>=range.from&&d<=range.to):[];
+  if(!keys.length){setChartEmpty('chartLoadday','No training load from Garmin '+periodPhrase(activeYear)+'.');chartSummary('loadday',[],'');return;}
+  setChartEmpty('chartLoadday');
+  const unit=pickUnit('loadday',range),known=healthBuckets(L.days,range.from,range.to,unit,(r,d)=>own[d]?r.known:null,'sum'),est=healthBuckets(L.days,range.from,range.to,unit,(r,d)=>own[d]?r.est:null,'sum');
+  const col='#6366f1',one=v=>v?Math.round(v):null;
+  document.getElementById('loaddaySub').textContent=`Training load by ${unit}. Solid is Garmin's own; pale is worked out here for activities that never reached the watch, Zwift rides above all.`;
+  destroyChart('loadday');
+  charts.loadday=upsertChart('loadday',cv.getContext('2d'),{type:'bar',
+    data:{labels:known.map(b=>bucketLabel(b.key,unit)),datasets:[
+      {label:'From Garmin',data:known.map(b=>one(b.value)),backgroundColor:col,borderRadius:0,stack:'l'},
+      {label:'Estimated',data:est.map(b=>one(b.value)),backgroundColor:hexA(col,.35),borderRadius:0,stack:'l'},
+    ]},
+    options:{eventAxis:{keys:known.map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{tooltip:{filter:i=>i.raw!=null,callbacks:{label:c=>`${c.dataset.label} ${c.raw.toLocaleString('en-GB')}`}}},
+      scales:{x:Object.assign(recoveryX(),{stacked:true}),y:recoveryY({stacked:true,beginAtZero:true,ticks:{font:{size:10},color:chartTick(),callback:v=>v.toLocaleString('en-GB')}})}}});
+  const k=keys.reduce((s,d)=>s+L.days[d].known,0),e=keys.reduce((s,d)=>s+L.days[d].est,0),weeks=Math.max(1,daysBetween(range.from,range.to)/7),share=Math.round(e/(k+e)*100);
+  chartSummary('loadday',[
+    {n:Math.round((k+e)/weeks).toLocaleString('en-GB'),label:'a week, all told',col},
+    {n:Math.round(k/weeks).toLocaleString('en-GB'),label:'a week by Garmin\'s count',col},
+    ...(L.model?[{n:share+'%',label:'of it estimated',col:hexA(col,.45)}]:[]),
+  ],L.model?(share?`Garmin's own count misses about ${share}% of your load ${periodPhrase(activeYear)}. `:`Garmin has load for almost everything ${periodPhrase(activeYear)}. `)
+    +`The estimate turns time and heart rate into load at the rate your own ${L.model.n.toLocaleString('en-GB')} activities with both show, and on those it is typically ${Math.round(L.model.miss*100)}% out for a single one. Activities with no heart rate at all are still missing.`
+    :'There are too few activities with both a load and a heart rate to estimate the rest.');
+}
+
+function renderRecoverTime(days){
+  const cv=document.getElementById('chartRecover');if(!cv)return;
+  const range=healthRange(activeYear,days),pick=activeYear!=='All'&&range?once('rec'+activeYear,()=>recoveryTime(days,ALL_DATA,topHr(),range.from,range.to)):null,r=pick||once('recAll',()=>recoveryTime(days,ALL_DATA,topHr()));
+  if(!r){setChartEmpty('chartRecover','Needs a few big days with HRV or a resting heart rate around them.');chartSummary('recover',[],'');return;}
+  setChartEmpty('chartRecover');
+  const teal='#0d9488',red='#ef4444',none={pointRadius:0,pointHoverRadius:0,borderWidth:0,borderColor:'transparent',noKey:true,spanGaps:true},one=v=>v==null?null:+v.toFixed(2);
+  document.getElementById('recoverSub').textContent=`After your ${r.events} biggest days ${pick?periodPhrase(activeYear):'on record'} (the top tenth by effort), against the four weeks before each. The shading is how sure that is.`
+    +(!pick&&activeYear!=='All'?` ${periodLabel(activeYear)} has too few on its own.`:'');
+  const line=(s,label,col)=>s?[
+    {label:label+' least',data:s.pts.map(p=>p.v==null?null:one(p.v-p.e)),fill:false,backgroundColor:'transparent',...none},
+    {label:label+' most',data:s.pts.map(p=>p.v==null?null:one(p.v+p.e)),fill:'-1',backgroundColor:hexA(col,.14),...none},
+    {label,data:s.pts.map(p=>one(p.v)),borderColor:col,backgroundColor:col,borderWidth:2.5,pointRadius:3,pointHoverRadius:5,tension:0,spanGaps:true,fill:false,src:s},
+  ]:[];
+  destroyChart('recover');
+  charts.recover=upsertChart('recover',cv.getContext('2d'),{type:'line',
+    data:{labels:Array.from({length:RECOVER_DAYS+1},(_,i)=>i===0?'That morning':i===1?'1 day on':i+' days'),datasets:[...line(r.hrv,'HRV',teal),...line(r.rhr,'Resting heart rate',red)]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'bottom'},tooltip:{filter:i=>!!i.dataset.src&&i.raw!=null,callbacks:{label:c=>{const p=c.dataset.src.pts[c.dataIndex];return`${c.dataset.label} ${p.v>=0?'+':'−'}${Math.abs(p.v).toFixed(1)}%, give or take ${p.e.toFixed(1)} (${p.n} times)`;}}}},
+      scales:{x:recoveryX(),y:recoveryY({title:{display:true,text:'Against your usual',font:{size:10},color:chartTick()},ticks:{font:{size:10},color:chartTick(),callback:v=>(v>0?'+':v<0?'−':'')+Math.abs(+v.toFixed(1))+'%'}})}}});
+  const say=(s,name,way)=>!s?'':!s.hit?`${name} does not clearly move. `:`${name} is ${way} about ${Math.abs(s.worst.v).toFixed(0)||'under 1'}% at its worst, ${s.worst.day===1?'the next morning':s.worst.day+' days on'}, and ${s.settled?`is back to usual by day ${s.settled}`:'has not fully settled a week later'}. `;
+  const chip=(s,label,col)=>s?[{n:!s.hit?'No clear change':s.settled?`${s.settled} days`:'Over a week',label,col}]:[];
+  chartSummary('recover',[...chip(r.hrv,'for HRV',teal),...chip(r.rhr,'for resting heart rate',red)],
+    (say(r.hrv,'HRV','down')+say(r.rhr,'Resting heart rate','up')).trim()+' The count stops at your next big day, so later days rest on fewer of them.');
+}
+
+let shoeView='gct',shoeAll=false;
+function setShoeView(v){shoeView=v;renderShoes();}
+function renderShoes(){
+  const el=document.getElementById('shoesRows');if(!el)return;
+  document.querySelectorAll('[data-shoeview]').forEach(b=>b.classList.toggle('active',b.dataset.shoeview===shoeView));
+  const r=once('shoes'+shoeView,()=>shoeForm(ALL_DATA,GARMIN_BY_ACT,shoeView)),gct=shoeView==='gct',show=v=>gct?Math.round(v)+' ms':(v/100).toFixed(2)+' m';
+  if(!r){el.innerHTML='<div class="chart-empty" style="position:static;height:auto;padding:24px 0">Needs two pairs with at least eight runs each that the watch measured.</div>';chartSummary('shoes',[],'');return;}
+  document.getElementById('shoesSub').textContent=`${gct?'Time on the ground each step':'Length of each step'}, as it would be with every pair at ${fmtPace(r.pace)}. All your history; the bar is how sure that is.`;
+  const lo=Math.min(...r.rows.map(x=>x.lo)),hi=Math.max(...r.rows.map(x=>x.hi)),at=v=>((v-lo)/((hi-lo)||1)*100).toFixed(1),col=groupColor('Run');
+  // The pairs of the last two years, with the rest a tap away: thirteen rows is a list, not an answer.
+  const late=r.rows.filter(x=>x.last>=dayOn(todayISO(),-730)),some=!shoeAll&&late.length>=2&&late.length<r.rows.length?late:r.rows,rows=gct?some:[...some].reverse();
+  el.innerHTML=rows.map(x=>`<div class="rg-row"><div class="rg-name" title="${escapeAttr(x.name)}">${escapeHtml(gearLabel(x.name))}<small>${x.n} runs · last ${fmtDate(x.last)}</small></div>
+    <div class="rg-track" aria-hidden="true"><i style="left:${at(x.lo)}%;width:${(at(x.hi)-at(x.lo)).toFixed(1)}%;background:${col}"></i><b style="left:${at(x.v)}%;background:${col}"></b></div><div class="rg-val">${show(x.v)}</div></div>`).join('')+(late.length>=2&&late.length<r.rows.length?`<button type="button" class="page-btn ev-more" onclick="shoeAll=!shoeAll;renderShoes()">${shoeAll?'Only the last two years':`Show ${r.rows.length-late.length} older pair${r.rows.length-late.length===1?'':'s'}`}</button>`:'');
+  const a=rows[0],b=rows[rows.length-1],d=Math.abs(a.v-b.v),noise=1.4*Math.hypot((a.hi-a.lo)/2,(b.hi-b.lo)/2),gap=gct?`${Math.round(d)} ms`:`${Math.round(d)} cm`;
+  chartSummary('shoes',[],d<=noise?`No pair stands apart: the ${gap} between ${gearLabel(a.name)} and ${gearLabel(b.name)} is inside what these runs can tell apart.`
+    :`${gearLabel(a.name)} ${gct?'spends least time on the ground':'gives the longest step'}, ${gap} ${gct?'less':'more'} than ${gearLabel(b.name)} at the same pace. Shoes also change with the ground and the years you wore them, so read it as a link, not the shoe's doing.`);
+}
+
+function renderTired(){
+  const el=document.getElementById('tiredTable');if(!el)return;
+  const r=once('tired',()=>tiredLegs(ALL_DATA,GARMIN_BY_ACT,topHr()));
+  if(!r){el.innerHTML='<div class="chart-empty" style="position:static;height:auto;padding:24px 0">Needs ten runs the day after a hard ride, and ten on fresh legs.</div>';chartSummary('tired',[],'');return;}
+  const F={gct:[v=>Math.round(v)+' ms',v=>Math.round(v)+' ms'],stride:[v=>(v/100).toFixed(2)+' m',v=>v.toFixed(1)+' cm'],cad:[v=>Math.round(v)+' spm',v=>v.toFixed(1)+' spm'],vr:[v=>v.toFixed(1)+'%',v=>v.toFixed(2)+' pts'],hr:[v=>Math.round(v)+' bpm',v=>v.toFixed(1)+' bpm']};
+  const most=r.rows.reduce((b,x)=>x.n[1]>b.n[1]?x:b);
+  document.getElementById('tiredSub').textContent=`Up to ${most.n[1]} runs the day after a hard ride (the top quarter of your riding days), against ${most.n[0]} after a day off both, at the same pace and in the same years`;
+  el.innerHTML=`<table class="run-bests fig-table"><thead><tr><th>At the same pace</th><th>Fresh</th><th>Day after</th><th>Change</th></tr></thead><tbody>${r.rows.map(x=>`<tr><td>${x.name}</td><td>${F[x.k][0](x.fresh)}</td><td>${F[x.k][0](x.tired)}</td><td${x.real?' style="font-weight:700"':' class="rb-when"'}>${x.real?(x.d>0?'+':'−')+F[x.k][1](Math.abs(x.d)):'None clear'}</td></tr>`).join('')}</tbody></table>`;
+  const real=r.rows.filter(x=>x.real),word=x=>`${x.name.toLowerCase()} is ${F[x.k][1](Math.abs(x.d))} ${x.k==='stride'||x.k==='gct'?(x.d>0?'longer':'shorter'):x.d>0?'higher':'lower'}`,low=real.find(x=>x.k==='hr'&&x.d<0);
+  chartSummary('tired',[],real.length?`The day after a hard ride your ${real.map(word).join(', and ')} at the same pace.${low?' A heart rate that sits low the day after hard work is often tiredness, not fitness.':''} Everything else is inside the usual run-to-run spread.`:'A hard ride the day before leaves no clear mark on how you run: every difference here is inside the usual run-to-run spread.');
+}
+
+function renderEasy(acts){
+  const cv=document.getElementById('chartEasy'),list=document.getElementById('easyList');if(!cv)return;
+  const lt=once('lt',()=>{const s=fitnessSeries(acts).lt;return s.length?s[s.length-1].value:0;}),r=once('easy',()=>easyRuns(ALL_DATA,GARMIN_BY_ACT,lt,topHr())),range=actRange(acts);
+  const runs=r&&range?r.runs.filter(x=>x.a.date>=range.from&&x.a.date<=range.to):[];
+  if(!runs.length){setChartEmpty('chartEasy',`No runs rated ${3} or less out of 10 on the watch, with a heart rate, ${periodPhrase(activeYear)}.`);chartSummary('easy',[],'');list.innerHTML='';return;}
+  setChartEmpty('chartEasy');
+  const unit=pickUnit('easy',range,healthAutoUnit(range.from,range.to)==='day'?'week':null),day={};runs.forEach(x=>{const d=day[x.a.date]=day[x.a.date]||{ok:0,over:0};d[x.over?'over':'ok']++;});
+  const from=runs.reduce((m,x)=>x.a.date<m?x.a.date:m,range.to),b=k=>healthBuckets(day,activeYear==='All'?from:range.from,range.to,unit,d=>d[k],'sum'),ok=b('ok'),over=b('over'),col=groupColor('Run'),amber='#f59e0b';
+  document.getElementById('easySub').textContent=`Runs you rated 3 or less out of 10. Easy running stays under ${r.top} bpm for you: ${r.from==='threshold'?`89% of the threshold Garmin gives you, ${Math.round(lt)}`:'80% of your highest heart rate'}.`;
+  destroyChart('easy');
+  charts.easy=upsertChart('easy',cv.getContext('2d'),{type:'bar',
+    data:{labels:ok.map(x=>bucketLabel(x.key,unit)),datasets:[{label:'Easy by heart rate too',data:ok.map(x=>x.value||null),backgroundColor:col,borderRadius:0,stack:'e'},{label:'Harder than it felt',data:over.map(x=>x.value||null),backgroundColor:amber,borderRadius:0,stack:'e'}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom'},tooltip:{filter:i=>i.raw!=null,callbacks:{label:c=>`${c.dataset.label}: ${c.raw} run${c.raw===1?'':'s'}`}}},
+      scales:{x:Object.assign(recoveryX(),{stacked:true}),y:recoveryY({stacked:true,beginAtZero:true,ticks:{font:{size:10},color:chartTick(),precision:0}})}}});
+  const hot=runs.filter(x=>x.over).sort((x,y)=>x.a.date<y.a.date?1:-1),pct=Math.round(hot.length/runs.length*100);
+  list.innerHTML=hot.length?`<ul class="plain-list">${hot.slice(0,4).map(x=>`<li><button type="button" onclick="openActivityModal('${escapeAttr(String(x.a.id))}')"><strong>${escapeHtml(x.a.name||'Run')}</strong><span>${Math.round(x.hr)} bpm</span><span>${fmtDate(x.a.date)} · you gave it ${x.rpe} out of 10</span></button></li>`).join('')}</ul>`:'';
+  chartSummary('easy',[{n:pct+'%',label:`of ${runs.length} easy runs were not`,col:amber}],hot.length?`${hot.length} of the ${runs.length} runs you called easy ${periodPhrase(activeYear)} averaged over ${r.top} bpm.${hot.length>4?' The latest four are listed.':''} Heat, hills and a loose strap all push heart rate up too.`:`Every run you called easy ${periodPhrase(activeYear)} was.`);
+}
+
+/* A marathon's sixteen weeks against the last sixteen, or against the build for a race you
+ * have put in What was going on. The miles are public; sleep and heart rate need the key. */
+let buildPick=null;
+function setBuildPick(id){buildPick=id;renderBuild();}
+function renderBuild(){
+  const cv=document.getElementById('chartBuild'),ctl=document.getElementById('buildCtl'),tb=document.getElementById('buildTable');if(!cv)return;
+  const all=once('mars',()=>marathonsIn(ALL_DATA)),today=todayISO();
+  const best=all.length?all.reduce((b,m)=>m.sec<b.sec?m:b):null,race=all.find(m=>m.id===buildPick)||best;
+  ctl.hidden=all.length<2;ctl.innerHTML=all.slice(0,5).map(m=>`<button type="button" class="chart-ctl-btn${race===m?' active':''}" onclick="setBuildPick('${escapeAttr(m.id)}')">${m.date.slice(0,4)} · ${fmtPRTime(m.sec)}</button>`).join('');
+  if(!race){setChartEmpty('chartBuild','No marathon on record to compare with.');chartSummary('build',[],'');tb.innerHTML='';return;}
+  setChartEmpty('chartBuild');
+  const days=HEALTH&&hasAdminKey()&&HEALTH.days||{},next=NOTES&&hasAdminKey()?NOTES.events.filter(e=>e.kind==='race'&&e.from>today&&e.from<=dayOn(today,7*BUILD_WEEKS)&&/marathon/i.test(e.title)&&!/half/i.test(e.title))[0]:null;
+  const end=next?next.from:dayOn(today,1),now=buildBlock(ALL_DATA,days,end,today),whole=buildBlock(ALL_DATA,days,race.date),left=next?daysBetween(today,end)-1:0,then=next?buildBlock(ALL_DATA,days,race.date,dayOn(race.date,-left)):whole;
+  const u=distUnit(),mi=v=>+milesIn(v).toFixed(1),col=groupColor('Run'),name=race.name.replace(/\s+/g,' ').trim();
+  document.getElementById('buildSub').textContent=`Miles run each week: ${next?`the build for ${next.title}, ${left} day${left===1?'':'s'} to go,`:'your last sixteen weeks'} against the sixteen before ${name} (${fmtPRTime(race.sec)}). The filters above do not change it.`.replace('Miles',unit==='mi'?'Miles':'Kilometres');
+  destroyChart('build');
+  charts.build=upsertChart('build',cv.getContext('2d'),{type:'bar',
+    data:{labels:now.weeks.map((w,i)=>String(BUILD_WEEKS-i)),datasets:[
+      {type:'line',label:`Before ${name}`,data:whole.weeks.map(w=>mi(w.run)),borderColor:cssVar('--text-muted','#6b7280'),backgroundColor:cssVar('--text-muted','#6b7280'),borderWidth:2,pointRadius:2.5,pointHoverRadius:5,tension:0,order:1},
+      {label:next?`For ${next.title}`:'The last sixteen weeks',data:now.weeks.map(w=>w.on?mi(w.run):null),backgroundColor:col,borderRadius:0,order:2},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'bottom'},tooltip:{filter:i=>i.raw!=null,callbacks:{title:c=>{const n=BUILD_WEEKS-c[0].dataIndex;return n===1?'The last week':`${n} weeks out`;},label:c=>{const w=(c.datasetIndex?now:whole).weeks[c.dataIndex];return`${c.dataset.label}: ${c.raw} ${u} in ${w.runs} run${w.runs===1?'':'s'}, week of ${fmtDate(w.from)}`;}}}},
+      scales:{x:{grid:{display:false},title:{display:true,text:next?'Weeks before the race':'Weeks to the race then, and to today now',font:{size:10},color:chartTick()},ticks:{font:{size:10},color:chartTick(),autoSkip:false,maxRotation:0}},y:recoveryY({beginAtZero:true})}}});
+  const rows=[[`${unit==='mi'?'Miles':'Kilometres'} a week`,b=>mi(b.run).toFixed(0)],['Runs a week',b=>b.runs.toFixed(1)],[`Longest run`,b=>`${mi(b.long).toFixed(1)} ${u}`],['Riding a week',b=>fmtTime(Math.round(b.ride*3600))],
+    ['Sleep a night',b=>b.sleep&&fmtTime(Math.round(b.sleep))],['Sleep score',b=>b.score&&Math.round(b.score)],['Resting heart rate',b=>b.rhr&&Math.round(b.rhr)+' bpm'],['HRV',b=>b.hrv&&Math.round(b.hrv)+' ms']].map(([l,f])=>[l,f(now),f(then)]).filter(r=>r[1]||r[2]);
+  tb.innerHTML=`<table class="run-bests fig-table"><thead><tr><th>${next?'To the same point':'Over the sixteen weeks'}</th><th>Now</th><th>Then</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]||'—'}</td><td>${r[2]||'—'}</td></tr>`).join('')}</tbody></table>`;
+  const d=now.run-then.run,near=Math.abs(d)<Math.max(1,then.run*.05),far=now.long<then.long*.8;
+  chartSummary('build',[],`${near?`You are running about as much as you were then`:`You are running ${mi(Math.abs(d)).toFixed(0)} ${u} a week ${d>0?'more':'less'} than you were then`}${far?`, ${near||d>0?'but':'and'} your longest run is ${mi(now.long).toFixed(0)} ${u} against ${mi(then.long).toFixed(0)}. That is the gap a marathon finds`:now.long>=then.long?', and your longest run is at least as long':''}.`
+    +(next?'':` ${!hasAdminKey()?'':'Add your next marathon to What was going on, as a race, and this lines up with it.'}`));
+}
+
 // How far back Garmin's days go, and whether the cron is still reading further: the
 // first thing to know when a chart stops short.
 function garminHistoryLine(days,back){
@@ -6778,7 +7469,7 @@ function garminHistoryLine(days,back){
 function renderMorning(show){
   const el=document.getElementById('sumMorning');
   if(!el)return;
-  const days=show&&HEALTH.days||{};
+  const days=show&&HEALTH&&HEALTH.days||{};
   const today=todayLocalISO();
   const y=new Date();y.setDate(y.getDate()-1);
   const yday=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');
@@ -6789,8 +7480,9 @@ function renderMorning(show){
   if(n.hrv!=null)bits.push(`HRV <strong>${n.hrv} ms</strong>`+(n.hrvStatus?` <span class="${n.hrvStatus==='BALANCED'?'':'sm-off'}">${n.hrvStatus.toLowerCase()}</span>`:''));
   if(rhr!=null)bits.push(`Resting HR <strong>${rhr}</strong>`);
   if(n.bbMax!=null)bits.push(`Body Battery <strong>${n.bbMax}</strong>`);
-  el.hidden=!bits.length;
-  el.innerHTML=bits.length?`<span>This morning</span>${bits.map(b=>`<span>${b}</span>`).join('')}`:'';
+  const odd=show&&CHECKS.length?`<button type="button" class="sm-check" onclick="setTab('check')">${CHECKS.length} thing${CHECKS.length===1?'':'s'} in your data to check</button>`:'';
+  el.hidden=!bits.length&&!odd;
+  el.innerHTML=(bits.length?`<span>This morning</span>${bits.map(b=>`<span>${b}</span>`).join('')}`:'')+odd;
 }
 
 // The last 90 days, whatever the period: this card is "how am I now".
@@ -6823,7 +7515,7 @@ function renderReadiness(days){
       {type:'line',label:'HRV off-balance',data:off,borderColor:'transparent',backgroundColor:warn,pointRadius:4,pointHoverRadius:5,showLine:false,yAxisID:'y',order:0},
       {label:'Training',data:hours,backgroundColor:chartGrid(),borderRadius:0,yAxisID:'y2',order:2},
     ]},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    options:{eventAxis:{keys:span,unit:'day'},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{filter:it=>it.raw!=null,callbacks:{label:c=>{
         if(c.dataset.label==='Resting HR')return`Resting HR ${c.raw} bpm`;
         if(c.dataset.label==='HRV off-balance'){const s=days[span[c.dataIndex]];return`HRV ${s&&s.hrv!=null?s.hrv+' ms · ':''}${(s&&s.hrvStatus||'').toLowerCase()}`;}
@@ -6860,7 +7552,7 @@ function renderSleep(days){
     const series=parts.map(([k])=>healthBuckets(days,range.from,range.to,unit,r=>r.sleepSec&&r[k]!=null?r[k]/3600:null,'avg'));
     if(sub)sub.textContent=`Hours in each stage, ${noteUnit(unit)}`;
     config={type:'bar',data:{labels:series[0].map(labels),datasets:parts.map(([,lbl,col],i)=>({label:lbl,data:series[i].map(b=>b.value!=null?+b.value.toFixed(2):null),backgroundColor:col,borderRadius:0,stack:'s'}))},
-      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      options:{eventAxis:{keys:series[0].map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
         plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label} ${fmtTime(Math.round(c.raw*3600))}`}}},
         scales:{x:Object.assign(recoveryX(),{stacked:true}),y:recoveryY({stacked:true,beginAtZero:true,ticks:{font:{size:10},color:chartTick(),callback:v=>v+'h'}})}}};
   }else{
@@ -6873,7 +7565,7 @@ function renderSleep(days){
     const ds=[{label:'Score',data:vals,backgroundColor:q?q.map(k=>SLEEP_Q_COL[k]||'#a5b4fc'):'#818cf8',borderRadius:0,order:2}];
     if(roll)ds.push({type:'line',label:'7-night average',data:roll,borderColor:cssVar('--text','#111'),borderWidth:1.5,pointRadius:0,tension:.3,spanGaps:true,order:1});
     config={type:'bar',data:{labels:b.map(labels),datasets:ds},
-      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      options:{eventAxis:{keys:b.map(x=>x.key),unit},responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
         tooltip:{callbacks:{label:c=>c.dataset.label==='Score'&&q&&q[c.dataIndex]?`Score ${c.raw} · ${q[c.dataIndex].toLowerCase()}`:`${c.dataset.label} ${c.raw}`}}},
         scales:{x:recoveryX(),y:recoveryY({min:0,max:100})}}};
   }
@@ -6918,7 +7610,7 @@ function renderBedtime(days){
       {type:'line',label:'Suggested bedtime from',data:recS,borderColor:'#15803d',borderWidth:1,pointRadius:0,spanGaps:true,order:5},
       {type:'line',label:'Suggested bedtime to',data:recE,borderColor:'#15803d',borderWidth:1,pointRadius:0,spanGaps:true,fill:'-1',backgroundColor:'rgba(21,128,61,.15)',order:4},
     ]:[])},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    options:{eventAxis:{keys:bed.map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
       tooltip:{callbacks:{label:c=>c.dataset.type==='line'?(c.raw!=null?`${c.dataset.label} ${nightClock(c.raw)}`:''):c.raw?`${nightClock(c.raw[0])} to ${nightClock(c.raw[1])}`:''}}},
       scales:{x:recoveryX(),
         // Evening at the top, morning at the bottom, the way a night is read.
@@ -6965,7 +7657,7 @@ function renderHrv(days){
   if(wk)ds.push({label:'7-day average',data:wk,borderColor:cssVar('--text','#111'),borderWidth:1.2,borderDash:[4,3],pointRadius:0,tension:.3,spanGaps:true});
   destroyChart('hrv');
   charts.hrv=upsertChart('hrv',cv.getContext('2d'),{type:'line',data:{labels,datasets:ds},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    options:{eventAxis:{keys:healthBuckets(days,range.from,range.to,unit,()=>null).map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{filter:it=>it.raw!=null&&it.dataset.label!=='Balanced (low)',callbacks:{label:c=>{
         if(c.dataset.label==='Balanced range')return lo[c.dataIndex]!=null?`Balanced ${lo[c.dataIndex]}–${c.raw} ms`:'';
         if(c.dataset.label==='HRV')return`HRV ${c.raw} ms`+(status&&status[c.dataIndex]?' · '+status[c.dataIndex].toLowerCase():'');
@@ -6989,9 +7681,12 @@ function renderHrv(days){
   chartSummary('hrv',chips,verdict);
 }
 
+let stepView='total';
+function setStepView(v){stepView=v;renderSteps(HEALTH&&HEALTH.days||{});}
 function renderSteps(days){
   const cv=document.getElementById('chartSteps');
   if(!cv)return;
+  document.querySelectorAll('[data-stepview]').forEach(b=>b.classList.toggle('active',b.dataset.stepview===stepView));
   const range=healthRange(activeYear,days);
   const today=todayLocalISO();
   // Today's count is still running, so it is left out of averages and records.
@@ -6999,6 +7694,7 @@ function renderSteps(days){
   const unit=pickUnit('steps',range);
   if(!keys.length){setChartEmpty('chartSteps','No steps from Garmin '+periodPhrase(activeYear)+'.');chartSummary('steps',[],'');return;}
   setChartEmpty('chartSteps');
+  if(stepView==='split'){renderStepSplit(cv,days,range,unit,keys,today);return;}
   const b=healthBuckets(days,range.from,range.to,unit,(r,k)=>k<today?r.steps:null,'avg');
   const goals=keys.map(k=>days[k].stepGoal).filter(v=>v>0).sort((x,y)=>x-y);
   const goal=goals.length?goals[Math.floor(goals.length/2)]:null;
@@ -7010,7 +7706,7 @@ function renderSteps(days){
   if(goal)ds.push({type:'line',label:'Goal',data:vals.map(()=>goal),borderColor:cssVar('--text','#111'),borderWidth:1,borderDash:[5,4],pointRadius:0,order:1});
   destroyChart('steps');
   charts.steps=upsertChart('steps',cv.getContext('2d'),{type:'bar',data:{labels:b.map(x=>bucketLabel(x.key,unit)),datasets:ds},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    options:{eventAxis:{keys:b.map(x=>x.key),unit},responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
       tooltip:{callbacks:{label:c=>c.dataset.label==='Goal'?`Goal ${c.raw.toLocaleString('en-GB')}`:`${c.raw.toLocaleString('en-GB')} ${unit==='day'?'steps':'a day'}`+(unit==='year'&&b[c.dataIndex].n<360?` (${b[c.dataIndex].n} days recorded)`:'')}}},
       scales:{x:recoveryX(),y:recoveryY({beginAtZero:true,ticks:{font:{size:10},color:chartTick(),callback:v=>v>=1000?(v/1000)+'k':v}})}}});
   const steps=keys.map(k=>days[k].steps);
@@ -7023,6 +7719,22 @@ function renderSteps(days){
   if(atGoal!=null)chips.push({n:atGoal+'%',label:'of days at goal',col:'#15803d'});
   chips.push({n:total>=1e6?(total/1e6).toFixed(1)+'m':total.toLocaleString('en-GB'),label:'steps in all',col:'#94a3b8'});
   chartSummary('steps',chips,`Averaging ${avg.toLocaleString('en-GB')} steps a day ${periodPhrase(activeYear)}`+(atGoal!=null?`, at or over your goal on ${atGoal}% of days.`:'.'));
+}
+
+// The same steps by where they came from, so what is left is the moving about you do anyway.
+function renderStepSplit(cv,days,range,unit,keys,today){
+  const parts=once('steps',()=>stepsParts(ALL_DATA,GARMIN_BY_ACT)),split=k=>stepsSplit(days[k].steps,parts[k]);
+  const S=[['rest','Everything else','#94a3b8'],['walk','Recorded walks',groupColor('Walk')],['run','Runs',groupColor('Run')]];
+  const b=S.map(([k])=>healthBuckets(days,range.from,range.to,unit,(r,d)=>d<today&&r.steps!=null?split(d)[k]:null,'avg'));
+  document.getElementById('stepsSub').textContent=(unit==='day'?'Steps each day':`Average steps a day, by ${unit}`)+', by where they came from. Runs and walks are worked out from cadence, so the split is close rather than exact.';
+  destroyChart('steps');
+  charts.steps=upsertChart('steps',cv.getContext('2d'),{type:'bar',data:{labels:b[0].map(x=>bucketLabel(x.key,unit)),datasets:S.map(([,label,col],i)=>({label,data:b[i].map(x=>x.value!=null?Math.round(x.value):null),backgroundColor:col,borderRadius:0,stack:'s'}))},
+    options:{eventAxis:{keys:b[0].map(x=>x.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{tooltip:{filter:i=>i.raw!=null,callbacks:{label:c=>`${c.dataset.label} ${c.raw.toLocaleString('en-GB')}`}}},
+      scales:{x:Object.assign(recoveryX(),{stacked:true}),y:recoveryY({stacked:true,beginAtZero:true,ticks:{font:{size:10},color:chartTick(),callback:v=>v>=1000?(v/1000)+'k':v}})}}});
+  const did=once('trained',()=>{const o={};ALL_DATA.forEach(a=>{if(typeGroup(a.type)!=='Walk')o[a.date]=1;});return o;}),mean=(ks,f)=>ks.length?Math.round(ks.reduce((s,k)=>s+f(split(k)),0)/ks.length):null;
+  const off=keys.filter(k=>!did[k]),on=keys.filter(k=>did[k]),x=mean(off,p=>p.rest),y=mean(on,p=>p.rest),n=v=>v.toLocaleString('en-GB'),whole=mean(keys,p=>p.rest);
+  chartSummary('steps',[{n:n(whole),label:'a day outside runs and walks',col:S[0][2]},...(x!=null&&y!=null?[{n:n(x),label:`on the ${off.length.toLocaleString('en-GB')} days you did not train`,col:S[0][2]},{n:n(y),label:'on days you did',col:S[0][2]}]:[])],
+    x!=null&&y!=null&&off.length>=5&&on.length>=5?(Math.abs(x-y)<Math.max(300,y*.08)?'You move about as much on rest days as on training days, once the workouts are taken out.':x<y?`On rest days you also move about less: ${n(y-x)} fewer steps, before counting the workout you did not do.`:`You move about more on rest days, by ${n(x-y)} steps, so they are not days on the sofa.`)+' A walk you did not record counts as everything else.':'');
 }
 
 // Body Battery used against time moving: which kinds of workout take most out of you
@@ -7071,7 +7783,7 @@ function renderTrainingEffect(){
   destroyChart('teffect');
   charts.teffect=upsertChart('teffect',cv.getContext('2d'),{type:'bar',
     data:{labels:first.map(b=>bucketLabel(b.key,unit)),datasets:labelsSeen.map(k=>({label:teLabel(k),data:byLabel[k].map(b=>b.value?+b.value.toFixed(2):null),backgroundColor:TE_COL[k]||'#94a3b8',borderRadius:0,stack:'t'}))},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    options:{eventAxis:{keys:first.map(b=>b.key),unit},responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{tooltip:{filter:it=>it.raw!=null,callbacks:{label:c=>`${c.dataset.label} ${fmtTime(Math.round(c.raw*3600))}`}}},
       scales:{x:Object.assign(recoveryX(),{stacked:true}),y:recoveryY({stacked:true,beginAtZero:true,ticks:{font:{size:10},color:chartTick(),callback:v=>v+'h'}})}}});
   const sub=document.getElementById('teffectSub');
@@ -7114,7 +7826,7 @@ function renderLoad(data,t=LOAD_TARGET){
       {label:'28-day average',data:chronic,borderColor:'#94a3b8',backgroundColor:'rgba(148,163,184,.14)',fill:true,tension:.25,pointRadius:0,borderWidth:2,order:1},
       {label:'7-day total',data:acute,borderColor:heroColor(),backgroundColor:'transparent',fill:false,tension:.2,pointRadius:0,borderWidth:2,order:0},
     ]},
-    options:{
+    options:{eventAxis:{keys:w.labels,unit:'day'},
       plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},
         tooltip:{mode:'index',intersect:false,callbacks:{
           title:c=>fmtDate(c[0].label),
@@ -7352,7 +8064,7 @@ function renderWeekDistance(data,t=SUM_DIST_TARGET){
       {label:'28-day average',data:w.chronic,borderColor:cssVar('--other','#94a3b8'),backgroundColor:'rgba(148,163,184,.14)',fill:true,tension:.25,pointRadius:0,borderWidth:2,order:1},
       {label:'7-day total',data:w.acute,borderColor:heroColor(),backgroundColor:'transparent',fill:false,tension:.2,pointRadius:0,borderWidth:2,order:0},
     ]},
-    options:{
+    options:{eventAxis:{keys:w.labels,unit:'day'},
       plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},
         tooltip:{mode:'index',intersect:false,callbacks:{
           title:c=>fmtDate(c[0].label),
@@ -7726,7 +8438,7 @@ function renderEffort(data,monthKeys){
     type:'bar',
     data:{labels:monthKeys.map(monthLabel),datasets:[{data:monthKeys.map(m=>Math.round(by[m]||0)),
       backgroundColor:monthKeys.map(m=>m===now?'#ff385c55':'#ff385c'),borderRadius:0}]},
-    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toLocaleString('en-GB')} effort${monthKeys[c.dataIndex]===now?' so far':''}`}}},
+    options:{eventAxis:{keys:monthKeys,unit:'month'},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toLocaleString('en-GB')} effort${monthKeys[c.dataIndex]===now?' so far':''}`}}},
       responsive:true,maintainAspectRatio:false,
       scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:chartGrid()},ticks:{font:{size:11},callback:v=>v.toLocaleString()}}}}
   });
@@ -10145,7 +10857,7 @@ function openActivityModal(id){
     stopped?{label:'Stopped',value:fmtTime(stopped)}:null,
     (isFoot&&a.pace_mi)?{label:'Avg pace',value:fmtPace(a.pace_mi)}:(a.speed_mph?{label:'Avg speed',value:fmtSpeed(a.speed_mph)}:null),
     a.elv?{label:'Elevation',value:fmtElv(a.elv)}:null,
-    a.hr?{label:'Avg heart rate',value:Math.round(a.hr)+' bpm'}:null,
+    a.hr?{label:a._hrFill?'Avg heart rate, from Garmin':'Avg heart rate',value:Math.round(a.hr)+' bpm'}:null,
     a.max_hr?{label:'Max heart rate',value:Math.round(a.max_hr)+' bpm'}:null,
     a.cad?{label:'Cadence',value:cadenceLabel(a.cad,g)}:null,
     a.pwr?{label:'Avg power',value:fmtNum(a.pwr)+'W'}:null,
@@ -11410,6 +12122,7 @@ function scopeFor(tab){
   if(tab==='charts')return{text:`${activeYear==='All'?'Last 24 months':periodLabel(activeYear)} · ${t} · ${u} · year-over-year uses every year`,ignored};
   if(tab==='zwift')return{text:'From Notion · the year and sport filters do not apply here',ignored};
   if(tab==='review')return{text:'',ignored:isRollingScope(activeYear)?['period']:[],plain:true};
+  if(tab==='check')return{text:'',ignored:[],plain:true};
   if(tab==='log'&&logSearch)return{text:`${y} · ${t} · ${u} · matching “${logSearch}”`,ignored};
   return{text:`${y} · ${t} · ${u}`,ignored,plain:true};
 }
@@ -11501,11 +12214,13 @@ function renderAll(){
   if(!window.Chart&&CHARTS_OK!==false){ensureCharts().then(renderAll);return;}
   // A reload of the activities replaces ALL_DATA, so Garmin's measured zones go on again.
   if(HEALTH)applyGarminActivities();
-  renderMorning(!!HEALTH&&hasAdminKey());
+  refreshChecks();
+  renderMorning((!!HEALTH||!!NOTES)&&hasAdminKey());
   renderScope();
   const moving=beforeRender(activeTab);
-  if(activeTab==='summary'){renderSummary();reviewNudge();}
-  else if(activeTab==='charts')renderCharts();
+  if(activeTab==='summary'){renderSummary();renderGoals();reviewNudge();}
+  else if(activeTab==='charts'){renderCharts();renderBuild();renderEvents();}
+  else if(activeTab==='check')renderCheck();
   else if(activeTab==='heatmap')renderHeatmap();
   else if(activeTab==='records')renderRecords();
   else if(activeTab==='mex')renderMex();

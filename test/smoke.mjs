@@ -282,6 +282,16 @@ async function main() {
   const browser = await chromium.launch(
     process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}
   );
+  // Every device with a key asks for its notes and, with some to name, looks round the diary.
+  // Stood in for on every context, so no scenario reaches the live Worker; a route a page
+  // sets for itself still wins.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => {
+    const ctx = await newContext(o);
+    await ctx.route(/workers\.dev\/notes$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ events: [], goals: {}, seen: {}, updatedAt: 0 }) }));
+    await ctx.route(/workers\.dev\/calendar-around$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ configured: false, found: [] }) }));
+    return ctx;
+  };
 
   // One page per scenario, each with its own console-error collector.
   async function open({ apiStatus = 200, apiBody = ENVELOPE, offline = false, skipLibs = false,
@@ -728,7 +738,9 @@ async function main() {
       assert(tab === 'map', `ArrowRight landed on ${tab}`);
       await page.keyboard.press('End');
       await page.waitForTimeout(300);
-      assert((await page.evaluate(() => activeTab)) === 'review', 'End did not reach the last tab');
+      // The data check comes last, on the days it is there at all.
+      const last = await page.evaluate(() => [activeTab, [...document.querySelectorAll('.tab-btn')].filter((b) => b.offsetParent).pop().id.replace('tabbtn-', '')]);
+      assert(last[0] === last[1], `End reached ${last[0]}, and the last tab is ${last[1]}`);
       await page.evaluate(() => window.setTab('summary'));
     });
 
@@ -2577,7 +2589,15 @@ async function main() {
       await page.route(ACTIVITIES_ROUTE, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ENVELOPE) }));
       await page.route('**/zwift-routes**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }));
       await page.route(/chart\.umd\.min\.js/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: CHART_STUB }));
-      const asked = [];
+      const asked = [], notes = { events: [], goals: {}, seen: {}, updatedAt: 0 }, sent = [];
+      await page.route(/workers\.dev\/notes$/, (r) => {
+        const q = r.request(), h = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+        if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+        sent.push([q.method(), q.headers()['x-admin-key'] || null]);
+        if (status === 401) return r.fulfill({ status: 401, contentType: 'application/json', headers: h, body: '{"error":true}' });
+        if (q.method() === 'PUT') Object.assign(notes, q.postDataJSON().notes, { updatedAt: notes.updatedAt + 1 });
+        return r.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify(notes) });
+      });
       await page.route('**/health**', (r) => {
         asked.push(r.request().headers()['x-admin-key'] || null);
         if (status === 401) return r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":true}' });
@@ -2591,6 +2611,7 @@ async function main() {
         const el = document.getElementById('sumMorning');
         return el && el.offsetParent !== null && el.getBoundingClientRect().height > 0 ? el.textContent : '';
       });
+      const goalShown = await page.evaluate(() => document.getElementById('goalCard').offsetHeight > 0);
       await page.evaluate(() => window.setTab('charts'));
       await page.waitForTimeout(400);
       const state = await page.evaluate(() => {
@@ -2603,7 +2624,7 @@ async function main() {
         // hidden attribute, which is how this section once stayed on screen without a key.
         const seen = (id) => { const el = document.getElementById(id); return !!el && el.offsetParent !== null && el.getBoundingClientRect().height > 0; };
         const chips = ['readiness', 'sleep', 'hrv', 'steps', 'bedtime'].map((k) => document.getElementById(k + 'Chips').textContent).join(' | ');
-        const garminZones = ['recoveryZone', 'recoveryHeader', 'perfZone', 'perfHeader', 'runZone', 'runHeader'];
+        const garminZones = ['recoveryZone', 'recoveryHeader', 'perfZone', 'perfHeader', 'runZone', 'runHeader', 'eventsCard', 'tabbtn-check'];
         return {
           shown: seen('recoveryZone') && seen('recoveryHeader'),
           perf: seen('perfZone') && seen('runZone'),
@@ -2618,12 +2639,13 @@ async function main() {
         };
       });
       state.morning = morningShown;
-      state.anyVisible = state.anyVisible || !!morningShown;
-      return { ctx, page, asked, state };
+      state.anyVisible = state.anyVisible || !!morningShown || goalShown;
+      state.goal = goalShown;
+      return { ctx, page, asked, state, notes, sent };
     };
 
     {
-      const { ctx, asked, state } = await open('s3cret/key', 200);
+      const { ctx, page, asked, state, notes, sent } = await open('s3cret/key', 200);
       await check('with a key the Worker accepts, Recovery shows resting HR, sleep, HRV, steps and bedtime', async () => {
         assert(state.shown, 'the Recovery section is not on screen');
         assert(/bpm/.test(state.chips) && /average score/.test(state.chips) && / ms/.test(state.chips) && /a day on average/.test(state.chips) && /average bedtime/.test(state.chips), `the chips read "${state.chips}"`);
@@ -2655,15 +2677,53 @@ async function main() {
         assert(state.felt, 'no "How it felt" with the RPE, feel and workout in the activity');
         assert(state.weekly, 'the weekly email controls are not offered with a key');
       });
-      await check('health data is never written to the device', async () => {
+      await check('the data check is a tab only while there is something on it', async () => {
+        const tab = () => page.evaluate(() => { const b = document.getElementById('tabbtn-check'); return b.offsetParent !== null ? b.textContent : ''; });
+        assert(/Data check/.test(await tab()) && /\d/.test(await tab()), `the tab reads "${await tab()}"`);
+        await page.evaluate(() => { closeSettings(); setTab('check'); });
+        assert(/Stride 104\.20 m/.test(await page.innerText('#tab-check')), 'the odd stride is not on it');
+        // Answering everything, a tap at a time and faster than the store takes writes.
+        for (let i = 0; i < 4 && await page.locator('#tab-check [data-ck]').count(); i++) await page.locator('#tab-check [data-ck]').first().click();
+        for (let i = 0; i < 6 && await page.locator('#tab-check [data-ck-all]').count(); i++) await page.locator('#tab-check [data-ck-all]').first().click();
+        for (let i = 0; i < 6 && await page.locator('#tab-check [data-ck]').count(); i++) await page.locator('#tab-check [data-ck]').first().click();
+        await page.evaluate(() => _notesLine);
+        assert(Object.keys(notes.seen).length > 0 && sent.filter((x) => x[0] === 'PUT').length <= 3, `${Object.keys(notes.seen).length} kept in ${sent.filter((x) => x[0] === 'PUT').length} write(s)`);
+        await page.evaluate(() => setTab('charts'));
+        assert(await tab() === '', 'the tab is still there with nothing to check: ' + await page.evaluate(() => JSON.stringify([CHECKS, activeTab, NOTES.seen])));
+      });
+      await check('something that happened is marked on the charts, and can be taken off', async () => {
+        await page.evaluate(() => { document.getElementById('evTitle').value = '<i>Alps</i>'; document.getElementById('evFrom').value = todayISO(); document.getElementById('evTo').value = todayISO(); document.getElementById('evForm').requestSubmit(); });
+        await page.evaluate(() => _notesLine); await page.waitForTimeout(100);
+        const list = await page.evaluate(() => ({ text: document.getElementById('evList').innerText, tags: document.querySelectorAll('#evList i').length, on: eventsOn({ keys: [todayISO()], unit: 'day' })[0].length }));
+        assert(/<i>Alps<\/i>/.test(list.text) && !list.tags && list.on === 1 && notes.events.length === 1, JSON.stringify([list, notes.events]));
+        await page.evaluate(() => document.querySelector('[data-ev-drop]').click()); await page.evaluate(() => _notesLine);
+        assert(notes.events.length === 0, 'the event is still kept');
+      });
+      await check('targets show with the key, and a changed one is kept', async () => {
+        assert(state.goal, 'the targets are not on the Summary tab');
+        await page.evaluate(() => { setTab('summary'); editGoals(true); document.querySelector('#goalForm [name=Ride]').value = '4200'; document.getElementById('goalForm').requestSubmit(); });
+        await page.evaluate(() => _notesLine);
+        const y = String(new Date().getFullYear());
+        assert(notes.goals[y] && notes.goals[y].Ride === 4200 && /4,200/.test(await page.innerText('#goalRows')), JSON.stringify(notes.goals));
+      });
+      await check('health data and notes are never written to the device', async () => {
         assert(!state.leaked, 'health data was found in localStorage');
+        const stored = await page.evaluate(() => JSON.stringify(localStorage));
+        assert(!/Alps|_hrFill|odd:|goals/.test(stored), 'notes were found in localStorage');
+      });
+      await check('taking the key off the device takes everything private off the page', async () => {
+        const left = await page.evaluate(async () => {
+          setTab('charts'); localStorage.removeItem('fitness_admin_key'); afterAdminKeyChange(); await new Promise((ok) => setTimeout(ok, 400));
+          return { notes: NOTES, health: HEALTH, goals: document.getElementById('goalRows').innerHTML, events: document.getElementById('eventsCard').offsetHeight, chips: document.getElementById('sleepChips').textContent, tab: document.getElementById('tabbtn-check').offsetHeight, filled: ALL_DATA.filter((a) => a._hrFill).length };
+        });
+        assert(!left.notes && !left.health && !left.goals && !left.events && !left.chips && !left.tab && !left.filled, JSON.stringify(left));
       });
       await ctx.close();
     }
     {
-      const { ctx, asked, state } = await open(null, 200);
+      const { ctx, asked, state, sent } = await open(null, 200);
       await check('without a key, health data is never asked for and nothing of it is on screen', async () => {
-        assert(asked.length === 0, `/health was asked for ${asked.length} time(s) without a key`);
+        assert(asked.length === 0 && sent.length === 0, `/health was asked for ${asked.length} time(s) and /notes ${sent.length} without a key`);
         assert(!state.anyVisible && !state.night && !state.felt, `visible ${state.anyVisible}, night ${state.night}, felt ${state.felt}`);
         assert(!state.weekly, 'the weekly email controls are offered without a key');
       });
