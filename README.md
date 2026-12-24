@@ -35,7 +35,7 @@ The Worker holds all secrets and does all the heavy work. The Pages frontend is 
 | `weekly.js`, `jmap.js` | The Tuesday email: what it says, and sending it through Fastmail (see **Weekly email**) |
 | `calendar.js` | Planned Zwift rides ↔ Google Calendar, both ways (see **Google Calendar sync**). Imported by `worker.js`; imports `calc.js` for the route estimates |
 | `calc.js` | The pure derivations and formatters, split out of `index.html` so they can be unit-tested. Loaded as a classic script before the inline one, so its top-level declarations share the same global scope and every existing call site works unchanged |
-| `review.js` | The Year in Review tab: the cards, the story player and the pictures. Fetched the first time it is wanted (see **Year in review**) |
+| `review.js` | The Look back tab: the cards, the story player and the pictures. Fetched the first time it is wanted (see **Look back**) |
 | `sw.js` | Service worker — caches the app shell and the two CDN libraries so the dashboard opens offline |
 | `manifest.webmanifest`, `icons/` | Web app manifest and icons, so it installs to a phone home screen |
 | `test/calc.test.js` | Vitest unit tests for `calc.js` |
@@ -241,6 +241,7 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 | Tab | What it shows |
 |-----|---------------|
 | Summary | Leads with the present tense — this calendar week's hours (Monday to today) against the same point in your last four weeks, with the rolling 7-day/28-day load chart beside it; then the same week in distance with its own rolling chart and a per-sport split of the week so far; a one-line read across load/year/sport; cumulative distance — or time, or activity count, switchable on the card — against the same day last year; consistency over the last 12 weeks; and a per-sport row. Career totals sit on one line at the bottom. Then activity breakdown, year-by-year table, location pills, top gear and recent activities (see below) |
+| Look back | Whatever the header is on (a year, every year, or the last 30 days, 90 days or 12 months), as a set of cards: played as a story, or saved as Instagram pictures one by one or all together (see **Look back**) |
 | Map | Route heatmap — all GPS routes rendered as semi-transparent polylines on a dark basemap, coloured by sport type — plus **route replay** and **Ground covered** (see below) |
 | Charts | Three sections. **Volume** — training load, cumulative against last year, monthly distance, rolling twelve months, activity mix, elevation. **Intensity** — heart-rate zones, effort, pace against distance, pace at the same heart rate, whether riding helps your running, power, cadence. **Habits** — regular routes, time of day, moving vs stopped, race day. Training load can count hours or effort. **Volume** ends with *What was going on* and, with the key, **Recovery**, **Performance** and **Running** follow; **Intensity** has the marathon-build comparison |
 | Heatmap | GitHub-style activity calendar, coloured by the sport you spent most time on each day, with every prior year listed beneath |
@@ -252,7 +253,6 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 | Data check | Readings, names and copies that look wrong. There only with the admin key, and only while there is something on it (see **Garmin and Strava together**) |
 | Activity Log | Searchable, sortable full activity table — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
 | Zwift Routes | Live two-way view of the "Zwift Routes" Notion database, grouped by map. Route catalog (name, map, distance, elevation, links) is read-only, managed in Notion; Status/Date completed/Time can be edited from the app and are written straight back to Notion |
-| Year in Review | Any year, or every year at once, as a set of cards: played as a story, or saved as Instagram pictures (see **Year in review**) |
 
 ---
 
@@ -846,7 +846,7 @@ The Summary tab shows a **Locations found in activities** section. This is gener
 - Results are cached in `localStorage` under the key `nominatim_v1` so geocoding only runs once per new location.
 - Pills are sorted by activity count and labelled with the geocoded region name.
 
-Geocoding runs in the browser with a 1.1-second delay between requests to respect Nominatim's rate limit.
+Geocoding runs in the browser with a 1.1-second delay between requests to respect Nominatim's rate limit. Each name is kept as it arrives (`namePlaces`), so closing the page part way loses nothing, and the Look back tab asks for the few it needs ahead of the rest.
 
 ---
 
@@ -1613,15 +1613,19 @@ calling a two-year figure a total.
 
 ---
 
-## Year in review
+## Look back
 
-One tab, `review.js`, any year with something in it. `yearReview()` in `calc.js` works out
+One tab, `review.js`, second in the row, over whatever the header is on. `yearReview()` in `calc.js` works out
 every figure once, and the cards, the story and the pictures are the same canvas drawing at
 different moments, so they cannot disagree.
 
-- **Which year.** The header's year. All time is every year at once (below). On a rolling
-  window it is this year, except in January, when it is the one that has just finished. An unfinished year says so on every
-  card and is compared with last year *to the same day*.
+- **Which stretch.** The header's, and its sport. All time is every year at once (below). An
+  unfinished year says so on every card and is compared with last year *to the same day*.
+- **The last 30 days, 90 days or 12 months** (`reviewSpan`) are held against the same days of
+  every other year. The bars become days, weeks or months (`reviewBars`), and "your biggest 30
+  days yet" is only said when no 30 days in a row, ending on any date, ever held more
+  (`reviewHeadlineRoll`). The effort card is left out: it is a figure for a year.
+- **Today is not a day missed** until it is over.
 - **A card exists only if there is something behind it.** No records, no records card. "Your
   10th biggest year of 10" is not said: only the top three places are.
 - **A record has to have beaten something.** The first ever time over 10 km is a start.
@@ -1656,9 +1660,16 @@ different moments, so they cannot disagree.
   page and takes no filter with it.
 - **Pictures** are Instagram's Story (1080 × 1920) and Post (1080 × 1350). Everything is laid
   out in the post, and the story centres it, leaving 285px clear top and bottom where
-  Instagram puts its own buttons. A phone gets the share sheet; anything else downloads.
-- **Garmin's card is not a picture.** It needs the admin key, has no save button, and
-  `rvBlob` refuses it whatever asks.
+  Instagram puts its own buttons.
+- **Saving them all.** One button saves every card of the selection, and on All time a second
+  saves every year as well, a folder each. A computer gets one zip (`zipParts`, stored and not
+  compressed, since a PNG already is). A phone gets the share sheet, which is the only way into
+  its photos, or the zip. Phones only open that sheet just after a tap, so when the pictures
+  took longer than that the button says *Ready: tap to save*; Android takes ten at a time.
+  Pressing the button while it works stops it (`rvJob`).
+- **Garmin's card is not a picture.** It needs the admin key, has no save button, `rvBlob`
+  refuses it whatever asks, and it is left out of every zip. The effort card uses Strava's own
+  heart rates only, never one filled in from Garmin.
 
 **Every year at once.** With the header on All time, or *All years* on the shelf, the cards
 come from `careerReview()` and are mostly a row or a column a year, because what fourteen

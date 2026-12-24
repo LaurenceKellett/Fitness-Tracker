@@ -25,7 +25,7 @@
  * Bump CACHE_VERSION when the shell list changes; activate() drops every older cache.
  */
 // v5: gear pictures refresh themselves in the background instead of being kept for good.
-// v4: review.js (the Year in Review tab) joins the shell, so it opens offline too.
+// v4: review.js (the Look back tab) joins the shell, so it opens offline too.
 // v3: calc.js is requested with a content stamp (calc.js?v=…), and the shell's offline
 // fallback matches it ignoring the query. v2: the app icons changed (the Signal mark).
 const CACHE_VERSION = 'v5';

@@ -1514,28 +1514,65 @@ function careerReview(acts,opts){
     sports:Object.values(sports).sort((a,b)=>b.sec-a.sec).map(s=>({...s,share:tot.sec?s.sec/tot.sec:0})),months,monthFt,pbs,edd,
     streak,streakDays:Object.keys(day).sort().map(d=>Object.entries(day[d]).sort((a,b)=>b[1]-a[1])[0][0]),
     away:reviewAway(all,all),firsts:reviewFirsts(all,[],u),people:Object.values(people).sort((a,b)=>b.n-a.n),social:all.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
-    gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),kudos:tot.kudos,liked:best(all,a=>a.kudos||0),body:reviewBody(opts.days,'')};
+    gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),kudos:tot.kudos,liked:best(all,a=>a.kudos||0),body:reviewBody(opts.days,null)};
 }
+/* The stretch a look back covers: a calendar year, or one of the header's rolling windows,
+ * which end today and so are never unfinished. */
+function reviewSpan(scope,today){
+  const t=today||todayISO(),s=String(scope),roll=ROLLING_PERIODS[s];
+  if(roll)return{key:s,roll:true,from:periodStart(s,t),to:t,len:roll.days,through:roll.days,partial:false};
+  const partial=t.slice(0,4)===s&&t.slice(5)<'12-31',len=daysInYear(s);
+  return{key:s,roll:false,from:`${s}-01-01`,to:partial?t:`${s}-12-31`,len,through:partial?dayOfYear(t):len,partial};
+}
+// The same days in an earlier year. 29 February becomes the 28th in a year without one.
+function spanBack(span,k){
+  const y=String(+span.to.slice(0,4)-k),md=span.to.slice(5)==='02-29'&&daysInYear(y)===365?'02-28':span.to.slice(5);
+  return{y,from:periodStart(span.key,`${y}-${md}`),to:`${y}-${md}`};
+}
+/* The bars of the distance card: twelve months of a year, the thirteen a rolling twelve
+ * months touches, a bar a week for 90 days and a bar a day for 30. */
+function reviewBars(span,mine){
+  const name=i=>['January','February','March','April','May','June','July','August','September','October','November','December'][i];
+  const day=d=>`${+d.slice(8)} ${name(+d.slice(5,7)-1)}`,bars=[];
+  const bar=(from,label,tick)=>({from,label,tick,n:0,mi:0,sec:0,ft:0,by:{}});let word='month',at;
+  if(span.len>180){
+    let y=+span.from.slice(0,4),m=+span.from.slice(5,7);const end=span.roll?span.to.slice(0,7):`${span.key}-12`,ix={};
+    for(;;){const k=`${y}-${String(m).padStart(2,'0')}`;if(k>end)break;ix[k]=bars.length;bars.push(bar(k+'-01',name(m-1),name(m-1)[0]));if(++m>12){m=1;y++;}}
+    at=d=>ix[d.slice(0,7)];
+  }else{
+    const size=span.len>45?7:1,pad=(size-span.len%size)%size,n=Math.ceil(span.len/size);word=size===7?'week':'day';
+    for(let i=0;i<n;i++){const from=isoOf(new Date(span.from+'T12:00:00').getTime()+Math.max(0,i*size-pad)*86400000);
+      bars.push(bar(from,size===7?`The week from ${day(from)}`:day(from),i%(size===7?4:7)===0?`${+from.slice(8)} ${name(+from.slice(5,7)-1).slice(0,3)}`:''));}
+    at=d=>Math.floor((daysBetween(span.from,d)-1+pad)/size);
+  }
+  mine.forEach(a=>{const b=bars[at(a.date)],g=typeGroup(a.type);b.n++;b.mi+=a.dist_mi||0;b.sec+=a.mt||0;b.ft+=a.elv||0;b.by[g]=(b.by[g]||0)+(a.dist_mi||0);});
+  return{bars,word};
+}
+/* One calendar year, or the last 30 or 90 days or twelve months: `year` is the header's own
+ * token (reviewSpan). A window is held against the same days of every other year. */
 function yearReview(acts,year,opts){
   opts=opts||{};
-  const today=opts.today||todayISO(),y=String(year);
+  const today=opts.today||todayISO(),y=String(year),span=reviewSpan(y,today),{from,to,roll}=span;
+  const within=roll?a=>a.date>=from&&a.date<=to:a=>a.date.slice(0,4)===y;
   const all=(acts||[]).filter(a=>a&&a.date);
-  const mine=all.filter(a=>a.date.slice(0,4)===y).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const mine=all.filter(within).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   if(!mine.length)return null;
-  const partial=today.slice(0,4)===y&&today.slice(5)<'12-31';
-  const len=daysInYear(y),through=partial?dayOfYear(today):len;
+  const {partial,len}=span;
+  // Today is not a day missed until it is over, so with nothing on it yet it is not counted.
+  const through=span.through-(to===today&&len>1&&!mine.some(a=>a.date===today)?1:0);
   const tot=reviewTotals(mine);
   const best=(list,pick)=>list.reduce((b,a)=>{const v=pick(a);return v!=null&&v>0&&(!b||v>pick(b))?a:b;},null);
 
-  // Every day of the year: which sport filled it, and how much there was.
+  // Every day of it: which sport filled it, and how much there was.
   const days=Array.from({length:len},()=>({sec:0,mi:0,g:null,by:{}}));
-  const months=Array.from({length:12},()=>({n:0,mi:0,sec:0,ft:0,by:{}}));
-  const weekFt=new Array(53).fill(0),hours=new Array(24).fill(0),dow=new Array(7).fill(0),by={};
+  const {bars,word:barWord}=reviewBars(span,mine);
+  // The ridge of the climbing card: a point a week, or a day when there are only thirty.
+  const each=len>45?7:1,pad=roll?(each-len%each)%each:0;
+  const weekFt=new Array(Math.ceil(len/each)).fill(0),hours=new Array(24).fill(0),dow=new Array(7).fill(0),by={};
   mine.forEach(a=>{
-    const g=typeGroup(a.type),d=days[dayOfYear(a.date)-1],m=months[+a.date.slice(5,7)-1];
+    const g=typeGroup(a.type),i=daysBetween(from,a.date)-1,d=days[i];
     d.sec+=a.mt||0;d.mi+=a.dist_mi||0;d.by[g]=(d.by[g]||0)+(a.mt||0);
-    m.n++;m.mi+=a.dist_mi||0;m.sec+=a.mt||0;m.ft+=a.elv||0;m.by[g]=(m.by[g]||0)+(a.dist_mi||0);
-    weekFt[Math.min(52,Math.floor((dayOfYear(a.date)-1)/7))]+=a.elv||0;
+    weekFt[Math.floor((i+pad)/each)]+=a.elv||0;
     if(/^\d\d:/.test(a.time||''))hours[+a.time.slice(0,2)]++;
     dow[(new Date(a.date+'T12:00:00Z').getUTCDay()+6)%7]++;
     const s=by[g]||(by[g]={g,n:0,mi:0,sec:0,ft:0});
@@ -1546,9 +1583,13 @@ function yearReview(acts,year,opts){
   sports.forEach(s=>{s.share=tot.sec?s.sec/tot.sec:0;});
 
   // The other years, whole, and last year to the same day when this one is unfinished.
-  const years=reviewYears(all).map(k=>({y:k,...reviewTotals(all.filter(a=>a.date.slice(0,4)===k))}));
-  const place=k=>1+years.filter(o=>o.y!==y&&o[k]>tot[k]).length;
-  const before=String(+y-1),prevActs=all.filter(a=>a.date.slice(0,4)===before&&(!partial||dayOfYear(a.date)<=through));
+  // A window's others are the same days of each year back to the first there is.
+  const label=roll?to.slice(0,4):y,known=reviewYears(all),first=roll?all.reduce((d,a)=>a.date<d?a.date:d,today):'';
+  const spans=[];if(roll)for(let k=0;;k++){const w=spanBack(span,k);if(w.to<first)break;spans.push(w);}
+  const inSpan=w=>all.filter(a=>a.date>=w.from&&a.date<=w.to);
+  const years=roll?spans.map(w=>({y:w.y,...reviewTotals(inSpan(w))})):known.map(k=>({y:k,...reviewTotals(all.filter(a=>a.date.slice(0,4)===k))}));
+  const place=k=>1+years.filter(o=>o.y!==label&&o[k]>tot[k]).length;
+  const before=String(+y-1),prevActs=roll?(spans[1]?inSpan(spans[1]):[]):all.filter(a=>a.date.slice(0,4)===before&&(!partial||dayOfYear(a.date)<=span.through));
   const prev=prevActs.length?reviewTotals(prevActs):null;
 
   // Outdoors with a line to draw first: the day you will remember is the one on a map.
@@ -1556,7 +1597,6 @@ function yearReview(acts,year,opts){
   const epic=reviewEpic(lines)||best(mine,a=>a.mt);
   const longest=REVIEW_SPORTS.map(g=>({g,act:best(mine.filter(a=>typeGroup(a.type)===g),a=>a.dist_mi)})).filter(x=>x.act&&x.g!=='Other');
   const climb=best(mine,a=>a.elv),high=best(mine.filter(a=>typeGroup(a.type)!=='Virtual'),a=>a.elev_hi);
-  const topMonth=months.reduce((b,m,i)=>m.sec>months[b].sec?i:b,0);
 
   // Temperature is only weather outdoors. Clock times come from the watch, not the sun.
   const out=mine.filter(a=>a.temp!=null&&!['Virtual','Swim','Other'].includes(typeGroup(a.type)));
@@ -1567,7 +1607,7 @@ function yearReview(acts,year,opts){
 
   // A best counts when the year's fastest beat everything before it. The first ever time
   // over a distance is a start, not a record, so it needs something to have beaten.
-  const earlier=all.filter(a=>a.date.slice(0,4)<y);
+  const earlier=all.filter(a=>a.date<from);
   const quick=(list,k)=>list.reduce((b,a)=>a[k]>0&&(!b||a[k]<b[k])?a:b,null);
   const pbs=REVIEW_PB.map(([k,label,km])=>{
     const now=quick(mine,k),was=quick(earlier,k);
@@ -1587,17 +1627,17 @@ function yearReview(acts,year,opts){
   mine.forEach(a=>{if(!a.gear)return;const x=gear[a.gear]=gear[a.gear]||{name:a.gear,n:0,mi:0,sec:0,types:{}};x.n++;x.mi+=a.dist_mi||0;x.sec+=a.mt||0;const g=typeGroup(a.type);x.types[g]=(x.types[g]||0)+1;});
 
   // A Zwift world is the first map on the row that is not the KOM marker.
-  const zdone=(opts.routes||[]).filter(r=>r.status==='Complete'&&String(r.date_completed||'').slice(0,4)===y);
+  const zdone=(opts.routes||[]).filter(r=>r.status==='Complete'&&r.date_completed&&within({date:String(r.date_completed).slice(0,10)}));
   const worlds={};zdone.forEach(r=>{const w=(r.maps||[]).find(m=>m!=='KOM')||'KOM';worlds[w]=(worlds[w]||0)+1;});
   const zwift=zdone.length?{n:zdone.length,mi:zdone.reduce((s,r)=>s+(r.distance_mi||0),0),ft:zdone.reduce((s,r)=>s+(r.elevation_ft||0),0),
     worlds:Object.entries(worlds).map(([w,n])=>({w,n})).sort((a,b)=>b.n-a.n),hardest:zdone.reduce((b,r)=>(r.elevation_ft||0)>((b&&b.elevation_ft)||0)?r:b,null)}:null;
 
-  const r={year:y,partial,through,daysLeft:partial?len-through:0,len,...tot,days,activeDays:tot.days,months,topMonth,sports,years,
+  const r={year:y,label,roll,from,to,barWord,bars,partial,through,daysLeft:partial?len-span.through:0,len,...tot,days,activeDays:tot.days,sports,years,
     prev,rank:{n:years.length,mi:place('mi'),sec:place('sec'),ft:place('ft'),days:place('days')},
-    streak:recLongestStreak(mine),run:streakUpTo(all,partial?today:`${y}-12-31`),away:reviewAway(mine,all),weekFt,hours,dow,topHour:hours.indexOf(Math.max(...hours)),topDow:dow.indexOf(Math.max(...dow)),
+    streak:recLongestStreak(mine),run:streakUpTo(all,to),away:reviewAway(mine,all),weekFt,hours,dow,topHour:hours.indexOf(Math.max(...hours)),topDow:dow.indexOf(Math.max(...dow)),
     epic,longest,climb,high,cold:cold&&hot&&cold!==hot?cold:null,hot:cold&&hot&&cold!==hot?hot:null,early,late,
     pbs,furthest,edd,firsts:reviewFirsts(mine,earlier,opts.unit||unit),loop:reviewLoop(mine),people:Object.values(people).sort((a,b)=>b.n-a.n),social:mine.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
-    liked:best(mine,a=>a.kudos),gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),zwift,body:reviewBody(opts.days,y)};
+    liked:best(mine,a=>a.kudos),gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),zwift,body:reviewBody(opts.days,span)};
   r.headline=reviewHeadline(r,all);
   r.reach=partial?reviewReach(r,mine,today,opts.unit||unit):[];
   return r;
@@ -1632,19 +1672,43 @@ function reviewAway(mine,all){
   return out.sort((a,b)=>b.mi-a.mi);
 }
 // Garmin's year: health data, so the card built on it is never offered as a picture.
-function reviewBody(days,y){
-  const list=Object.entries(days||{}).filter(([d])=>!y||d.slice(0,4)===y).sort((a,b)=>a[0]<b[0]?-1:1).map(([d,v])=>({d,...v}));
-  if(list.length<30)return null;
+function reviewBody(days,span){
+  const list=Object.entries(days||{}).filter(([d])=>!span||d>=span.from&&d<=span.to).sort((a,b)=>a[0]<b[0]?-1:1).map(([d,v])=>({d,...v}));
+  const enough=span&&span.len<45?20:30;
+  if(list.length<enough)return null;
   const mean=(xs)=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
   const steps=list.filter(v=>v.steps>0),slept=list.filter(v=>v.sleepSec>0),rhr=list.filter(v=>v.rhr>0);
   const top=steps.reduce((b,v)=>!b||v.steps>b.steps?v:b,null);
   return{steps:steps.reduce((s,v)=>s+v.steps,0),stepDays:steps.length,topSteps:top?{d:top.d,n:top.steps}:null,
-    sleep:slept.length>=30?mean(slept.map(v=>v.sleepSec)):null,nights:slept.length,
+    sleep:slept.length>=enough?mean(slept.map(v=>v.sleepSec)):null,nights:slept.length,
     rhrFrom:rhr.length>=60?mean(rhr.slice(0,30).map(v=>v.rhr)):null,rhrTo:rhr.length>=60?mean(rhr.slice(-30).map(v=>v.rhr)):null};
 }
 /* One line for the year, and it has to be true. A sport counts as the story when it beat
  * its own best year by a quarter; then the year as a whole; then what changed. */
+/* A window can only be called the biggest yet if no stretch as long, ending on any day
+ * before it, held more: comparing it with the same days of other years would not show that. */
+function reviewHeadlineRoll(r,all){
+  const what=r.year==='12m'?'twelve months':`${r.len} days`,by={};
+  all.forEach(a=>{if(a.date<=r.to)by[a.date]=(by[a.date]||0)+(a.mt||0);});
+  const first=Object.keys(by).sort()[0],n=daysBetween(first,r.to),day=new Array(n).fill(0);
+  Object.entries(by).forEach(([d,v])=>{day[daysBetween(first,d)-1]+=v;});
+  let sum=0,most=0;for(let i=0;i<n-1;i++){sum+=day[i];if(i>=r.len)sum-=day[i-r.len];most=Math.max(most,sum);}
+  if(n>r.len*2&&r.sec>most)return `Your biggest ${what} yet`;
+  const got=(r.firsts||[]).map(f=>f.label.replace('First ','')).find(l=>['marathon','100-mile ride','100 km ride'].includes(l));
+  if(got)return `Your first ${got==='100-mile ride'?'hundred miles':got==='100 km ride'?'hundred kilometres':got}`;
+  const mar=r.pbs.find(b=>b.k==='pr_mar');
+  if(mar)return `The ${Math.floor(mar.now/3600)}:${String(Math.floor(mar.now%3600/60)).padStart(2,'0')} marathon`;
+  if(r.pbs.length>=2)return `${['','','Two','Three','Four','Five','Six'][Math.min(6,r.pbs.length)]} personal bests`;
+  const x=r.prev&&r.prev.sec>0?r.sec/r.prev.sec:0,then=r.year==='12m'?'the twelve before':'the same days last year';
+  if(x>=2)return `More than twice ${then}`;
+  if(x>=1.2)return `${Math.round((x-1)*100)}% more than ${then}`;
+  if(r.activeDays===r.through)return 'Not a day missed';
+  if(x&&x<=.8)return `Quieter than ${then}`;
+  if(r.activeDays/r.through>=.85)return 'Hardly a day missed';
+  return x?`Much like ${then}`:`The last ${what}`;
+}
 function reviewHeadline(r,all){
+  if(r.roll)return reviewHeadlineRoll(r,all);
   const word={Ride:'riding',Virtual:'riding indoors',Run:'running',Walk:'walking',Swim:'swimming'};
   const sums={};
   all.forEach(a=>{const g=typeGroup(a.type),k=a.date.slice(0,4);if(!word[g])return;(sums[g]=sums[g]||{})[k]=(sums[g][k]||0)+(a.mt||0);});
@@ -1694,7 +1758,7 @@ function reviewReach(r,mine,today,u){
   // With nothing missed so far there is only one target worth having.
   const whole=r.activeDays===r.through;
   return rows.map(x=>{
-    if(x.k==='days'&&whole)return{k:'days',goal:r.len,left:r.daysLeft,unit:`days out of ${r.len}`,ease:-1};
+    if(x.k==='days'&&whole)return{k:'days',goal:r.len,left:r.len-r.activeDays,unit:`days out of ${r.len}`,ease:-1};
     // The roundest target in range, so 5,000 beats 4,750 when both can be had.
     const goal=next(x.now,x.steps).filter(g=>g-x.now<=x.can).pop();
     return goal&&!(x.k==='days'&&goal>r.len)?{k:x.k,goal,left:Math.max(1,Math.ceil(goal-x.now)),unit:x.unit,ease:(goal-x.now)/Math.max(x.can,1e-6)}:null;
@@ -1717,6 +1781,32 @@ function reviewClimbLine(ft){
 /* When to bring it up. From 15 December the year is nearly written; through January the
  * finished one is waiting. `seen` holds the last year each was dealt with, so either is
  * offered until it is played or put away, and never twice. */
+/* ── ONE FILE FOR MANY ──
+ * A zip with nothing compressed, because a PNG already is. Written by hand rather than with
+ * a library: it is three small records, and the format has not changed since 1989.
+ * `files` is [{name,data}] with data a Uint8Array; names may hold folders and any script.
+ * Returns the pieces, for a Blob to join. */
+let _crcTable=null;
+function crc32(u8){
+  if(!_crcTable){_crcTable=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;_crcTable[n]=c>>>0;}}
+  let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=_crcTable[(c^u8[i])&255]^(c>>>8);
+  return(c^0xFFFFFFFF)>>>0;
+}
+function zipParts(files,when){
+  const d=when||new Date(),time=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,date=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate();
+  const out=[],index=[];let at=0,indexed=0;
+  const put=(list,size,fields)=>{const v=new DataView(new ArrayBuffer(size));let o=0;fields.forEach(([n,x])=>{n===4?v.setUint32(o,x,true):v.setUint16(o,x,true);o+=n;});list.push(new Uint8Array(v.buffer));};
+  files.forEach(f=>{
+    const name=new TextEncoder().encode(f.name),n=f.data.length,crc=crc32(f.data);
+    // 0x0800 says the name is UTF-8; method 0 is stored.
+    const same=[[2,0x0800],[2,0],[2,time],[2,date],[4,crc],[4,n],[4,n],[2,name.length],[2,0]];
+    put(out,30,[[4,0x04034b50],[2,20],...same]);out.push(name,f.data);
+    put(index,46,[[4,0x02014b50],[2,20],[2,20],...same,[2,0],[2,0],[2,0],[4,0],[4,at]]);index.push(name);
+    at+=30+name.length+n;indexed+=46+name.length;
+  });
+  put(index,22,[[4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,indexed],[4,at],[2,0]]);
+  return out.concat(index);
+}
 function reviewPrompt(today,seen){
   const y=+today.slice(0,4),md=today.slice(5);seen=seen||{};
   if(md>='12-15')return +seen.soon>=y?null:{kind:'soon',year:String(y)};
@@ -2301,6 +2391,7 @@ if (typeof module !== 'undefined' && module.exports) {
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
+    reviewSpan,reviewBars,crc32,zipParts,
     localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,suggestTarget,targetState,

@@ -1327,6 +1327,13 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .rv-save{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:18px;border-top:1px solid var(--border)}
 .rv-save .stat-label{flex:0 0 100%}
 .rv-all{height:28px;padding:0 12px;border:1px solid var(--border-strong);background:transparent;color:var(--text);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.rv-gets{flex:0 0 100%;display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.rv-get{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 18px 9px 14px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:inherit;text-align:left;cursor:pointer;transition:border-color .15s}
+.rv-get:hover{border-color:var(--text)}
+.rv-get .ms{font-size:22px;vertical-align:0}
+.rv-get b{display:block;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.rv-get small{display:block;font-size:12px;color:var(--text-muted);margin-top:2px}
+.rv-get.busy{border-color:var(--accent)}
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
 .rv-card{margin:0;min-width:0}
 .rv-card figcaption{min-height:36px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0 0;font-size:12px;font-weight:600}
@@ -1379,7 +1386,7 @@ tbody td{padding:10px 14px;vertical-align:middle}
   .rv-poster{max-width:300px;margin:0 auto}
   .rv-head{font-size:30px}
   .rv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
-  .rv-main{width:100%}
+  .rv-main,.rv-get{width:100%}
   .rv-card figcaption button{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.rv-play,.rv-play.closing,.rv-nudge{animation:none}}
@@ -2098,6 +2105,7 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="tab-strip-wrap">
         <div class="tab-strip" id="tabRow" role="tablist" aria-label="Dashboard sections">
           <button class="tab-btn active" role="tab" id="tabbtn-summary" aria-controls="tab-summary" aria-selected="true" tabindex="0" onclick="setTab('summary')"><span class="ms">home</span><span class="tab-label">Summary</span></button>
+          <button class="tab-btn" role="tab" id="tabbtn-review" aria-controls="tab-review" aria-selected="false" tabindex="-1" onclick="setTab('review')"><span class="ms">auto_stories</span><span class="tab-label">Look back</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-map" aria-controls="tab-map" aria-selected="false" tabindex="-1" onclick="setTab('map')"><span class="ms">map</span><span class="tab-label">Map</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-charts" aria-controls="tab-charts" aria-selected="false" tabindex="-1" onclick="setTab('charts')"><span class="ms">bar_chart</span><span class="tab-label">Charts</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-heatmap" aria-controls="tab-heatmap" aria-selected="false" tabindex="-1" onclick="setTab('heatmap')"><span class="ms">grid_view</span><span class="tab-label">Heatmap</span></button>
@@ -2108,7 +2116,6 @@ body.is-loading .stats-grid *{visibility:hidden}
           <button class="tab-btn" role="tab" id="tabbtn-gear" aria-controls="tab-gear" aria-selected="false" tabindex="-1" onclick="setTab('gear')"><span class="ms">settings</span><span class="tab-label">Gear</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-log" aria-controls="tab-log" aria-selected="false" tabindex="-1" onclick="setTab('log')"><span class="ms">format_list_bulleted</span><span class="tab-label">Activity Log</span></button>
           <button class="tab-btn" role="tab" id="tabbtn-zwift" aria-controls="tab-zwift" aria-selected="false" tabindex="-1" onclick="setTab('zwift')"><span class="ms">route</span><span class="tab-label">Zwift Routes</span></button>
-          <button class="tab-btn" role="tab" id="tabbtn-review" aria-controls="tab-review" aria-selected="false" tabindex="-1" onclick="setTab('review')"><span class="ms">auto_stories</span><span class="tab-label">Year in Review</span></button>
           <!-- There only while something in the data looks wrong, and only with the key. -->
           <button class="tab-btn" role="tab" id="tabbtn-check" aria-controls="tab-check" aria-selected="false" tabindex="-1" onclick="setTab('check')" hidden><span class="ms">fact_check</span><span class="tab-label">Data check</span><span class="tab-count" id="checkCount"></span></button>
         </div>
@@ -2271,7 +2278,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=a894ac05"></script>
+<script src="calc.js?v=f00b5212"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -3214,7 +3221,7 @@ let _dataGen=0;
 // view. They now live in the query string — which makes the back button work
 // and a view shareable — and fall back to the last one you used.
 const VIEW_KEY='ft-view-v1';
-const VALID_TABS=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review','check'];
+const VALID_TABS=['summary','review','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','check'];
 // ── ON-DEMAND LIBRARIES ──
 // One promise per URL, cached, so concurrent callers share a single fetch and a
 // repeat call after it resolves is free.
@@ -3504,10 +3511,11 @@ let GEAR_META={};
 // The Map's own variant, which deliberately has no All case: the map handles that
 // branch before it gets here, and calling this with All set returns false for
 // everything. Use typeMatches() anywhere that is not the map.
-function mapFilterMatches(a){
-  const g=typeGroup(a.type);
-  if(activeType==='Ride')return g==='Ride'||g==='Virtual';
-  return g===activeType;
+// `type` is for work that outlasts the header: a download goes on as it was asked for.
+function mapFilterMatches(a,type){
+  const g=typeGroup(a.type),want=type||activeType;
+  if(want==='Ride')return g==='Ride'||g==='Virtual';
+  return g===want;
 }
 // Kept in step with the --ride/--virtual/... tokens by hand: Chart.js needs a literal
 // hex, not a CSS variable. Virtual is violet rather than a second blue — see the token.
@@ -4595,7 +4603,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.getElementById('scopeSheet').classList.contains('open'))closeScopeSheet();
 });
 
-const TAB_ORDER=['summary','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','review','check'];
+const TAB_ORDER=['summary','review','map','charts','heatmap','records','mex','eddington','social','gear','log','zwift','check'];
 function setTab(tab,dir,fromPop){
   // The data check is there only for a device with the key; it hides itself once left.
   if(tab==='check'&&!hasAdminKey())tab='summary';
@@ -12149,7 +12157,7 @@ function scopeFor(tab){
   // saying "all time" here would be the very thing this line exists to prevent.
   if(tab==='charts')return{text:`${activeYear==='All'?'Last 24 months':periodLabel(activeYear)} · ${t} · ${u} · year-over-year uses every year`,ignored};
   if(tab==='zwift')return{text:'From Notion · the year and sport filters do not apply here',ignored};
-  if(tab==='review')return{text:'',ignored:isRollingScope(activeYear)?['period']:[],plain:true};
+  if(tab==='review')return{text:'',ignored,plain:true};
   if(tab==='check')return{text:'',ignored:[],plain:true};
   if(tab==='log'&&logSearch)return{text:`${y} · ${t} · ${u} · matching “${logSearch}”`,ignored};
   return{text:`${y} · ${t} · ${u}`,ignored,plain:true};
@@ -12166,7 +12174,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=1a8b00d2';
+const REVIEW_SRC='review.js?v=e08333fd';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy
@@ -12187,7 +12195,7 @@ function renderReview(){
   ensureReview().then(()=>rvRenderTab()).catch(err=>{
     console.error('Could not draw the year in review:',err);
     const el=document.getElementById('tab-review');
-    if(el&&!el._made)el.innerHTML='<div class="mex-empty">The year in review could not be loaded. Check the connection and open the tab again.</div>';
+    if(el&&!el._made)el.innerHTML='<div class="mex-empty">The look back could not be loaded. Check the connection and open the tab again.</div>';
   });
 }
 
@@ -12394,6 +12402,56 @@ function getLocationGroups() {
   return _locationGroupsPromise;
 }
 
+/* Names for ~1 km squares ("53.80,-2.60"), from OpenStreetMap, which allows one question a
+ * second. A long history is hundreds of squares and so several minutes, so each answer is
+ * kept the moment it arrives: closing the page loses the one in hand, not all of them. The
+ * look back asks for the few it needs ahead of the rest (`left` hears how many remain).
+ * Three failures in a row is no connection rather than three bad squares, and stops asking
+ * until the page is next opened. */
+let _placeNames = null, _placeQueue = [], _placeRunning = false, _placeWaits = [];
+const _placeFailed = new Set();
+function placeNames() {
+  if (!_placeNames) { try { _placeNames = JSON.parse(localStorage.getItem(LOC_GEO_CACHE) || '{}') || {}; } catch(_) { _placeNames = {}; } }
+  return _placeNames;
+}
+function namePlaces(keys, left) {
+  const names = placeNames(), open = () => keys.filter(k => !names[k] && !_placeFailed.has(k)), want = open();
+  if (!want.length) return Promise.resolve();
+  _placeQueue = left || want.length < _placeQueue.length ? [...want, ..._placeQueue.filter(k => !want.includes(k))] : [..._placeQueue, ...want.filter(k => !_placeQueue.includes(k))];
+  return new Promise((ok, no) => {
+    const look = () => { const n = open().length; if (!n) { ok(); return true; } if (left) { try { left(n); } catch(e) { no(e); return true; } } return false; };
+    if (look()) return;
+    _placeWaits.push(look);
+    if (!_placeRunning) runPlaces();
+  });
+}
+async function runPlaces() {
+  _placeRunning = true;
+  let bad = 0;
+  while (_placeQueue.length) {
+    const key = _placeQueue.shift(), [lat, lng] = key.split(',').map(Number);
+    if (_placeNames[key]) continue;
+    try {
+      const res  = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&zoom=8&format=json`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const addr = data.address || {};
+      _placeNames[key] = addr.county || addr.city || addr.town ||
+                         addr.state_district || addr.state || addr.country ||
+                         (data.display_name || '').split(',')[0] || 'Unknown';
+      bad = 0;
+      try { localStorage.setItem(LOC_GEO_CACHE, JSON.stringify(_placeNames)); } catch(_) {}
+    } catch(_) {
+      // No answer is not an answer: left out of the store, so it is asked for next time.
+      _placeFailed.add(key);
+      if (++bad >= 3) { _placeQueue.forEach(k => _placeFailed.add(k)); _placeQueue = []; }
+    }
+    _placeWaits = _placeWaits.filter(f => !f());
+    if (_placeQueue.length) await new Promise(r => setTimeout(r, 1100));
+  }
+  _placeRunning = false;
+}
+
 async function computeLocationGroups() {
   const away = ALL_DATA.filter(a => a.near_home === false && a.lat && a.lng && typeGroup(a.type) !== 'Virtual');
   if (!away.length) return [];
@@ -12407,34 +12465,8 @@ async function computeLocationGroups() {
     groups[key].pts.push([a.lat, a.lng]);
   });
 
-  // Load persisted geocoding cache
-  let cache = {};
-  try { cache = JSON.parse(localStorage.getItem(LOC_GEO_CACHE) || '{}'); } catch(_) {}
-
-  const uncached = Object.entries(groups).filter(([k]) => !cache[k]);
-
-  // Geocode one at a time — Nominatim allows 1 req/s
-  for (const [key, g] of uncached) {
-    const [lat, lng] = key.split(',').map(Number);
-    try {
-      const res  = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&zoom=8&format=json`,
-        { headers: { 'User-Agent': 'FitnessTracker/1.0' } }
-      );
-      const data = await res.json();
-      const addr = data.address || {};
-      cache[key] = addr.county || addr.city || addr.town ||
-                   addr.state_district || addr.state || addr.country ||
-                   (data.display_name || '').split(',')[0] || 'Unknown';
-    } catch(_) {
-      // No answer is not an answer: left out of the store, so it is asked for next time.
-    }
-    await new Promise(r => setTimeout(r, 1100));
-  }
-
-  if (uncached.length) {
-    try { localStorage.setItem(LOC_GEO_CACHE, JSON.stringify(cache)); } catch(_) {}
-  }
+  await namePlaces(Object.keys(groups));
+  const cache = placeNames();
 
   // Merge groups that geocoded to the same name, keeping every point so we
   // can fit the map to that name's actual spread rather than guessing a zoom
@@ -12529,7 +12561,7 @@ function normaliseEnvelope(json){
 }
 
 async function loadData(forceRefresh = false) {
-  if (forceRefresh) _locationGroupsPromise = null; // let a manual refresh re-derive location clusters
+  if (forceRefresh) { _locationGroupsPromise = null; _placeFailed.clear(); } // let a manual refresh re-derive location clusters
 
   let renderedFromCache = false;
   // Set when the device copy had to be trimmed to fit. Only worth saying out loud if
