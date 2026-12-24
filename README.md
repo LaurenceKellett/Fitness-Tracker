@@ -2074,8 +2074,8 @@ a day). An answer is kept in the notes as `seen[key]`: 1 is *leave it*, 2 is *th
 right*, which puts a running-form reading back into the charts, and a time in seconds is *I
 have put it right on Strava*, offered once you have been to look. That is trusted for two days
 (`FIXED_TRUST`), so the row goes at once instead of waiting for the pull, and comes back if the
-change never arrives. On a phone the Strava links open the activity rather than the website's
-edit page, which the Strava app takes but cannot show. The zones compared are this
+change never arrives. On a phone the Strava links open the activity, or your profile for the
+zones, rather than the website's edit and settings pages, which the Strava app takes but cannot show. The zones compared are this
 app's own, from your highest heart rate, because Strava's need a permission the app lacks.
 
 **Heart rate Strava does not have.** `applyGarminActivities()` fills an activity's average from

@@ -2789,13 +2789,14 @@ async function main() {
           ALL_DATA.push({ ...run, id: '77', name: 'Village Half Marathon', date: '2024-03-03', wtype: null, workout_type: null }); _dataGen++; refreshChecks(); renderCheck();
           out.desk = row().querySelector('[data-ck-strava]').href;
           window.matchMedia = (q) => (/pointer:coarse/.test(q) ? { matches: true } : mm.call(window, q)); renderCheck();
+          out.zones = /href="([^"]+)/.exec(checkRow({ kind: 'zones', key: 'zones:1', value: 170, month: '2026-09', lo: 148, hi: 167, outside: true, then: null, moved: 0, date: '2026-09-01' }, ''))[1];
           out.phone = row().querySelector('[data-ck-strava]').href; out.how = /Activity Tag/.test(document.getElementById('tab-check').innerText); out.before = !!row().querySelector('.ck-fixed');
           const link = row().querySelector('[data-ck-strava]'); document.addEventListener('click', (e) => e.preventDefault(), { once: true }); link.click();
           out.after = !!row().querySelector('.ck-fixed'); renderCheck(); out.kept = row().querySelectorAll('.ck-fixed').length;
           window.matchMedia = mm; row().querySelector('.ck-fixed').click(); out.gone = !row(); out.when = Math.abs(NOTES.seen['race:77'] - Date.now() / 1000) < 60;
           return out;
         });
-        assert(/\/activities\/77\/edit$/.test(race.desk) && /\/activities\/77$/.test(race.phone) && race.how, JSON.stringify(race));
+        assert(/\/activities\/77\/edit$/.test(race.desk) && /\/activities\/77$/.test(race.phone) && /\/athletes\/\d+$/.test(race.zones) && race.how, JSON.stringify(race));
         assert(!race.before && race.after && race.kept === 1 && race.gone && race.when, JSON.stringify(race));
         // Answering everything, a tap at a time and faster than the store takes writes.
         for (let i = 0; i < 4 && await page.locator('#tab-check [data-ck]').count(); i++) await page.locator('#tab-check [data-ck]').first().click();

@@ -6711,8 +6711,10 @@ const CHECK_KINDS=[
 const checkOne=(a)=>a?`${a.dist_mi?fmtDist(a.dist_mi)+' '+distUnit()+' in ':''}${fmtTime(a.mt)}`:'';
 function checkRow(c,no){
   const a=c.id?actById(c.id):null,b=c.other?actById(c.other):null,name=x=>escapeHtml(x&&x.name||'Untitled'),day=fmtDate(c.date);
-  // A phone hands this to the Strava app, which can open an activity but not the website's
-  // edit page: that address opens the app and drops you straight out of it again.
+  // The Strava app claims every address under /activities/ and /settings/ (its published
+  // list: strava.com/.well-known/apple-app-site-association) but has no screen for the
+  // website's own pages there, so those open the app and drop you straight out again. On a
+  // phone these go to the activity, or your profile, instead.
   const strava=(id,t)=>`<a class="page-btn" data-ck-strava href="https://www.strava.com/activities/${encodeURIComponent(id)}${onTouch()?'':'/edit'}" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>${t}</a>`;
   const open=(id,t)=>`<button type="button" class="page-btn" data-ck-open="${escapeAttr(id)}">${t}</button>`;
   const done=(t,v)=>`<button type="button" class="page-btn" data-ck="${escapeAttr(c.key)}" data-v="${v||1}">${t}</button>`;
@@ -6732,8 +6734,8 @@ function checkRow(c,no){
     const m=monthLabel(c.month),past=c.then?` It was ${Math.round(c.then.value)} in ${monthLabel(c.then.month)}.`:'';
     what=`Garmin puts your threshold at ${c.value} bpm`;
     on=(c.outside?`Zone 4 here, the threshold one, runs from ${c.lo} to ${c.hi} bpm, so it sits ${c.value<c.lo?'below':'above'} where Garmin puts it (${m}).`:`It has moved ${Math.abs(c.moved)} beats ${c.moved>0?'up':'down'} in six months (${m}), though it is still inside zone 4 here, ${c.lo} to ${c.hi} bpm.`)+past
-      +` These are the zones worked out from your highest heart rate, not the ones you set on Strava, which this page may not read. Worth comparing the two.`;
-    acts=`<a class="page-btn" href="https://www.strava.com/settings/performance" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>Your zones on Strava</a>`+done('Leave them');
+      +` These are the zones worked out from your highest heart rate, not the ones you set on Strava, which this page may not read. Worth comparing the two.${onTouch()?' In the Strava app, edit your profile and look for Performance Potential.':''}`;
+    acts=`<a class="page-btn" href="https://www.strava.com/${onTouch()?'athletes/263104':'settings/performance'}" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>${onTouch()?'Your profile on Strava':'Your zones on Strava'}</a>`+done('Leave them');
   }
   return`<div class="ck-row" data-ck-row="${escapeAttr(c.key)}" data-ck-kind="${c.kind}"><div class="ck-say"><div class="ck-what">${what}</div><div class="ck-on">${on}</div></div><div class="act-row">${acts}${fixedBtn(c.kind,c.key)}</div></div>`;
 }
