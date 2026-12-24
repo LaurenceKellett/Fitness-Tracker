@@ -1706,7 +1706,7 @@ describe('garminMatch', () => {
 // ── GARMIN: PERFORMANCE AND RUNNING ──────────────────────────────────────────
 describe('Garmin performance and running', () => {
   const { PC_SECS, pcLabel, powerCurve, fitnessSeries, recHrMeaning, needAdjusted, needReasons, clockToNight,
-    bestSplits, runDays, feelWord, rpeWord, garminIn } = calc;
+    bestSplits, runDays, readingFaults, runForm, oddReadings, fmtPRTime, feelWord, rpeWord, garminIn } = calc;
   const pc = (o) => PC_SECS.map((s) => o[s] ?? null);
   const acts = {
     a: { start: '2025-03-02T08:00:00', type: 'road_biking', pc: pc({ 5: 700, 60: 400, 1200: 260 }), vo2: 52, ftp: 270 },
@@ -1760,6 +1760,47 @@ describe('Garmin performance and running', () => {
     expect(b[4]).toBeNull();
     expect(runDays(acts)).toEqual({ '2026-06-01': { cad: 170, stride: 110 }, '2026-06-03': { cad: 174 } });
     expect(garminIn(acts, '2026-01-01').map((g) => g.id)).toEqual(['c', 'd']);
+  });
+  it('writes a time in whole seconds, whatever the watch sent', () => {
+    expect(fmtPRTime(200.876543210987654)).toBe('3:21');
+    expect(fmtPRTime(7199.6123456789)).toBe('2:00:00');      // not 1:59:60
+    expect(fmtPRTime(59.4)).toBe('0:59');
+    expect(fmtPRTime(5405)).toBe('1:30:05');
+    expect(fmtPRTime(0)).toBe('—');
+  });
+  it('takes the quicker of Garmin and Strava at each distance', () => {
+    const strava = [{ id: 's1', date: '2022-05-01', time: '12:00', type: 'Run', pr_hm: 5400, pr_1km: 275, pr_1mi: 440 }, { id: 's2', date: '2022-05-02', type: 'Ride', pr_1km: 90 }];
+    const b = bestSplits({ ...acts, e: { start: '2025-05-03T08:00:00', type: 'running', run: { splits: [null, null, null, null, 7000.5, null] } } }, null, null, strava);
+    expect(b[4]).toMatchObject({ sec: 5400, id: 's1', strava: true });
+    expect(b[1]).toMatchObject({ sec: 440, strava: true });
+    expect(b[0]).toMatchObject({ sec: 270, id: 'd' }); expect(b[0].strava).toBeUndefined();
+    expect(bestSplits(acts, '2026-01-01', null, strava)[4]).toBeNull();
+  });
+  it('leaves an impossible reading out of the average, and says which and where', () => {
+    const run = (day, form, o) => ({ start: `2023-09-${day}T08:00:00`, type: 'running', dist: 10000, dur: 2850, run: { cad: 172, stride: 122, gct: 245, ...form }, ...o });
+    const list = { a: run('01'), b: run('02'), c: run('03'), d: run('04'), e: run('05'), bad: run('06', { stride: 10420 }), half: run('07', { cad: 43 }), none: run('08', { cad: 0, stride: 0 }) };
+    expect(readingFaults(list.a)).toEqual([]);
+    expect(runForm(list.bad)).toEqual({ cad: 172, gct: 245 });
+    expect(runDays(list)['2023-09-06']).toEqual({ cad: 172, gct: 245 });
+    // Nought is a figure the watch never took: out of the average, and not a fault either.
+    expect(runDays(list)['2023-09-08']).toEqual({ gct: 245 }); expect(readingFaults(list.none)).toEqual([]);
+    expect(oddReadings(list)).toMatchObject([
+      { id: 'half', k: 'cad', what: 'Cadence', says: '43 spm', why: 'usually about 172 spm' },
+      { id: 'bad', k: 'stride', what: 'Stride', says: '104.20 m', why: 'usually about 1.22 m' }]);
+    expect(oddReadings(list, '2023-09-07')).toHaveLength(1);
+  });
+  it('holds a stride to the pace and cadence of its own run, but does not call a strange day a fault', () => {
+    const run = (stride, o) => ({ start: '2023-09-01T08:00:00', type: 'running', dist: 10000, dur: 2850, run: { cad: 172, stride }, ...o });
+    expect(readingFaults(run(210)).map((f) => f.k)).toEqual(['stride']);   // possible for someone, not at this pace
+    expect(readingFaults(run(140))).toEqual([]);
+    expect(readingFaults(run(75, { dist: 5000, dur: 2400, run: { cad: 150, stride: 75 } }))).toEqual([]);   // a slow plod
+    expect(readingFaults(run(150, { dist: null }))).toEqual([]);
+  });
+  it('refuses a split quicker than the world record and power no one has made', () => {
+    const list = { a: { start: '2026-01-01T08:00:00', type: 'running', run: { splits: [70, 400, null, null, null, null] } }, b: { start: '2026-01-02T08:00:00', type: 'road_biking', pc: pc({ 5: 9000, 60: 400.4 }) } };
+    expect(bestSplits(list)[0]).toBeNull(); expect(bestSplits(list)[1].sec).toBe(400);
+    expect(powerCurve(list)[PC_SECS.indexOf(5)]).toBeNull(); expect(powerCurve(list)[PC_SECS.indexOf(60)].w).toBe(400);
+    expect(oddReadings(list).map((f) => f.what)).toEqual(['Best 5s of power', 'Fastest 1 km']);
   });
   it('says RPE and feel in words', () => {
     expect(feelWord(75)).toBe('Strong');

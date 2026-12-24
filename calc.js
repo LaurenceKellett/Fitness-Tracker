@@ -50,7 +50,9 @@ function fmtNum(n){return n!=null?Math.round(n).toLocaleString('en-GB'):'—';}
 function fmtCal(c){return c?c.toLocaleString('en-GB'):'—';}
 
 // ── RECORDS ──
-function fmtPRTime(s){if(!s)return'—';const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h>0?`${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`:m+':'+String(sec).padStart(2,'0');}
+// Garmin times come with thirteen decimals. Rounded before it is split, so 59.7 seconds is
+// the next minute rather than ":60".
+function fmtPRTime(s){s=Math.round(s);if(!s)return'—';const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h>0?`${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`:m+':'+String(sec).padStart(2,'0');}
 
 function fmtHours(sec){
   if(sec<3600)return Math.round(sec/60)+'m';
@@ -1120,11 +1122,58 @@ function garminIn(acts,from,to){
 const isGarminRun=g=>/run/i.test(g&&g.type||'');
 const isGarminRide=g=>/(cycl|bik|ride)/i.test(g&&g.type||'');
 // The best average power at each duration in [from, to], and the activity it came from.
+/* ── READINGS THAT CANNOT BE RIGHT ──
+ * A watch now and then writes a stride of a hundred metres. One of those moves a month's
+ * average, an all-time best and the axis of a chart, so it is left out of all three and
+ * listed for you to look at (oddReadings), never dropped in silence.
+ *
+ * The limits are what a body can do rather than what is usual for you: a strange day is not
+ * a fault. Splits and power are held to about the world record, power by duration. A stride
+ * is also held to the run's own pace and cadence, which between them say what it must have
+ * been.
+ *
+ * Nought is different. Garmin writes it for a figure the watch never took, so it is missing,
+ * not wrong, and is neither averaged nor flagged. */
+const RUN_LIMITS={cad:[100,240],stride:[40,250],gct:[120,500],gcb:[35,65],vo:[2,25],vr:[2,25],gap:[.8,8]};
+const RUN_WORDS={cad:['Cadence',v=>Math.round(v)+' spm'],stride:['Stride',v=>(v/100).toFixed(2)+' m'],gct:['Ground contact',v=>Math.round(v)+' ms'],
+  gcb:['Ground contact balance',v=>v.toFixed(1)+'% left'],vo:['Bounce',v=>v.toFixed(1)+' cm'],vr:['Vertical ratio',v=>v.toFixed(1)+'%'],gap:['Grade-adjusted pace',v=>fmtPace(1609.34/v)]};
+const SPLIT_LEAST=[130,220,750,1560,3380,7190];
+const PC_MOST=[2600,2500,2300,2000,1600,1400,1050,800,650,600,550,530,500,470,420];
+// [{k, what, says}] for one Garmin activity. `k` is the figure, or 'split' or 'power'.
+function readingFaults(g){
+  const out=[],r=g&&g.run;
+  if(r){
+    const off=(k,v)=>v<RUN_LIMITS[k][0]||v>RUN_LIMITS[k][1];
+    Object.keys(RUN_LIMITS).forEach(k=>{
+      const v=r[k];if(!v)return;let bad=off(k,v);
+      if(!bad&&k==='stride'&&r.cad&&!off('cad',r.cad)&&g.dist>400&&g.dur>120){const want=g.dist*100/(r.cad*g.dur/60);bad=Math.abs(v/want-1)>.5;}
+      if(bad)out.push({k,what:RUN_WORDS[k][0],says:RUN_WORDS[k][1](v)});
+    });
+    (r.splits||[]).forEach((t,i)=>{if(t>0&&t<SPLIT_LEAST[i])out.push({k:'split',i,what:'Fastest '+SPLIT_NAMES[i],says:fmtPRTime(t)});});
+  }
+  (g&&g.pc||[]).forEach((w,i)=>{if(w>PC_MOST[i])out.push({k:'power',i,what:'Best '+pcLabel(PC_SECS[i])+' of power',says:Math.round(w)+' W'});});
+  return out;
+}
+// A run's form with what was never measured, and what cannot be right, taken out.
+function runForm(g){
+  const bad=new Set(readingFaults(g).map(f=>f.k)),out={};
+  Object.keys(RUN_LIMITS).forEach(k=>{const v=g&&g.run&&g.run[k];if(v&&!bad.has(k))out[k]=v;});
+  return out;
+}
+/* Every such reading in [from, to], newest first, each with what that figure usually is for
+ * you: the middle of every sound one, whatever the dates. */
+function oddReadings(acts,from,to){
+  const every=garminIn(acts),usual={},mid=k=>{
+    if(usual[k]===undefined){const xs=every.map(g=>runForm(g)[k]).filter(Boolean).sort((a,b)=>a-b);usual[k]=xs.length>4?RUN_WORDS[k][1](xs[Math.floor(xs.length/2)]):'';}
+    return usual[k];};
+  return garminIn(acts,from,to).reverse().flatMap(g=>readingFaults(g).map(f=>({...f,id:g.id,start:g.start,type:g.type,
+    why:f.k==='split'?'quicker than the world record':f.k==='power'?'more than anyone has held':mid(f.k)?`usually about ${mid(f.k)}`:''})));
+}
 function powerCurve(acts,from,to){
   const best=PC_SECS.map(()=>null);
   garminIn(acts,from,to).forEach(g=>{
     if(!Array.isArray(g.pc))return;
-    g.pc.forEach((w,i)=>{if(w>0&&(!best[i]||w>best[i].w))best[i]={w,start:g.start,id:g.id};});
+    g.pc.forEach((w,i)=>{if(w>0&&w<=PC_MOST[i]&&(!best[i]||w>best[i].w))best[i]={w:Math.round(w),start:g.start,id:g.id};});
   });
   return best;
 }
@@ -1176,12 +1225,19 @@ function clockToNight(mins){
 }
 // Hours a day at each Garmin stress level.
 const STRESS_LEVELS=[['stressRest','Rest'],['stressLow','Low'],['stressMed','Medium'],['stressHigh','High']];
-// The fastest time Garmin recorded at each split distance in [from, to].
-function bestSplits(acts,from,to){
+/* The fastest time at each split distance in [from, to]. Garmin holds only the runs recorded
+ * on a Garmin, so given the Strava activities as well, the quicker of the two stands: without
+ * them a race run on another watch is missing and a slow training run is the "best". */
+const SPLIT_STRAVA=['pr_1km','pr_1mi','pr_5km','pr_10km','pr_hm','pr_mar'];
+function bestSplits(acts,from,to,strava){
   const best=SPLIT_M.map(()=>null);
   garminIn(acts,from,to).forEach(g=>{
     const sp=g.run&&g.run.splits;if(!Array.isArray(sp))return;
-    sp.forEach((t,i)=>{if(t>0&&(!best[i]||t<best[i].sec))best[i]={sec:t,start:g.start,id:g.id};});
+    sp.forEach((t,i)=>{if(t>=SPLIT_LEAST[i]&&(!best[i]||t<best[i].sec))best[i]={sec:t,start:g.start,id:g.id};});
+  });
+  (strava||[]).forEach(a=>{
+    if(!a.date||from&&a.date<from||to&&a.date>to||typeGroup(a.type)!=='Run')return;
+    SPLIT_STRAVA.forEach((k,i)=>{const t=a[k];if(t>=SPLIT_LEAST[i]&&(!best[i]||t<best[i].sec))best[i]={sec:t,start:a.date+'T'+(a.time||''),id:a.id,strava:true};});
   });
   return best;
 }
@@ -1192,8 +1248,9 @@ function runDays(acts,from,to){
   garminIn(acts,from,to).forEach(g=>{
     if(!isGarminRun(g)||!g.run)return;
     const d=g.start.slice(0,10);out[d]=out[d]||{};n[d]=n[d]||{};
-    ['cad','stride','gct','gcb','vo','vr','gap'].forEach(k=>{
-      const v=g.run[k];if(v==null)return;
+    const form=runForm(g);
+    Object.keys(RUN_LIMITS).forEach(k=>{
+      const v=form[k];if(v==null)return;
       out[d][k]=((out[d][k]||0)*(n[d][k]||0)+v)/((n[d][k]||0)+1);n[d][k]=(n[d][k]||0)+1;
     });
   });
@@ -1845,7 +1902,7 @@ if (typeof module !== 'undefined' && module.exports) {
     zwiftYearStats,zwiftYearVerdict,ZW_PACE_MIN_DAYS,zwiftPlanState,parseZwiftTime,
     healthNight,restingHrTrend,hrvRecent,recoveryVerdict,respTrend,healthRange,healthAutoUnit,healthBuckets,nightMinutes,nightClock,sdOf,garminMatch,teLabel,TE_ORDER,
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
-    NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,FEEL_WORDS,feelWord,rpeWord,
+    NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     setScope(s){

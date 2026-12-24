@@ -1976,7 +1976,20 @@ Charts → Running (only when Garmin holds runs with running dynamics):
 - **Running form**: cadence and stride, or ground contact and vertical ratio, run by run
   or by week or month.
 - **Fastest splits**: the period's and the all-time fastest at each distance, inside any
-  run.
+  run. Garmin holds only what a Garmin recorded, so `bestSplits` is given the Strava
+  activities too and the quicker of the two stands, marked when it is Strava's. Garmin's
+  times carry thirteen decimals: `fmtPRTime` rounds before it splits, so 59.7 seconds is
+  the next minute, not ":60".
+
+**Readings that cannot be right.** A watch now and then writes a stride of a hundred metres
+or a cadence of forty. `readingFaults` (`calc.js`) holds each running figure, split and best
+power to what a body can do, and a stride to the run's own pace and cadence as well. Whatever
+fails is left out of the chart, the averages, the bests and the weekly email, and **listed under
+the card** (`showOdd`) with what that figure usually is and a way to the activity, where it is
+marked too. Nothing is dropped in silence. The limits are deliberately wide: they catch a
+fault, not a strange day. A nought is a figure the watch never took, so it is not averaged (a few
+of those are enough to drag a month down) and not flagged, only counted in the words under the
+chart. Heart rate over 200 has its own mark in the Activity Log.
 
 Every chart here that groups days over time (sleep, bedtime, HRV, steps, sleep need,
 stress, Training Effect, recovery HR and running form) has a Days / Weeks / Months / Years

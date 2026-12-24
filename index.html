@@ -486,6 +486,19 @@ a{color:inherit;text-decoration:none}
 .run-bests td{padding:7px 8px 7px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
 .run-bests td.rb-when{color:var(--text-light);font-size:11px}
 .run-bests tr:last-child td{border-bottom:0}
+.rb-from{margin-left:8px;font-size:11px;color:var(--text-light)}
+/* Readings left out of the chart above because they cannot be right. */
+.odd{margin-top:14px;border:1px solid var(--warn-border);color:var(--text)}
+.odd summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--warn);background:var(--warn-soft);cursor:pointer;list-style:none}
+.odd summary::-webkit-details-marker{display:none}
+.odd summary .ms{font-size:17px;color:var(--warn-icon);vertical-align:0}
+.odd ul{list-style:none;margin:0;padding:0}
+.odd li{border-top:1px solid var(--border)}
+.odd li>*{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;width:100%;min-height:52px;padding:8px 14px;border:0;background:none;color:inherit;font-family:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.odd li .ms{grid-column:2;grid-row:1/3;font-size:18px;vertical-align:0;color:var(--text-light)}
+.odd-what{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.odd-on{grid-row:2;font-size:12px;color:var(--text-muted)}
+.odd-mark{display:block;font-size:11px;font-weight:600;color:var(--warn)}
 .charts-grid.wide{grid-template-columns:1fr}
 /* ── INK & SIGNAL, IN BOXES ──
    Every tile is a box: the surface colour, a hairline border and the slight shadow in
@@ -2175,7 +2188,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=9c86b9fb"></script>
+<script src="calc.js?v=543ebcc8"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -2583,6 +2596,7 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="chart-wrap"><canvas id="chartPowercurve"></canvas></div>
       <div id="powercurveChips" class="chart-chips"></div>
       <div id="powercurveVerdict" class="chart-verdict"></div>
+      <div id="powercurveOdd"></div>
     </div>
     <div class="chart-card" data-panel="fitness">
       <div class="chart-title">VO2 max and FTP over the years</div>
@@ -2621,13 +2635,15 @@ body.is-loading .stats-grid *{visibility:hidden}
       <div class="chart-wrap"><canvas id="chartRunform"></canvas></div>
       <div id="runformChips" class="chart-chips"></div>
       <div id="runformVerdict" class="chart-verdict"></div>
+      <div id="runformOdd"></div>
     </div>
     <div class="chart-card" data-panel="runbests">
       <div class="chart-title">Fastest splits</div>
-      <div class="chart-sub" id="runbestsSub">Garmin's fastest time at each distance, inside any run</div>
+      <div class="chart-sub" id="runbestsSub">Your fastest at each distance inside any run, from Garmin and Strava</div>
       <div id="runbestsTable"></div>
       <div id="runbestsChips" class="chart-chips"></div>
       <div id="runbestsVerdict" class="chart-verdict"></div>
+      <div id="runbestsOdd"></div>
     </div>
   </div>
   <div class="section-header"><h2>Intensity</h2><span class="badge">How hard — the half of training volume can't tell you</span></div>
@@ -6581,6 +6597,7 @@ function renderPowerCurve(acts){
     verdict=`Your best 20 minutes ${periodPhrase(activeYear)} was ${t20.w} W, ${pct>=100?'your best ever':pct+'% of your best ever ('+a20.w+' W, '+fmtDate(a20.start.slice(0,10))+')'}. 95% of a 20-minute best is the usual rough guide to FTP: about ${Math.round(t20.w*0.95)} W.`;
   }else verdict=`Best efforts ${periodPhrase(activeYear)}, from the rides Garmin recorded with power.`;
   chartSummary('powercurve',chips,verdict);
+  showOdd('powercurve',acts,range,f=>f.k==='power');
 }
 
 // VO2 max for rides and runs, and FTP, a point a month across every year Garmin holds.
@@ -6659,9 +6676,25 @@ function renderRecHr(acts){
   const better=meaning==='drop'?lm-em:em-lm;
   chartSummary('rechr',[
     {n:Math.round(m)+' bpm',label:'average',col:'#111827'},
-    {n:best+' bpm',label:'best',col:'#15803d'},
+    {n:Math.round(best)+' bpm',label:'best',col:'#15803d'},
     {n:String(list.length),label:'activities with a reading',col:'#94a3b8'},
   ],Math.abs(better)<2?`Recovery heart rate has held steady ${periodPhrase(activeYear)}.`:`Recovery heart rate ${better>0?'improved':'slipped'} by about ${Math.round(Math.abs(better))} bpm from the first half of the period to the second${better>0?': the heart settling faster is one of the clearer signs of fitness.':'. Tiredness shows here before it shows anywhere else, so it is worth reading beside the HRV chart.'}`);
+}
+
+/* Readings the charts above it left out because no one could have done them, each a way to
+ * the activity it is on (oddReadings in calc.js). Few enough to read are shown; more than
+ * that fold away under the count. */
+function showOdd(id,acts,range,want){
+  const el=document.getElementById(id+'Odd');if(!el)return;
+  const list=range?oddReadings(acts,range.from,range.to).filter(want):[];
+  if(!list.length){el.innerHTML='';return;}
+  const at=g=>g.start+'|'+g.type,twin={};Object.entries(GARMIN_BY_ACT).forEach(([sid,g])=>{twin[at(g)]=sid;});
+  const row=f=>{const sid=twin[at(f)],a=sid&&ALL_DATA.find(x=>String(x.id)===sid);
+    const body=`<span class="odd-what">${escapeHtml(f.what)} ${escapeHtml(f.says)}</span><span class="odd-on">${f.why?escapeHtml(f.why)+' · ':''}${escapeHtml(a?a.name||'Run':'On Garmin only')} · ${fmtDate(f.start.slice(0,10))}</span>`;
+    return `<li>${a?`<button type="button" data-odd="${escapeAttr(sid)}">${body}<span class="ms" aria-hidden="true">chevron_right</span></button>`
+      :`<a href="https://connect.garmin.com/modern/activity/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">${body}<span class="ms" aria-hidden="true">open_in_new</span></a>`}</li>`;};
+  el.innerHTML=`<details class="odd"${list.length<=5?' open':''}><summary><span class="ms" aria-hidden="true">warning</span>${list.length} reading${list.length===1?' looks':'s look'} wrong, so ${list.length===1?'it is':'they are'} left out</summary><ul>${list.map(row).join('')}</ul></details>`;
+  el.onclick=e=>{const b=e.target.closest('[data-odd]');if(b)openActivityModal(b.dataset.odd);};
 }
 
 // Running form over the period: cadence and stride, or ground contact and bounce.
@@ -6671,14 +6704,14 @@ function renderRunForm(acts){
   document.querySelectorAll('[data-runview]').forEach(b=>b.classList.toggle('active',b.dataset.runview===runView));
   const range=actRange(acts);
   const rd=range?runDays(acts,range.from,range.to):{};
-  const keys=Object.keys(rd).sort();
-  if(!keys.length){setChartEmpty('chartRunform','No runs with running dynamics from Garmin '+periodPhrase(activeYear)+'.');chartSummary('runform',[],'');return;}
+  const keys=Object.keys(rd).filter(k=>Object.keys(rd[k]).length).sort();
+  if(!keys.length){setChartEmpty('chartRunform','No runs with running dynamics from Garmin '+periodPhrase(activeYear)+'.');chartSummary('runform',[],'');showOdd('runform');return;}
   setChartEmpty('chartRunform');
   const unit=pickUnit('runform',range,keys.length<=12?'day':healthAutoUnit(range.from,range.to));
-  const from=unit==='day'?keys[0]:range.from;
+  const from=unit==='day'||activeYear==='All'?keys[0]:range.from;
   const series=f=>healthBuckets(rd,from,range.to,unit,f,'avg');
   const base=series(()=>null);
-  const keep=unit==='day'?base.map((b,i)=>rd[b.key]?i:-1).filter(i=>i>=0):base.map((b,i)=>i);
+  const keep=unit==='day'?base.map((b,i)=>keys.includes(b.key)?i:-1).filter(i=>i>=0):base.map((b,i)=>i);
   const vals=f=>{const s=series(f);return keep.map(i=>s[i].value!=null?+s[i].value.toFixed(2):null);};
   const labels=keep.map(i=>bucketLabel(base[i].key,unit));
   const pair=runView==='contact'
@@ -6705,7 +6738,10 @@ function renderRunForm(acts){
   const notes=[];
   if(cad!=null)notes.push(cad<165?`A cadence of ${Math.round(cad)} is on the low side; a few more, shorter steps usually means less braking.`:`A cadence of ${Math.round(cad)} is in the usual range for a trained runner.`);
   if(gcb!=null&&Math.abs(gcb-50)>=1.5)notes.push(`Ground contact leans ${gcb>50?'left':'right'} (${gcb.toFixed(1)}%), which is worth watching if one side niggles.`);
+  const none=garminIn(acts,range.from,range.to).filter(g=>isGarminRun(g)&&g.run&&!g.run.cad).length;
+  if(none&&cad!=null)notes.push(`${none} run${none===1?' has':'s have'} no cadence from the watch and ${none===1?'is':'are'} not counted in it.`);
   chartSummary('runform',chips,`${keys.length} day${keys.length===1?'':'s'} of runs ${periodPhrase(activeYear)}. `+notes.join(' '));
+  showOdd('runform',acts,range,f=>f.k!=='split'&&f.k!=='power');
 }
 
 // Fastest time at each split distance: this period and all time.
@@ -6713,14 +6749,15 @@ function renderRunBests(acts){
   const el=document.getElementById('runbestsTable');
   if(!el)return;
   const range=actRange(acts);
-  const cur=range?bestSplits(acts,range.from,range.to):[];
-  const all=bestSplits(acts);
-  if(!all.some(Boolean)){el.innerHTML='<div class="chart-empty" style="position:static;padding:24px 0">No fastest splits from Garmin yet.</div>';chartSummary('runbests',[],'');return;}
+  const cur=range?bestSplits(acts,range.from,range.to,ALL_DATA):[];
+  const all=bestSplits(acts,null,null,ALL_DATA);
+  if(!all.some(Boolean)){el.innerHTML='<div class="chart-empty" style="position:static;padding:24px 0">No fastest splits yet.</div>';chartSummary('runbests',[],'');return;}
   const both=activeYear!=='All';
-  const rows=SPLIT_M.map((m,i)=>all[i]?`<tr><td>${SPLIT_NAMES[i]}</td>${both?`<td>${cur[i]?fmtPRTime(cur[i].sec):'—'}</td>`:''}<td>${fmtPRTime(all[i].sec)}</td><td class="rb-when">${fmtDate(all[i].start.slice(0,10))}</td></tr>`:'').join('');
+  const rows=SPLIT_M.map((m,i)=>all[i]?`<tr><td>${SPLIT_NAMES[i]}</td>${both?`<td>${cur[i]?fmtPRTime(cur[i].sec):'—'}</td>`:''}<td>${fmtPRTime(all[i].sec)}${all[i].strava?'<span class="rb-from">Strava</span>':''}</td><td class="rb-when">${fmtDate(all[i].start.slice(0,10))}</td></tr>`:'').join('');
   el.innerHTML=`<table class="run-bests"><thead><tr><th>Distance</th>${both?`<th>${escapeHtml(periodLabel(activeYear))}</th>`:''}<th>All time</th><th>Set</th></tr></thead><tbody>${rows}</tbody></table>`;
   const newBest=SPLIT_M.map((m,i)=>cur[i]&&all[i]&&cur[i].sec===all[i].sec&&activeYear!=='All'?SPLIT_NAMES[i]:null).filter(Boolean);
   chartSummary('runbests',[],newBest.length?`All-time bests set ${periodPhrase(activeYear)}: ${newBest.join(', ')}.`:'These are the fastest stretches inside any run, not race results, so a fast 5 km inside a 10 km counts.');
+  showOdd('runbests',acts,range,f=>f.k==='split');
 }
 
 // How far back Garmin's days go, and whether the cron is still reading further: the
@@ -10164,17 +10201,18 @@ function openActivityModal(id){
     if(ga.rpe)feltStats.push({label:'Effort you gave it',value:`${ga.rpe}/10 · ${rpeWord(ga.rpe)}`});
     if(ga.feel!=null)feltStats.push({label:'How you felt',value:feelWord(ga.feel)});
     if(ga.comp!=null)feltStats.push({label:ga.workout?'Followed '+escapeHtml(ga.workout):'Followed the workout',value:Math.round(ga.comp)+'%'});
-    if(ga.recHr)feltStats.push({label:'Recovery heart rate',value:ga.recHr+' bpm'});
+    if(ga.recHr)feltStats.push({label:'Recovery heart rate',value:Math.round(ga.recHr)+' bpm'});
     if(ga.np)moreStats.push({label:'Normalised power',value:Math.round(ga.np)+' W'});
     if(ga.tss)moreStats.push({label:'Training stress',value:Math.round(ga.tss)+(ga.if?` · IF ${ga.if.toFixed(2)}`:'')});
     if(ga.vo2)moreStats.push({label:'VO2 max after',value:String(Math.round(ga.vo2))});
     if(ga.resp)moreStats.push({label:'Breathing',value:Math.round(ga.resp)+' breaths a minute'});
-    const r=ga.run||{};
-    if(r.cad)moreStats.push({label:'Cadence',value:Math.round(r.cad)+' spm'});
-    if(r.stride)moreStats.push({label:'Stride',value:(r.stride/100).toFixed(2)+' m'});
-    if(r.gct)moreStats.push({label:'Ground contact',value:Math.round(r.gct)+' ms'+(r.gcb?` · ${r.gcb.toFixed(1)}% left`:'')});
-    if(r.vr)moreStats.push({label:'Vertical ratio',value:r.vr.toFixed(1)+'%'+(r.vo?` · ${r.vo.toFixed(1)} cm`:'')});
-    if(r.gap)moreStats.push({label:'Grade-adjusted pace',value:fmtPace(1609.34/r.gap)});
+    const r=ga.run||{},faults=readingFaults(ga),odd=k=>faults.some(f=>f.k===k)?'<span class="odd-mark">Looks wrong, so left out of the charts</span>':'';
+    if(r.cad)moreStats.push({label:'Cadence',value:Math.round(r.cad)+' spm'+odd('cad')});
+    if(r.stride)moreStats.push({label:'Stride',value:(r.stride/100).toFixed(2)+' m'+odd('stride')});
+    if(r.gct)moreStats.push({label:'Ground contact',value:Math.round(r.gct)+' ms'+odd('gct')+(r.gcb&&!odd('gcb')?` · ${r.gcb.toFixed(1)}% left`:'')});
+    if(r.vr)moreStats.push({label:'Vertical ratio',value:r.vr.toFixed(1)+'%'+odd('vr')+(r.vo&&!odd('vo')?` · ${r.vo.toFixed(1)} cm`:'')});
+    if(r.gap)moreStats.push({label:'Grade-adjusted pace',value:fmtPace(1609.34/r.gap)+odd('gap')});
+    faults.filter(f=>f.k==='split'||f.k==='power').forEach(f=>moreStats.push({label:f.what,value:f.says+odd(f.k)}));
   }
   const statGrid=list=>`<div class="gear-modal-stats act-night">${list.map(s=>`<div><div class="gear-modal-stat-label">${s.label}</div><div class="gear-modal-stat-value">${s.value}</div></div>`).join('')}</div>`;
   const feltBlock=(feltStats.length?`<div class="gear-modal-section-title">How it felt</div>${statGrid(feltStats)}`:'')

@@ -2545,6 +2545,16 @@ async function main() {
       ENVELOPE.data.forEach((a) => { const k = a.date.slice(0, 10); days[k] = { ...(days[k] || {}), hrv: 58, hrvStatus: 'BALANCED', rhr: 47, sleepScore: 77, sleepSec: 25200, bbMax: 80 }; });
       return days;
     };
+    // Readings as a real watch sends them: thirteen decimals, a nought for a cadence it never
+    // took, and one stride of a hundred metres, on a run that is on Strava too.
+    const oddRun = ENVELOPE.data.find((x) => x.type === 'Run' && x.time);
+    const oddActs = () => {
+      const form = { cad: 171, stride: 121.4, gct: 244, vr: 7.9 }, out = {};
+      for (let i = 1; i <= 6; i++) { const d = new Date(); d.setDate(d.getDate() - 40 - i); out['f' + i] = { start: iso(d) + 'T03:00:00', type: 'running', dur: 1800, dist: 6200, run: { ...form, splits: [271.123456789012345, null, 1402.1234567890123, null, null, null] } }; }
+      out.f6.run.cad = 0;
+      out.odd = { start: oddRun.date.slice(0, 10) + 'T' + oddRun.time + ':00', type: 'running', dur: oddRun.mt, dist: oddRun.dist_mi * 1609.34, run: { ...form, stride: 10420 } };
+      return out;
+    };
     // Garmin's copy of the first activity (so it pairs), with power, VO2 max and what
     // you told the watch, and a run with its form.
     const healthActs = () => {
@@ -2554,6 +2564,7 @@ async function main() {
         g1: { start: a.date.slice(0, 10) + 'T' + (a.time || '07:00') + ':00', type: 'virtual_ride', dur: a.mt, pc, vo2: 52, ftp: 270, rpe: 6, feel: 75, comp: 90, workout: 'Sweet spot', recHr: 31 },
         g2: { start: a.date.slice(0, 10) + 'T05:00:00', type: 'running', dur: 1800, recHr: 33, vo2: 49, run: { cad: 170, stride: 110, gct: 240, vr: 7.8, splits: [270, 450, 1450, null, null, null] } },
         g3: { start: a.date.slice(0, 10) + 'T04:00:00', type: 'road_biking', dur: 3600, recHr: 29, pc },
+        ...oddActs(),
       };
     };
     const open = async (key, status) => {
@@ -2565,6 +2576,7 @@ async function main() {
       await page.route(/nominatim\.openstreetmap\.org/, (r) => r.abort());
       await page.route(ACTIVITIES_ROUTE, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ENVELOPE) }));
       await page.route('**/zwift-routes**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }));
+      await page.route(/chart\.umd\.min\.js/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: CHART_STUB }));
       const asked = [];
       await page.route('**/health**', (r) => {
         asked.push(r.request().headers()['x-admin-key'] || null);
@@ -2621,6 +2633,21 @@ async function main() {
       });
       await check('an activity shows the night before it', async () => {
         assert(state.night, 'no "The night before" block, or the wrong night, in the activity');
+      });
+      await check('an impossible reading is left out, listed, and leads to its activity; times are whole seconds', async () => {
+        const page = ctx.pages()[0];
+        const r = await page.evaluate(async (id) => {
+          setYear('All'); setTab('charts'); await new Promise((ok) => setTimeout(ok, 700));
+          const y = charts.runform.data.datasets, max = (i) => Math.max(...y[i].data.filter((v) => v != null)), min = (i) => Math.min(...y[i].data.filter((v) => v != null));
+          const odd = document.getElementById('runformOdd'), out = { stride: max(1), cad: min(0), list: odd.textContent, open: !!odd.querySelector('details[open]'), said: document.getElementById('runformVerdict').textContent, splits: document.getElementById('runbestsTable').textContent };
+          odd.querySelector(`[data-odd="${id}"]`).click(); await new Promise((ok) => setTimeout(ok, 200));
+          out.modal = document.getElementById('actModal').innerText; closeActivityModal(); return out;
+        }, String(oddRun.id));
+        assert(r.stride < 2 && r.cad > 150, `the chart runs to a ${r.stride} m stride and down to ${r.cad} spm`);
+        assert(/1 reading looks wrong/.test(r.list) && /Stride 104\.20 m/.test(r.list) && /usually about 1\.21 m/.test(r.list) && r.open, r.list);
+        assert(/1 run has no cadence/.test(r.said), r.said);
+        assert(!/\d\.\d/.test(r.splits), `the splits read ${r.splits}`);
+        assert(/Looks wrong/.test(r.modal), 'the activity does not say its stride is wrong');
       });
       await check('with the key, Performance and Running show, and the activity says how it felt', async () => {
         assert(state.perf, 'the Performance or Running section is not on screen');

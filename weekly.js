@@ -33,7 +33,7 @@ import { sendMail } from './jmap.js';
 const {
   fmtTime, typeGroup, garminMatch, teLabel, TE_ORDER, ratioBand, recoveryVerdict, restingHrTrend,
   hrvRecent, respTrend, powerCurve, PC_SECS, pcLabel, bestSplits, SPLIT_NAMES, feelWord, rpeWord,
-  needReasons, nightMinutes, nightClock, clockToNight, garminIn, isGarminRun, fmtPRTime, setScope,
+  needReasons, nightMinutes, nightClock, clockToNight, garminIn, isGarminRun, runForm, readingFaults, fmtPRTime, setScope,
 } = calc;
 
 export const WEEKLY_HEADER = 'X-Fitness-Weekly';
@@ -408,9 +408,10 @@ export function buildWeekly(data, week, opts = {}) {
   // ── Running ──
   const runs = gWeek.filter((g) => isGarminRun(g) && g.run);
   if (runs.length) {
-    const r = (k) => avg(runs.map((g) => g.run[k]).filter((v) => v != null));
+    const r = (k) => avg(runs.map((g) => runForm(g)[k]).filter((v) => v != null));
     const cad = r('cad'), stride = r('stride'), gct = r('gct'), vr = r('vr');
-    const wkSplits = bestSplits(gacts, week.from, week.to), allSplits = bestSplits(gacts, null, week.to);
+    const wkSplits = bestSplits(gacts, week.from, week.to, acts), allSplits = bestSplits(gacts, null, week.to, acts);
+    const odd = runs.flatMap((g) => readingFaults(g).map((f) => `${f.what.toLowerCase()} ${f.says} on ${dayName(g.start.slice(0, 10))}`));
     const rows = SPLIT_NAMES.map((name, i) => (wkSplits[i] ? [name, `<strong>${fmtPRTime(wkSplits[i].sec)}</strong>` + (allSplits[i] && wkSplits[i].sec <= allSplits[i].sec ? ` <span style="color:${P.good};font-weight:600;">all-time best</span>` : ''), allSplits[i] ? fmtPRTime(allSplits[i].sec) : '—'] : null)).filter(Boolean);
     sections.push(card('Running', `Form from ${plural(runs.length, 'run')}, from the watch's running dynamics`,
       figures([
@@ -418,7 +419,8 @@ export function buildWeekly(data, week, opts = {}) {
         stride != null ? { n: (stride / 100).toFixed(2) + ' m', label: 'stride' } : null,
         gct != null ? { n: Math.round(gct) + ' ms', label: 'ground contact' } : null,
         vr != null ? { n: vr.toFixed(1) + '%', label: 'vertical ratio' } : null,
-      ]) + (rows.length ? `<div style="margin-top:8px;">${table(['Fastest split', 'This week', 'All time'], rows)}</div>` : '')));
+      ]) + (rows.length ? `<div style="margin-top:8px;">${table(['Fastest split', 'This week', 'All time'], rows)}</div>` : '')
+      + (odd.length ? note(`Left out because ${odd.length === 1 ? 'it looks' : 'they look'} wrong: ${esc(odd.join('; '))}.`) : '')));
   }
 
   // ── Zwift ──
