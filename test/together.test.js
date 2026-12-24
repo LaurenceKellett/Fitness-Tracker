@@ -6,7 +6,7 @@ import calc from '../calc.js';
 
 const {
   dayOn, loadModel, loadDays, likelyRaces, savedTwice, tooQuick, thresholdCheck, dataChecks, shoeForm, tiredLegs,
-  easyRuns, recoveryTime, marathonsIn, buildBlock, stepsParts, stepsSplit, yearMiles, suggestTarget, targetState,
+  easyRuns, recoveryTime, marathonsIn, buildBlock, stepsParts, stepsSplit, yearMiles, targetState,
   cleanNotes, eventsIn, trainingDips, trainingShifts, newKit, eventIdeas, diaryGuesses, eventKindOf,
   plainActivity, activitiesCsv, effortOf, readingFaults, daysBetween,
 } = calc;
@@ -188,15 +188,8 @@ describe('steps outside runs and walks', () => {
 });
 
 describe('targets', () => {
-  const miles = { 2023: { Walk: 400 }, 2024: { Walk: 450 }, 2025: { Walk: 500 } };
   it('counts Zwift as cycling', () => {
     expect(yearMiles([act('2026-01-01', 'Ride', 10, 40), act('2026-01-02', 'VirtualRide', 15, 40), act('2026-01-03', 'Hike', 4, 90)])['2026']).toMatchObject({ Ride: 25 });
-  });
-  it('suggests the next step on your line, within reach', () => {
-    expect(suggestTarget(miles, 'Walk', 2026)).toBe(550);
-    expect(suggestTarget({ 2023: { Walk: 100 }, 2024: { Walk: 300 }, 2025: { Walk: 600 } }, 'Walk', 2026)).toBe(700);
-    expect(suggestTarget({ 2023: { Walk: 900 }, 2024: { Walk: 700 }, 2025: { Walk: 500 } }, 'Walk', 2026)).toBe(500);
-    expect(suggestTarget(miles, 'Walk', 2027)).toBeNull();
   });
   it('says what is left and how it compares with an even pace', () => {
     const t = targetState(400, 1000, '2026', '2026-07-02');

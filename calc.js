@@ -2215,20 +2215,13 @@ function stepsSplit(total,p){
 
 /* ── TARGETS ──
  * Miles for a calendar year. Strava keeps its own goals to itself (there is no way to read
- * them), so these are set here.
+ * them), so these are set here. They are minimums for the year, not something to beat, so
+ * nothing suggests raising one.
  */
 const GOAL_SPORTS=[['Ride','Cycling'],['Run','Running'],['Walk','Walking']];
 const GOAL_START={Ride:5000,Run:1000,Walk:750};
 const goalGroup=a=>isCycling(a)?'Ride':typeGroup(a.type);
 function yearMiles(acts){const out={};(acts||[]).forEach(a=>{const y=a.date.slice(0,4),g=goalGroup(a);(out[y]=out[y]||{})[g]=(out[y][g]||0)+(a.dist_mi||0);});return out;}
-/* The next step on the line through the last three finished years, never less than last year
- * and never more than 15% above it: a target you cannot reach is one you stop reading. */
-function suggestTarget(miles,sport,year){
-  const ys=[3,2,1].map(n=>String(year-n)),v=ys.map(y=>miles[y]&&miles[y][sport]||0);
-  if(!v[2])return null;
-  const slope=v[0]&&v[1]?(v[2]-v[0])/2:0,next=avgOf(v[0]&&v[1]?v:[v[2]])+2*slope;
-  return Math.max(50,Math.round(Math.min(v[2]*1.15,Math.max(v[2],next))/50)*50);
-}
 function targetState(done,target,year,today){
   const n=daysInYear(+year),t=today||todayISO(),now=t.slice(0,4),gone=now>String(year)?n:now<String(year)?0:dayOfYear(t),left=n-gone;
   const should=target*gone/n,togo=Math.max(0,target-done);
@@ -2394,7 +2387,7 @@ if (typeof module !== 'undefined' && module.exports) {
     reviewSpan,reviewBars,crc32,zipParts,
     localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
-    marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,suggestTarget,targetState,
+    marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,
     setScope(s){
       if(s.unit!==undefined)unit=s.unit;
