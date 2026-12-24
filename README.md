@@ -2058,8 +2058,8 @@ The sums are in `calc.js` under *What Garmin and Strava say together*, and need 
 unless it says otherwise. Every one is worked out in the browser; nothing new is asked of
 either service.
 
-**Data check.** A tab that appears, with a count, only while something looks wrong, and goes
-when you leave it with nothing left. `dataChecks()` lists:
+**Data check.** A tab that appears, with a count, only while something looks wrong. Answer the
+last one and it says so, takes you to the Summary and hides itself. `dataChecks()` lists:
 
 | What | Rule |
 |---|---|
@@ -2071,7 +2071,11 @@ when you leave it with nothing left. `dataChecks()` lists:
 
 Nothing is changed for you: a fix is made on Strava and arrives with the next full pull (three
 a day). An answer is kept in the notes as `seen[key]`: 1 is *leave it*, 2 is *this reading is
-right*, which puts a running-form reading back into the charts. The zones compared are this
+right*, which puts a running-form reading back into the charts, and a time in seconds is *I
+have put it right on Strava*, offered once you have been to look. That is trusted for two days
+(`FIXED_TRUST`), so the row goes at once instead of waiting for the pull, and comes back if the
+change never arrives. On a phone the Strava links open the activity rather than the website's
+edit page, which the Strava app takes but cannot show. The zones compared are this
 app's own, from your highest heart rate, because Strava's need a permission the app lacks.
 
 **Heart rate Strava does not have.** `applyGarminActivities()` fills an activity's average from

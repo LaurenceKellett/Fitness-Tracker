@@ -67,6 +67,12 @@ describe('the data check', () => {
     const car = act('2026-05-01', 'Walk', 6, 45), dog = act('2026-05-01', 'Walk', 3, 60);
     expect(tooQuick([car, dog])).toEqual([car]);
   });
+  it('takes your word that it is fixed on Strava for two days, then asks again', () => {
+    const race = act('2026-05-01', 'Run', 13, 100, { name: 'Millbrook Half Marathon' }), key = 'race:' + race.id, at = 1800000000;
+    const left = (v, o) => dataChecks({ acts: [{ ...race, ...o }], seen: v ? { [key]: v } : {}, now: at }).length;
+    expect([left(0), left(1), left(at - 60), left(at - 86400 * 1.9), left(at - 86400 * 2.1)]).toEqual([1, 0, 0, 0, 1]);
+    expect(left(at - 86400 * 9, { wtype: 1 })).toBe(0);
+  });
   it('speaks up about the threshold only when it has moved or sits outside the zone', () => {
     expect(thresholdCheck([{ month: '2026-01', value: 160 }, { month: '2026-09', value: 161 }], MAX)).toBeNull();
     expect(thresholdCheck([{ month: '2026-01', value: 158 }, { month: '2026-09', value: 163 }], MAX)).toMatchObject({ value: 163, outside: false, moved: 5, lo: 148, hi: 167 });

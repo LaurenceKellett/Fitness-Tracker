@@ -2783,14 +2783,29 @@ async function main() {
         assert(/Data check/.test(await tab()) && /\d/.test(await tab()), `the tab reads "${await tab()}"`);
         await page.evaluate(() => { closeSettings(); setTab('check'); });
         assert(/Stride 104\.20 m/.test(await page.innerText('#tab-check')), 'the odd stride is not on it');
+        // A phone sends Strava links to the app, which cannot show the website's edit page.
+        const race = await page.evaluate(async () => {
+          const mm = window.matchMedia, run = ALL_DATA.find((a) => a.type === 'Run'), out = {}, row = () => document.querySelector('[data-ck-row="race:77"]');
+          ALL_DATA.push({ ...run, id: '77', name: 'Village Half Marathon', date: '2024-03-03', wtype: null, workout_type: null }); _dataGen++; refreshChecks(); renderCheck();
+          out.desk = row().querySelector('[data-ck-strava]').href;
+          window.matchMedia = (q) => (/pointer:coarse/.test(q) ? { matches: true } : mm.call(window, q)); renderCheck();
+          out.phone = row().querySelector('[data-ck-strava]').href; out.how = /Activity Tag/.test(document.getElementById('tab-check').innerText); out.before = !!row().querySelector('.ck-fixed');
+          const link = row().querySelector('[data-ck-strava]'); document.addEventListener('click', (e) => e.preventDefault(), { once: true }); link.click();
+          out.after = !!row().querySelector('.ck-fixed'); renderCheck(); out.kept = row().querySelectorAll('.ck-fixed').length;
+          window.matchMedia = mm; row().querySelector('.ck-fixed').click(); out.gone = !row(); out.when = Math.abs(NOTES.seen['race:77'] - Date.now() / 1000) < 60;
+          return out;
+        });
+        assert(/\/activities\/77\/edit$/.test(race.desk) && /\/activities\/77$/.test(race.phone) && race.how, JSON.stringify(race));
+        assert(!race.before && race.after && race.kept === 1 && race.gone && race.when, JSON.stringify(race));
         // Answering everything, a tap at a time and faster than the store takes writes.
         for (let i = 0; i < 4 && await page.locator('#tab-check [data-ck]').count(); i++) await page.locator('#tab-check [data-ck]').first().click();
         for (let i = 0; i < 6 && await page.locator('#tab-check [data-ck-all]').count(); i++) await page.locator('#tab-check [data-ck-all]').first().click();
         for (let i = 0; i < 6 && await page.locator('#tab-check [data-ck]').count(); i++) await page.locator('#tab-check [data-ck]').first().click();
         await page.evaluate(() => _notesLine);
         assert(Object.keys(notes.seen).length > 0 && sent.filter((x) => x[0] === 'PUT').length <= 3, `${Object.keys(notes.seen).length} kept in ${sent.filter((x) => x[0] === 'PUT').length} write(s)`);
-        await page.evaluate(() => setTab('charts'));
-        assert(await tab() === '', 'the tab is still there with nothing to check: ' + await page.evaluate(() => JSON.stringify([CHECKS, activeTab, NOTES.seen])));
+        await page.waitForFunction(() => activeTab === 'summary', null, { timeout: 6000 }).catch(() => {});
+        assert(await tab() === '' && await page.evaluate(() => activeTab) === 'summary', 'the tab did not hide itself with nothing to check: ' + await page.evaluate(() => JSON.stringify([CHECKS, activeTab, NOTES.seen])));
+        await page.evaluate(() => { ALL_DATA = ALL_DATA.filter((a) => a.id !== '77'); _dataGen++; setTab('charts'); });
       });
       await check('something that happened is marked on the charts, and can be taken off', async () => {
         await page.evaluate(() => { document.getElementById('evTitle').value = '<i>Alps</i>'; document.getElementById('evFrom').value = todayISO(); document.getElementById('evTo').value = todayISO(); document.getElementById('evForm').requestSubmit(); });

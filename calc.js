@@ -2055,8 +2055,13 @@ function thresholdCheck(lt,max){
   const outside=last.value<lo||last.value>hi;
   return outside||Math.abs(moved)>=4?{value:Math.round(last.value),month:last.month,lo,hi,outside,then,moved:Math.round(moved)}:null;
 }
-function dataChecks({acts,garmin,byAct,max,seen}){
-  const out=[],done=seen||{},add=x=>{if(!done[x.key])out.push(x);};
+/* What you say you have put right on Strava is kept as the moment you said so, in seconds. The
+ * change takes hours to arrive (it needs a full pull), so it is taken on trust for two days;
+ * if it is still wrong after that, it is asked about again. */
+const FIXED_TRUST=2*86400;
+const isAnswered=(v,now)=>v>1e9?now-v<FIXED_TRUST:v>0;
+function dataChecks({acts,garmin,byAct,max,seen,now}){
+  const at=now||Date.now()/1000,out=[],done=seen||{},add=x=>{if(!isAnswered(done[x.key],at))out.push(x);};
   const twin={};Object.entries(byAct||{}).forEach(([sid,g])=>{twin[g.start+'|'+g.type]=sid;});
   oddReadings(garmin).forEach(f=>{const sid=twin[f.start+'|'+f.type];
     add({kind:'reading',key:`odd:${f.id}:${f.k}${f.i==null?'':':'+f.i}`,date:f.start.slice(0,10),id:sid,gid:f.id,what:f.what,says:f.says,why:f.why});});

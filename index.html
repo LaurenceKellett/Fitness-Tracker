@@ -2278,7 +2278,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=ede763b9"></script>
+<script src="calc.js?v=98136ea5"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -6689,8 +6689,8 @@ const milesIn=v=>unit==='mi'?v:v*1.60934;
 
 /* ── DATA CHECK ──
  * A tab that is there only while there is something on it (dataChecks in calc.js), and only
- * for a device with the key. What you deal with goes at once; the tab itself stays until you
- * leave it, so it is never pulled out from under you.
+ * for a device with the key. What you deal with goes at once, and with the last of it the tab
+ * takes you to the Summary and hides itself (leaveCheck).
  */
 let CHECKS=[];
 function refreshChecks(){
@@ -6711,7 +6711,9 @@ const CHECK_KINDS=[
 const checkOne=(a)=>a?`${a.dist_mi?fmtDist(a.dist_mi)+' '+distUnit()+' in ':''}${fmtTime(a.mt)}`:'';
 function checkRow(c,no){
   const a=c.id?actById(c.id):null,b=c.other?actById(c.other):null,name=x=>escapeHtml(x&&x.name||'Untitled'),day=fmtDate(c.date);
-  const strava=(id,t)=>`<a class="page-btn" href="https://www.strava.com/activities/${encodeURIComponent(id)}/edit" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>${t}</a>`;
+  // A phone hands this to the Strava app, which can open an activity but not the website's
+  // edit page: that address opens the app and drops you straight out of it again.
+  const strava=(id,t)=>`<a class="page-btn" data-ck-strava href="https://www.strava.com/activities/${encodeURIComponent(id)}${onTouch()?'':'/edit'}" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>${t}</a>`;
   const open=(id,t)=>`<button type="button" class="page-btn" data-ck-open="${escapeAttr(id)}">${t}</button>`;
   const done=(t,v)=>`<button type="button" class="page-btn" data-ck="${escapeAttr(c.key)}" data-v="${v||1}">${t}</button>`;
   let what='',on='',acts='';
@@ -6733,27 +6735,46 @@ function checkRow(c,no){
       +` These are the zones worked out from your highest heart rate, not the ones you set on Strava, which this page may not read. Worth comparing the two.`;
     acts=`<a class="page-btn" href="https://www.strava.com/settings/performance" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>Your zones on Strava</a>`+done('Leave them');
   }
-  return`<div class="ck-row"><div class="ck-say"><div class="ck-what">${what}</div><div class="ck-on">${on}</div></div><div class="act-row">${acts}</div></div>`;
+  return`<div class="ck-row" data-ck-row="${escapeAttr(c.key)}" data-ck-kind="${c.kind}"><div class="ck-say"><div class="ck-what">${what}</div><div class="ck-on">${on}</div></div><div class="act-row">${acts}${fixedBtn(c.kind,c.key)}</div></div>`;
+}
+/* Once you have been to look at one, it can be ticked off as dealt with on Strava, rather than
+ * sitting here until the next full pull brings the change. What you have looked at is kept for
+ * the visit, because a phone may well reload this page while you are in the Strava app. */
+const CK_FIXED={speed:'I have changed it',twice:'I have deleted one',race:'I have marked it'};
+const onTouch=()=>matchMedia('(pointer:coarse)').matches;
+const ckLooked=()=>{try{return JSON.parse(sessionStorage.getItem('ft-looked')||'[]');}catch(e){return[];}};
+const fixedBtn=(kind,key,look)=>CK_FIXED[kind]&&(look||ckLooked().includes(key))?`<button type="button" class="page-btn ck-fixed" data-ck="${escapeAttr(key)}" data-v="fixed"><span class="ms" aria-hidden="true">check</span>${CK_FIXED[kind]}</button>`:'';
+function lookedAt(row){
+  if(!row||!CK_FIXED[row.dataset.ckKind]||row.querySelector('.ck-fixed'))return;
+  const key=row.dataset.ckRow;try{sessionStorage.setItem('ft-looked',JSON.stringify([...ckLooked(),key].slice(-200)));}catch(e){/* private browsing: it lasts until the next redraw */}
+  row.querySelector('.act-row').insertAdjacentHTML('beforeend',fixedBtn(row.dataset.ckKind,key,true));
+}
+// The last one answered: say so, wait for it to be kept, then go, and the tab goes too.
+async function leaveCheck(){
+  await Promise.all([_notesLine,pause(1600)]);
+  if(!CHECKS.length&&activeTab==='check'&&!openDialogId())setTab('summary');
 }
 function renderCheck(){
   const el=document.getElementById('tab-check');if(!el)return;
   if(!CHECKS.length){
-    el.innerHTML=`<div class="notes-msg" role="status"></div><div class="ck-box"><div class="ck-done">${!hasAdminKey()?'This needs an admin key.':!_healthDone?'Checking…':!NOTES?'The Worker did not answer, so nothing could be checked.':'Nothing left to check. This tab goes when you leave it, and comes back if something looks wrong.'}</div></div>`;return;
+    el.innerHTML=`<div class="notes-msg" role="status"></div><div class="ck-box"><div class="ck-done">${!hasAdminKey()?'This needs an admin key.':!_healthDone?'Checking…':!NOTES?'The Worker did not answer, so nothing could be checked.':'Nothing left to check. This tab hides itself now, and comes back if something looks wrong.'}</div></div>`;return;
   }
   el.innerHTML=`<div class="notes-msg" role="status"></div>`+CHECK_KINDS.map(([k,title,why,no])=>{
     const list=CHECKS.filter(c=>c.kind===k);if(!list.length)return'';
-    return`<section class="ck-box"><div class="ck-head"><div><h3>${title}${k==='zones'?'':` · ${list.length}`}</h3>${why?`<p>${why}</p>`:''}</div>${list.length>2&&k!=='zones'?`<div class="act-row"><button type="button" class="page-btn" data-ck-all="${k}">${{reading:'Hide them all',speed:'They are all right',twice:'Keep them all',race:'None are races'}[k]}</button></div>`:''}</div>${list.map(c=>checkRow(c,no)).join('')}</section>`;
+    return`<section class="ck-box"><div class="ck-head"><div><h3>${title}${k==='zones'?'':` · ${list.length}`}</h3>${why?`<p>${why}${k==='race'&&onTouch()?' In the Strava app it is under the three dots, Edit, then Activity Tag.':''}</p>`:''}</div>${list.length>2&&k!=='zones'?`<div class="act-row"><button type="button" class="page-btn" data-ck-all="${k}">${{reading:'Hide them all',speed:'They are all right',twice:'Keep them all',race:'None are races'}[k]}</button></div>`:''}</div>${list.map(c=>checkRow(c,no)).join('')}</section>`;
   }).join('');
 }
 document.getElementById('tab-check').addEventListener('click',e=>{
   const o=e.target.closest('[data-ck-open]'),one=e.target.closest('[data-ck]'),all=e.target.closest('[data-ck-all]');
-  if(o){openActivityModal(o.dataset.ckOpen);return;}
+  if(e.target.closest('[data-ck-strava]')){lookedAt(e.target.closest('.ck-row'));return;}
+  if(o){lookedAt(o.closest('.ck-row'));openActivityModal(o.dataset.ckOpen);return;}
   if(!one&&!all)return;
-  const keys=one?[one.dataset.ck]:CHECKS.filter(c=>c.kind===all.dataset.ckAll).map(c=>c.key),v=one?+one.dataset.v:1;
+  const keys=one?[one.dataset.ck]:CHECKS.filter(c=>c.kind===all.dataset.ckAll).map(c=>c.key),v=!one?1:one.dataset.v==='fixed'?Math.round(Date.now()/1000):+one.dataset.v;
   const at=[...e.currentTarget.querySelectorAll('[data-ck]')].indexOf(one);
   changeNotes(n=>keys.forEach(k=>{n.seen[k]=v;}));
   // Back to where you were, for a keyboard working down the list.
   const left=[...document.querySelectorAll('#tab-check [data-ck]')];(left[Math.min(Math.max(0,at),left.length-1)]||document.getElementById('tab-check')).focus();
+  if(!CHECKS.length)leaveCheck();
 });
 
 /* ── TARGETS ──
