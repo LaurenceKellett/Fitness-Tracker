@@ -2804,6 +2804,14 @@ async function main() {
         assert(state.goal, 'the targets are not on the Summary tab');
         const start = await page.evaluate(() => ['Ride', 'Run', 'Walk'].map((k) => goalsFor(todayISO().slice(0, 4))[k]).join());
         assert(start === '5000,1000,750', `the targets start at ${start}`);
+        const split = await page.evaluate(() => {
+          const y = todayISO().slice(0, 4), keep = ALL_DATA;
+          ALL_DATA = [...keep, { ...keep[0], id: 'v1', type: 'VirtualRide', date: `${y}-01-01`, dist_mi: 12 }, { ...keep[0], id: 'r1', type: 'Ride', date: `${y}-01-01`, dist_mi: 30 }]; _dataGen++; renderGoals();
+          const row = document.querySelector('#goalRows .goal-row'), num = (t) => +t.replace(/,/g, ''), said = /([\d,]+) outdoors and ([\d,]+) virtual/.exec(row.innerText);
+          const out = { said: said && [num(said[1]), num(said[2])], total: num(row.querySelector('strong').textContent) };
+          ALL_DATA = keep; _dataGen++; renderGoals(); return out;
+        });
+        assert(split.said && split.said[1] >= 12 && split.said[0] >= 30 && split.said[0] + split.said[1] === split.total, JSON.stringify(split));
         await page.evaluate(() => { setTab('summary'); editGoals(true); document.querySelector('#goalForm [name=Ride]').value = '4200'; document.getElementById('goalForm').requestSubmit(); });
         await page.evaluate(() => _notesLine);
         const y = String(new Date().getFullYear());

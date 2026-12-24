@@ -2104,7 +2104,8 @@ the same minute can still lose one.
 **Targets.** Strava has goals but no way to read them, so they are set on the Summary card:
 5,000 miles of cycling (Zwift included), 1,000 of running and 750 of walking (`GOAL_START`)
 until changed. A year without targets of its own takes the latest earlier one's. Next year's
-can be set from 1 December. They are minimums, so nothing suggests raising one.
+can be set from 1 December. The cycling line says how much was outdoors and how much virtual.
+They are minimums, so nothing suggests raising one.
 
 **Events.** Shaded on the charts over time, with a mark to hover or tap for the name. Not on
 yearly views, where everything touches something. *Did something happen here?* offers weeks

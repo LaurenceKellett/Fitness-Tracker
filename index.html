@@ -6790,6 +6790,11 @@ function renderGoals(){
       const near=Math.abs(s.ahead)<s.target/100;
       say=`${n(s.togo)} ${u} to go in ${s.left} day${s.left===1?'':'s'}`+(s.left>13?`, or ${n(s.perWeek)} a week. `:'. ')+(near?'Right on an even pace.':`${n(Math.abs(s.ahead))} ${u} ${s.ahead>0?'ahead of':'behind'} an even pace.`)+(s.left>13&&s.yearEnd?` At this rate the year ends on ${n(s.yearEnd)}.`:'');
     }
+    // Cycling counts both, so it says how much of it was which: the total alone reads as outdoors only.
+    if(k==='Ride'&&y<=now){
+      const v=Math.round(milesIn(ALL_DATA.filter(a=>typeGroup(a.type)==='Virtual'&&a.date.slice(0,4)===y).reduce((t,a)=>t+(a.dist_mi||0),0)));
+      if(v)say=`${(Math.round(milesIn(s.done))-v).toLocaleString('en-GB')} outdoors and ${v.toLocaleString('en-GB')} virtual. `+say;
+    }
     return`<div class="goal-row"><div class="goal-name"><i style="background:${col}"></i>${label}</div><div class="goal-fig"><strong>${n(s.done)}</strong> of ${n(s.target)} ${u}</div>
       <div class="goal-bar" role="img" aria-label="${escapeAttr(`${Math.floor(s.share*100)}% of the target`)}"><i style="width:${pct(s.share*100)};background:${col}"></i>${y===now&&s.left?`<b style="left:${pct(s.should/s.target*100)}"></b>`:''}</div>
       <div class="goal-say">${say}</div></div>`;
