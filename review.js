@@ -839,6 +839,17 @@ async function rvVideo(made,i,fmt,tell,fps){
 }
 const rvOne=(made,i,fmt)=>rvJob(`one|${i}`,async()=>[await rvFile(made,i,fmt)]);
 
+/* ── SPEED ──
+ * How fast the story and the routes play in the app, kept on the device. It has no say in a
+ * saved video, which is always made at the usual speed. */
+const RV_SPEEDS=[.5,1,1.5];
+let _rvSpeed=1;try{const v=+localStorage.getItem('fitness_story_speed');if(RV_SPEEDS.includes(v))_rvSpeed=v;}catch(e){}
+const rvSpeeds=cls=>RV_SPEEDS.map(v=>`<button type="button" class="${cls}${v===_rvSpeed?' active':''}" data-rv-speed="${v}" aria-pressed="${v===_rvSpeed}">${v}×</button>`).join('');
+function rvSetSpeed(v){
+  _rvSpeed=v;try{localStorage.setItem('fitness_story_speed',v);}catch(e){}
+  document.querySelectorAll('[data-rv-speed]').forEach(b=>{const on=+b.dataset.rvSpeed===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);});
+}
+
 /* ── THE STORY ── */
 let _rvPlay=null;
 function rvOpen(made,from){
@@ -848,6 +859,7 @@ function rvOpen(made,from){
   el.innerHTML=`<div class="rv-stage"><canvas class="rv-canvas" width="1080" height="1920" aria-hidden="true"></canvas>
     <div class="rv-segs" aria-hidden="true">${made.cards.map(()=>'<i><b></b></i>').join('')}</div>
     <div class="rv-sr" role="status" aria-live="polite"></div>
+    ${rvStill()?'':`<div class="rv-speed" role="group" aria-label="Speed">${rvSpeeds('')}</div>`}
     <button type="button" class="rv-x" aria-label="Close"><span class="ms">close</span></button>
     <div class="rv-bar"><button type="button" class="rv-btn" data-rv="prev" aria-label="Previous"><span class="ms">chevron_left</span></button>
       <button type="button" class="rv-btn" data-rv="pause" aria-label="Pause"><span class="ms">pause</span></button>
@@ -866,7 +878,7 @@ function rvOpen(made,from){
     const film=!!c.video&&rvFilms();el.querySelectorAll('[data-rv-job]').forEach(b=>{b.hidden=!!c.priv||(b.dataset.rv==='video'?!film:b.dataset.rv==='post'&&film);});paint();marks();
   };
   const step=now=>{
-    if(_rvPlay!==s)return;const dt=s.last?Math.min(.1,(now-s.last)/1000):0;s.last=now;
+    if(_rvPlay!==s)return;const dt=(s.last?Math.min(.1,(now-s.last)/1000):0)*_rvSpeed;s.last=now;
     if(!s.paused&&!s.held&&!document.hidden){s.t+=dt;const c=made.cards[s.i];if(s.t>=rvSec(c)&&s.i<made.cards.length-1)go(s.i+1);else{if(s.t-dt<rvRun(c))paint();marks();}}
     s.raf=requestAnimationFrame(step);
   };
@@ -875,6 +887,7 @@ function rvOpen(made,from){
     const b=e.target.closest('button');
     if(!b){if(s.swallow){s.swallow=false;return;}const q=s.cv.getBoundingClientRect();go(e.clientX<q.left+q.width*.33?s.i-1:s.i+1);return;}
     if(b.classList.contains('rv-x'))return rvClose();
+    if(b.dataset.rvSpeed)return rvSetSpeed(+b.dataset.rvSpeed);
     const what=b.dataset.rv;if(what==='prev')go(s.i-1);else if(what==='next')go(s.i+1);else if(what==='pause')s.toggle();
     else if(what==='video'){if(!s.paused)s.toggle();const i=s.i;rvJob('play|video',async tell=>[await rvVideo(made,i,'story',tell)]);}
     else if(what==='story'||what==='post'){if(!s.paused)s.toggle();const i=s.i;rvJob(`play|${what}`,async()=>[await rvFile(made,i,what)]);}
@@ -951,7 +964,7 @@ function rvPileHtml(made){
   return `<section class="rv-pile" aria-labelledby="rvPileT"><button type="button" class="rv-thumb" data-rv-open="${i}" aria-label="${escapeAttr('Play: '+made.cards[i].alt)}"><canvas data-rv-card="${i}"></canvas></button>
     <div><h3 class="rv-head" id="rvPileT">Every route, one on top of the other</h3>
     <p class="rv-p">Each one is turned to the same size, north up, and drawn in the order you did them. Nothing in it says where they are.</p>
-    ${r.only||new Set(r.pile.map(o=>o.g)).size<2?'':`<div class="chart-ctl" role="group" aria-label="Colour of the routes">${pick(!_rvBySport,'0','One colour')}${pick(_rvBySport,'1','By sport')}</div>`}
+    <div class="rv-pile-ctl">${r.only||new Set(r.pile.map(o=>o.g)).size<2?'':`<div class="chart-ctl" role="group" aria-label="Colour of the routes">${pick(!_rvBySport,'0','One colour')}${pick(_rvBySport,'1','By sport')}</div>`}${rvStill()?'':`<div class="chart-ctl" role="group" aria-label="Speed">${rvSpeeds('chart-ctl-btn')}</div>`}</div>
     <div class="rv-gets">${rvFilms()?get('video','movie','Save the video',`<span data-rv-size>${sizes}</span>, ${Math.round(made.cards[i].run+2.6)} seconds`):''}${get('picture','image','Save the picture',`<span data-rv-size>${sizes}</span>`)}</div></div></section>`;
 }
 function rvPileBy(tab,on){
@@ -999,8 +1012,15 @@ let _rvIo=null;
 function rvShow(cv,el,made,arrive){
   if(cv.dataset.rvYear){cv.width=400;cv.height=Math.round(400*RV_FMT[_rvFmt]/RV_W);rvPaint(cv,rvFinale(el,cv.dataset.rvYear),0,RV_DONE,_rvFmt);return;}
   const i=+cv.dataset.rvCard,hero=!!cv.closest('.rv-poster'),fmt=hero?'post':_rvFmt,w=hero?540:400;cv.width=w;cv.height=Math.round(w*RV_FMT[fmt]/RV_W);
-  if(!arrive){rvPaint(cv,made,i,RV_DONE,fmt);return;}
-  const card=made.cards[i],t0=performance.now(),run=now=>{if(!cv.isConnected||made.cards[i]!==card)return;const t=(now-t0)/1000,end=rvRun(card);rvPaint(cv,made,i,t>end?RV_DONE:t,fmt);if(t<=end)requestAnimationFrame(run);};requestAnimationFrame(run);
+  if(!arrive){cv._run=null;rvPaint(cv,made,i,RV_DONE,fmt);return;}
+  // Only the routes have a speed here. `_run` is the drawing in progress; a new one ends it.
+  const card=made.cards[i],end=rvRun(card);let t=0,last=0;
+  const run=cv._run=now=>{
+    if(!cv.isConnected||made.cards[i]!==card||cv._run!==run)return;
+    if(last)t+=(now-last)/1000*(card.video?_rvSpeed:1);last=now;
+    rvPaint(cv,made,i,t>end?RV_DONE:t,fmt);if(t<=end)requestAnimationFrame(run);else cv._run=null;
+  };
+  requestAnimationFrame(run);
 }
 function rvThumbs(el,made,arrive){
   if(_rvIo)_rvIo.disconnect();
@@ -1015,6 +1035,11 @@ document.addEventListener('click',e=>{
   if(b.dataset.rvOpen!=null)rvOpen(m,+b.dataset.rvOpen);
   else if(b.dataset.rvOne!=null)rvOne(m,+b.dataset.rvOne,_rvFmt);
   else if(b.dataset.rvBy!=null)rvPileBy(tab,b.dataset.rvBy==='1');
+  else if(b.dataset.rvSpeed){
+    rvSetSpeed(+b.dataset.rvSpeed);
+    // Still drawing, it carries on at the new speed; finished, it is drawn again to show it.
+    const cv=tab.querySelector('.rv-pile canvas');if(!cv._run)rvShow(cv,tab,m,true);
+  }
   else if(b.dataset.rvPile){const i=rvPileAt(m),fmt=_rvFmt,film=b.dataset.rvPile==='video';rvJob('pile|'+b.dataset.rvPile,async tell=>[await(film?rvVideo(m,i,fmt,tell):rvFile(m,i,fmt))]);}
   else if(b.dataset.rvGet)rvGet(b.dataset.rvGet);
   else if(b.dataset.rvGoto)setYear(b.dataset.rvGoto);

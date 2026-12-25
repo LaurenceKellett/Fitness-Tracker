@@ -1704,6 +1704,10 @@ Ten to thirteen seconds at 30 frames a second, in the same two Instagram sizes, 
 an MP4 and not a GIF because Instagram does not take GIFs. A browser without the encoder is not
 offered the button.
 
+**Speed.** Half, usual and half as fast again, beside the routes and at the top of the story,
+one setting for both and kept on the device (`rvSetSpeed`). It changes what plays in the app
+and nothing that is saved. Not offered where motion is turned off, since nothing moves.
+
 **Every year at once.** With the header on All time, or *All years* on the shelf, the cards
 come from `careerReview()` and are mostly a row or a column a year, because what fourteen
 years have to say that one does not is what changed: each year as a barcode, the streak as a

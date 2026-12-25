@@ -809,6 +809,20 @@ async function main() {
       else console.log('      (no H.264 encoder in this browser, so the video itself was not made)');
     });
 
+    await check('it plays at half, usual or one and a half speed, and remembers which', async () => {
+      const went = (v) => page.evaluate(async (v) => { document.querySelector('#rvPlay [data-rv-speed="' + v + '"]').click(); _rvPlay.go(1); const s = _rvPlay, t0 = performance.now(); await new Promise((ok) => setTimeout(ok, 700)); return { at: s.t / ((performance.now() - t0) / 1000), i: s.i, on: [...document.querySelectorAll('#rvPlay [data-rv-speed][aria-pressed="true"]')].map((b) => b.textContent).join(), kept: localStorage.getItem('fitness_story_speed') }; }, v);
+      await page.click('.rv-pile .rv-thumb'); await page.waitForSelector('#rvPlay');
+      const slow = await went('0.5'), fast = await went('1.5');
+      assert(slow.i === 1 && slow.on === '0.5×' && slow.kept === '0.5' && fast.on === '1.5×' && fast.kept === '1.5', JSON.stringify([slow, fast]));
+      assert(slow.at <= .55 && fast.at > slow.at * 1.8 && fast.at <= 1.6, `it moved at ${slow.at} and ${fast.at}`);
+      await page.keyboard.press('Escape'); await page.waitForSelector('#rvPlay', { state: 'detached', timeout: 2000 });
+      const tab = await page.evaluate(async () => {
+        const cv = document.querySelector('.rv-pile canvas'), on = () => [...document.querySelectorAll('.rv-pile [data-rv-speed][aria-pressed="true"]')].map((b) => b.textContent).join(), out = { same: on() };
+        cv._run = null; document.querySelector('.rv-pile [data-rv-speed="1"]').click(); out.again = !!cv._run; out.now = on(); return out;
+      });
+      assert(tab.same === '1.5×' && tab.again && tab.now === '1×', JSON.stringify(tab));
+    });
+
     await check('it follows whatever the header says, the last 90 days included', async () => {
       for (const s of ['30d', '90d', '12m']) {
         await page.evaluate((v) => window.setYear(v), s);

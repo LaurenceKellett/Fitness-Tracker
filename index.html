@@ -1356,7 +1356,9 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .rv-get small{display:block;font-size:12px;color:var(--text-muted);margin-top:2px}
 .rv-get.busy{border-color:var(--accent)}
 .rv-pile{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;align-items:center;margin-bottom:34px;padding-top:34px;border-top:1px solid var(--border)}
-.rv-pile .chart-ctl{margin:18px 0 0;width:fit-content}
+.rv-pile-ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.rv-pile-ctl:empty{display:none}
+@media(pointer:coarse){.rv-pile-ctl .chart-ctl-btn,.rv-fmt .chart-ctl-btn{min-height:44px;padding:0 13px;font-size:12px}}
 .rv-pile .rv-gets{margin-top:18px}
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
 .rv-card{margin:0;min-width:0}
@@ -1376,6 +1378,9 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .rv-segs i{flex:1;height:3px;position:relative;overflow:hidden}
 .rv-segs i::before{content:'';position:absolute;inset:0;background:currentColor;opacity:.28}
 .rv-segs b{position:absolute;inset:0;background:currentColor;transform:scaleX(0);transform-origin:left}
+.rv-speed{position:absolute;left:2.5%;top:max(28px,3%);display:flex}
+.rv-speed button{min-width:46px;height:44px;padding:0 8px;border:0;background:none;color:inherit;opacity:.75;font-family:inherit;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+.rv-speed .active{opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 .rv-x{position:absolute;right:2.5%;top:max(28px,3%);width:44px;height:44px;border:0;background:none;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .rv-x .ms{font-size:26px;vertical-align:0}
 .rv-bar{position:absolute;left:4%;right:4%;bottom:max(18px,2.4%);display:flex;gap:6px;align-items:center}
@@ -12278,7 +12283,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=0e039a63';
+const REVIEW_SRC='review.js?v=56c54738';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy
