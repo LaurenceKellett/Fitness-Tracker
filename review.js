@@ -21,6 +21,8 @@ const RV_MONTHS=['January','February','March','April','May','June','July','Augus
 const RV_DOW=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const RV_SEC=5.2;                 // how long a card holds in the story
 const RV_DONE=1e6;                // a time by which everything has arrived
+// The routes take longer than the rest, to arrive and to hold.
+const rvSec=c=>c.sec||RV_SEC,rvRun=c=>c.run||3.4;
 
 const rvClamp=v=>v<0?0:v>1?1:v;
 const rvOut=v=>1-Math.pow(1-rvClamp(v),3);
@@ -96,6 +98,89 @@ function rvShape(a,ratio){
   }
   _rvShapes.set(a,{ratio,pts});return pts;
 }
+/* ── EVERY ROUTE ──
+ * All of them on top of each other, in the order they were done. Each is turned into the same
+ * size of circle, north up: a lap of the block and a day in the hills count the same, and
+ * nothing in the picture says where any of it was. */
+const RV_PILE=10;                 // fewer than this is a few lines, not a pile
+const _rvRounds=new WeakMap();
+function rvRound(a){
+  let got=_rvRounds.get(a);if(got)return got;got=[];
+  const rs=routePaths(a,160);
+  if(rs.length){
+    const k=Math.cos(rs[0][0][0]*Math.PI/180),ps=rs.map(r=>r.map(q=>[q[1]*k,-q[0]])),all=ps.flat();
+    // The smallest circle round it: start in the middle and step towards whatever is furthest
+    // out, by less each time.
+    let x=0,y=0,far=0;all.forEach(q=>{x+=q[0]/all.length;y+=q[1]/all.length;});
+    for(let i=1;i<=90;i++){let f=all[0];far=0;for(const q of all){const d=(q[0]-x)**2+(q[1]-y)**2;if(d>far){far=d;f=q;}}
+      if(i<90){x+=(f[0]-x)/(i+1);y+=(f[1]-y)/(i+1);}}
+    const R=Math.sqrt(far);
+    // Forty metres across is a watch left running in one place.
+    // Points closer than two pixels of the finished picture are left out.
+    if(R>.0002)got=ps.map(r=>{const o=[];r.forEach((q,i)=>{const u=(q[0]-x)/R,v=(q[1]-y)/R,z=o[o.length-1];if(!z||i===r.length-1||(u-z[0])**2+(v-z[1])**2>2.5e-5)o.push([u,v]);});return o;});
+  }
+  _rvRounds.set(a,got);return got;
+}
+// Decoding every route there is takes a moment, so the page gets a breath now and then.
+async function rvPiled(acts){
+  const out=[];let t=performance.now();
+  for(const a of acts){const pts=rvRound(a);if(pts.length)out.push({a,pts,g:RV_SPORT[typeGroup(a.type)]?typeGroup(a.type):'Other'});
+    if(performance.now()-t>24){await new Promise(ok=>setTimeout(ok,0));t=performance.now();}}
+  return out;
+}
+/* Finished routes stay on a sheet the size of the canvas, one for each colour, and only the
+ * moving ones are drawn each frame, or the last second would draw four thousand of them thirty
+ * times. The sheets are thrown away whenever they do not fit what is asked: another card, another
+ * size, or an earlier time. */
+const _rvSheets=new WeakMap();
+function rvSheet(c,list,n,line,order){
+  const cv=c.canvas,m=c.getTransform();let s=_rvSheets.get(cv);
+  if(!s||s.list!==list||s.n>n||s.w!==cv.width||s.h!==cv.height)_rvSheets.set(cv,s={list,n:0,w:cv.width,h:cv.height,by:{}});
+  for(;s.n<n;s.n++){const o=list[s.n];let q=s.by[o.k];
+    if(!q){const e=document.createElement('canvas');e.width=s.w;e.height=s.h;q=s.by[o.k]=e.getContext('2d');q.setTransform(m);}
+    line(q,o,1,0);}
+  c.save();c.setTransform(1,0,0,1,0,0);order.forEach(k=>{if(s.by[k])c.drawImage(s.by[k].canvas,0,0);});c.restore();
+}
+// All in one colour, or each in its sport's. The app's own blue is too dark for a hairline on black.
+let _rvBySport=false;try{_rvBySport=localStorage.getItem('fitness_routes_sport')==='1';}catch(e){}
+const RV_LINE={...RV_SPORT,Ride:'#3f7bf0',Run:'#ff4a4c',Walk:'#e8b21a',Swim:'#22b8cf'};
+const RV_ROUTES={Ride:['ride','rides'],Virtual:['indoor ride','indoor rides'],Run:['run','runs'],Walk:['walk','walks'],Swim:['swim','swims'],Other:['other','others']};
+function rvPileCard(r){
+  const by=_rvBySport&&!r.only,num={},list=r.pile.map(o=>{const k=by?o.g:'x';num[k]=(num[k]||0)+1;return{...o,k};});
+  // Laps of the same few Zwift roads go underneath, then the walks, or either would bury the rest.
+  const under=['Virtual','Walk','Run','Ride','Other','Swim'],order=Object.keys(num).sort((a,b)=>under.indexOf(a)-under.indexOf(b));
+  const most=Object.keys(num).sort((a,b)=>(a==='Other')-(b==='Other')||num[b]-num[a]),n=list.length,X=RV_W/2,Y=566,R=432;
+  // The more there are the fainter each is, so where they repeat still shows.
+  const wide=n<80?2.6:n<1500?1.6:1.2,faint={};order.forEach(k=>{faint[k]=Math.min(by?.45:.85,(by?11:22)/Math.pow(num[k],.75));});
+  // Slowly at first, one you can follow, and then all of them. No more than twenty or so move at once.
+  const run=5+5*Math.min(1,Math.sqrt(n/4000)),at=i=>.45+(run-1.5)*Math.pow(i/n,1/1.9),took=i=>Math.max(.05,Math.min(.95,18*(at(i+1)-at(i))));
+  const line=(c,o,k,hot)=>{
+    let left=o.pts.reduce((s,p)=>s+p.length,0)*k;const a=faint[o.k];
+    c.save();c.lineJoin=c.lineCap='round';c.strokeStyle=by?RV_LINE[o.g]:RV_PINK;c.globalAlpha*=a+(1-a)*hot;c.lineWidth=wide+hot*1.8;c.beginPath();
+    for(const p of o.pts){if(left<=0)break;const m=Math.min(p.length,Math.ceil(left));for(let i=0;i<m;i++)i?c.lineTo(X+p[i][0]*R,Y+p[i][1]*R):c.moveTo(X+p[i][0]*R,Y+p[i][1]*R);left-=p.length;}
+    c.stroke();c.restore();
+  };
+  // How far the totals had got by each route, so the figures climb with the drawing.
+  const sum=[{mi:0,sec:0,ft:0,by:{}}];list.forEach(({a,g})=>{const z=sum[sum.length-1];sum.push({mi:z.mi+(a.dist_mi||0),sec:z.sec+(a.mt||0),ft:z.ft+(a.elv||0),by:{...z.by,[g]:(z.by[g]||0)+1}});});
+  const end=sum[n],so=(k,i)=>i>=n?r[k]:sum[i][k]/(end[k]||1)*r[k];
+  const cells=i=>by?most.map(k=>{const v=sum[i].by[k]||0;return[rvInt(v),RV_ROUTES[k][v===1?0:1],RV_LINE[k]];})
+    :[[rvInt(rvDist(so('mi',i))),rvDistUnit()],[rvInt(so('sec',i)/3600),'hours'],[rvInt(rvElv(so('ft',i))),rvElvUnit()+' climbed']];
+  return{key:'routes',kicker:'Every route',bg:by?RV_INK:RV_PAPER,ink:by?RV_PAPER:RV_INK,run,sec:run+2.4,video:true,
+    alt:`${rvInt(n)} routes, all drawn on top of each other${by?': '+cells(n).map(([v,l])=>`${v} ${l}`).join(', '):`: ${rvInt(rvDist(r.mi))} ${rvDistUnit()}`}.`,draw(p){
+      let done=0;while(done<n&&p.t>=at(done)+took(done))done++;let on=done;while(on<n&&p.t>=at(on))on++;
+      rvSheet(p.c,list,done,line,order);
+      // Drawn for the first two thirds of its time, and fading into the rest for the last.
+      for(let i=done;i<on;i++){const u=rvClamp((p.t-at(i))/took(i));line(p.c,list[i],rvClamp(u/.68),1-rvClamp((u-.68)/.32));}
+      const f=p.fig(rvInt(on),RV_P-8,1158,{size:168,max:560,k:p.raw(.1,.6)}),lx=RV_P+f.w+22,day=on&&on<n?list[on-1].a.date:'';
+      p.text(on===1?'route':'routes',lx,1104,{size:44,w:600,k:p.at(.35)});
+      p.text(day?`by ${r.all?day.slice(0,4):rvDay(day)}`:'on top of each other',lx,1156,{size:44,w:600,a:day?.65:1,max:RV_W-RV_P-lx,k:p.at(.45)});
+      const c=cells(on),last=cells(n),big=c.length>5?46:60,size=c.length>4?27:32,dx=by?size+3:0;
+      // Spaced by how wide each will be at the end, so nothing shifts as they climb.
+      const wd=last.map(([v,l])=>{p.font(big,400,true);const a=p.c.measureText(v).width;p.font(size,500);return Math.max(a,dx+p.c.measureText(l).width);}),gap=Math.min(by?56:80,(RV_CW-wd.reduce((s,v)=>s+v,0))/Math.max(1,wd.length-1));
+      let x=RV_P;c.forEach(([v,l,col],i)=>{const k=p.at(.5+i*.1);p.text(v,x-2,1252,{size:big,w:400,fig:true,k});
+        if(col)p.rect(x,1296-size*.7,size*.7,size*.7,col,k);p.text(l,x+dx,1296,{size,w:500,a:.75,k});x+=wd[i]+gap;});
+    }};
+}
 function rvDraw(ctx,card,t,fmt,r){
   const H=RV_FMT[fmt],ink=card.ink||onFill(card.bg);
   ctx.save();ctx.fillStyle=card.bg;ctx.fillRect(0,0,RV_W,H);ctx.translate(0,(H-RV_BOX)/2);
@@ -140,6 +225,8 @@ function rvCards(r,env){
     p.fig(rvBig(r),RV_P-12,1130,{size:330,max:RV_CW+24,k:p.raw(.5,1.1)});
     p.lines(r.headline,RV_P,1222,{size:50,w:600,max:RV_CW-114,lines:2,lh:60,k:p.at(1.3,.7)});
   }});
+
+  if(r.pile.length>=RV_PILE)add(rvPileCard(r));
 
   {const d=against(r.mi,r.prev&&r.prev.mi),bars=r.bars,N=bars.length,peak=Math.max(...bars.map(m=>m.mi)),bi=bars.findIndex(m=>m.mi===peak);
   if(r.mi>=1)add({key:'distance',kicker:'Distance',bg:RV_PINK,ink:RV_INK,alt:`${rvInt(rvDist(r.mi))} ${rvDistUnit()}${so}. ${reviewDistanceLine(r.mi)}.`,draw(p){
@@ -469,6 +556,8 @@ function rvAllCards(r,env){
     p.lines(`It started with ${r.first.name||'one activity'}, on ${rvDay(r.first.date,true).replace(/ /g,'\u00a0')}`,RV_P,1222,{size:44,w:600,max:RV_CW-114,lines:2,lh:54,k:p.at(1.4)});
   }});
 
+  if(r.pile.length>=RV_PILE)add(rvPileCard(r));
+
   if(r.mi>=1)add({key:'distance',kicker:'Distance',bg:RV_PINK,ink:RV_INK,alt:`${rvInt(rvDist(r.mi))} ${rvDistUnit()}. ${reviewDistanceLine(r.mi)}.`,draw(p){
     p.fig(rvInt(rvDist(r.mi)),RV_P-10,380,{size:290,max:RV_CW+16,k:p.raw(.1,1.1)});p.text(rvDistUnit(),RV_P,500,{size:58,w:600,k:p.at(.7)});
     p.lines(reviewDistanceLine(r.mi),RV_P,566,{size:40,w:500,max:RV_CW,lines:2,k:p.at(.95)});
@@ -621,12 +710,13 @@ async function rvPrepare(year,type){
     r.headline=`${r.used} years${r.only?` of ${r.only}`:''}${x>=1?`, ${times||Math.floor(x)+' times'} round the world`:r.only?'':' of it'}`;
     // Every route ever is the one slow sum here, so the page gets a breath before each sport.
     let loop=null;for(const g of ['Run','Ride','Walk']){await new Promise(ok=>setTimeout(ok,0));const l=reviewLoop(acts,[g]);if(l&&(!loop||l.n>loop.n))loop=l;}
-    r.loop=loop;await rvFonts();
+    r.loop=loop;r.pile=await rvPiled(acts.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date)));await rvFonts();
     const made={r,cards:rvAllCards(r,{ground:rvGroundYears(acts),pace:r.pace,places:rvPlaces(held)})};
     _rvHeld.set(key,made);return made;
   }
   rvOnlyHead(r);
   r.lines=acts.filter(a=>a.date>=r.from&&a.date<=r.to&&(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
+  r.pile=await rvPiled(r.lines);
   const [photo]=await Promise.all([rvPhoto(r.gear[0]&&r.gear[0].name),rvFonts()]);
   const made={r,cards:rvCards(r,{ground:rvGround(acts,r),photo,pace:r.pace,places:rvPlaces(held)})};
   if(_rvHeld.size>6)_rvHeld.clear();
@@ -718,6 +808,35 @@ async function rvMake(tell,year,type,fmt,said){
   for(const i of idx){tell(said?`${said}${out.length+1} of ${idx.length}`:`Making ${out.length+1} of ${idx.length}…`);out.push(await rvFile(made,i,fmt));}
   return out;
 }
+/* The routes card as a film, frame by frame rather than recorded as it plays, so a slow phone
+ * makes the same one. It is an MP4 because Instagram takes no GIFs, and a GIF of this would be
+ * many times the size in 256 colours. */
+const rvFilms=()=>typeof VideoEncoder!=='undefined'&&typeof VideoFrame!=='undefined';
+async function rvVideo(made,i,fmt,tell,fps){
+  const card=made.cards[i],one={r:made.r,cards:[card]};if(card.priv||!card.video)throw new Error('That card is not a video.');
+  fps=fps||30;const w=RV_W,h=RV_FMT[fmt],n=Math.round((card.run+2.6)*fps),frames=[];let how=null,seen=null,bad=null;
+  for(const codec of ['avc1.640028','avc1.4d0028','avc1.42e028']){
+    const want={codec,width:w,height:h,bitrate:12e6,framerate:fps,avc:{format:'avc'}},ok=await VideoEncoder.isConfigSupported(want).catch(()=>null);
+    if(ok&&ok.supported){how=want;break;}}
+  if(!how)throw new Error('This browser cannot make an MP4.');
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const enc=new VideoEncoder({error:e=>{bad=e;},output:(f,about)=>{
+    if(about&&about.decoderConfig&&about.decoderConfig.description)seen=about.decoderConfig;
+    const data=new Uint8Array(f.byteLength);f.copyTo(data);frames.push({data,key:f.type==='key',at:Math.round(f.timestamp*fps/1e6)});}});
+  try{
+    enc.configure(how);
+    for(let k=0;k<n;k++){
+      if(bad)throw bad;
+      if(k%5===0){tell(`Making it: ${Math.round(k/n*100)}%`);await pause(0);}
+      rvPaint(cv,one,0,k===n-1?RV_DONE:k/fps,fmt);
+      const f=new VideoFrame(cv,{timestamp:Math.round(k*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:k%(fps*2)===0});f.close();
+      while(enc.encodeQueueSize>4&&!bad)await pause(4);
+    }
+    await enc.flush();if(bad)throw bad;
+  }finally{if(enc.state!=='closed')enc.close();}
+  const d=seen.description,avcC=new Uint8Array(ArrayBuffer.isView(d)?d.buffer:d,ArrayBuffer.isView(d)?d.byteOffset:0,d.byteLength);
+  return new File(mp4Parts(frames,{w,h,fps,avcC,color:seen.colorSpace}),`${rvFileName(made.r)}-routes${_rvBySport&&!made.r.only?'-by-sport':''}-${fmt}.mp4`,{type:'video/mp4'});
+}
 const rvOne=(made,i,fmt)=>rvJob(`one|${i}`,async()=>[await rvFile(made,i,fmt)]);
 
 /* ── THE STORY ── */
@@ -733,22 +852,22 @@ function rvOpen(made,from){
     <div class="rv-bar"><button type="button" class="rv-btn" data-rv="prev" aria-label="Previous"><span class="ms">chevron_left</span></button>
       <button type="button" class="rv-btn" data-rv="pause" aria-label="Pause"><span class="ms">pause</span></button>
       <button type="button" class="rv-btn" data-rv="next" aria-label="Next"><span class="ms">chevron_right</span></button><span class="rv-gap"></span>
-      <button type="button" class="rv-btn" data-rv="story" data-rv-job="play|story">Save story</button><button type="button" class="rv-btn" data-rv="post" data-rv-job="play|post">Save post</button></div></div>`;
+      <button type="button" class="rv-btn" data-rv="story" data-rv-job="play|story">Save story</button><button type="button" class="rv-btn" data-rv="post" data-rv-job="play|post">Save post</button><button type="button" class="rv-btn" data-rv="video" data-rv-job="play|video">Save video</button></div></div>`;
   document.body.appendChild(el);document.body.style.overflow='hidden';
   const s=_rvPlay={el,made,i:0,t:0,last:0,paused:rvStill(),held:false,raf:0,cv:el.querySelector('canvas')};
   const fit=()=>{const box=el.querySelector('.rv-stage'),k=Math.min(2,window.devicePixelRatio||1),w=Math.round(Math.min(RV_W,box.clientWidth*k));if(s.cv.width!==w){s.cv.width=w;s.cv.height=Math.round(w*16/9);}paint();};
   const paint=()=>rvPaint(s.cv,made,s.i,rvStill()?RV_DONE:s.t,'story');
-  const marks=()=>{el.querySelectorAll('.rv-segs b').forEach((b,j)=>{b.style.transform=`scaleX(${j<s.i?1:j>s.i?0:rvStill()?1:rvClamp(s.t/RV_SEC)})`;});};
+  const marks=()=>{el.querySelectorAll('.rv-segs b').forEach((b,j)=>{b.style.transform=`scaleX(${j<s.i?1:j>s.i?0:rvStill()?1:rvClamp(s.t/rvSec(made.cards[s.i]))})`;});};
   const pauseIcon=()=>{const b=el.querySelector('[data-rv="pause"]');b.setAttribute('aria-label',s.paused?'Play':'Pause');b.firstElementChild.textContent=s.paused?'play_arrow':'pause';};
   const go=i=>{
-    if(i>=made.cards.length){s.i=made.cards.length-1;s.t=RV_SEC;s.paused=true;pauseIcon();paint();marks();return;}
+    if(i>=made.cards.length){s.i=made.cards.length-1;s.t=rvSec(made.cards[s.i]);s.paused=true;pauseIcon();paint();marks();return;}
     s.i=Math.max(0,i);s.t=0;const c=made.cards[s.i];el.style.background=c.bg;el.dataset.ink=(c.ink||onFill(c.bg))===RV_INK?'dark':'light';
     el.querySelector('.rv-sr').textContent=`${s.i+1} of ${made.cards.length}. ${c.alt}`;
-    el.querySelectorAll('[data-rv="story"],[data-rv="post"]').forEach(b=>{b.hidden=!!c.priv;});paint();marks();
+    const film=!!c.video&&rvFilms();el.querySelectorAll('[data-rv-job]').forEach(b=>{b.hidden=!!c.priv||(b.dataset.rv==='video'?!film:b.dataset.rv==='post'&&film);});paint();marks();
   };
   const step=now=>{
     if(_rvPlay!==s)return;const dt=s.last?Math.min(.1,(now-s.last)/1000):0;s.last=now;
-    if(!s.paused&&!s.held&&!document.hidden){s.t+=dt;if(s.t>=RV_SEC&&s.i<made.cards.length-1)go(s.i+1);else{if(s.t<3.4)paint();marks();}}
+    if(!s.paused&&!s.held&&!document.hidden){s.t+=dt;const c=made.cards[s.i];if(s.t>=rvSec(c)&&s.i<made.cards.length-1)go(s.i+1);else{if(s.t-dt<rvRun(c))paint();marks();}}
     s.raf=requestAnimationFrame(step);
   };
   Object.assign(s,{go,fit,toggle:()=>{s.paused=!s.paused;pauseIcon();}});
@@ -757,6 +876,7 @@ function rvOpen(made,from){
     if(!b){if(s.swallow){s.swallow=false;return;}const q=s.cv.getBoundingClientRect();go(e.clientX<q.left+q.width*.33?s.i-1:s.i+1);return;}
     if(b.classList.contains('rv-x'))return rvClose();
     const what=b.dataset.rv;if(what==='prev')go(s.i-1);else if(what==='next')go(s.i+1);else if(what==='pause')s.toggle();
+    else if(what==='video'){if(!s.paused)s.toggle();const i=s.i;rvJob('play|video',async tell=>[await rvVideo(made,i,'story',tell)]);}
     else if(what==='story'||what==='post'){if(!s.paused)s.toggle();const i=s.i;rvJob(`play|${what}`,async()=>[await rvFile(made,i,what)]);}
   });
   // Hold to read, as every story works; a hold is not then a tap. Pull down to leave.
@@ -812,14 +932,34 @@ async function rvRenderTab(){
     <div class="rv-acts"><button type="button" class="rv-main" data-rv-open="0">Play ${name}</button></div>
     <div class="rv-save"><div class="stat-label">Pictures for Instagram</div>
       <div class="chart-ctl rv-fmt" role="group" aria-label="Picture size"><button type="button" class="chart-ctl-btn${_rvFmt==='story'?' active':''}" data-rv-fmt="story" aria-pressed="${_rvFmt==='story'}">Story 9:16</button><button type="button" class="chart-ctl-btn${_rvFmt==='post'?' active':''}" data-rv-fmt="post" aria-pressed="${_rvFmt==='post'}">Post 4:5</button></div>
-      <div class="rv-gets">${rvGets(r,shared.length)}</div></div></div></div>
-    <div class="rv-grid" data-fmt="${_rvFmt}">${cards.map((c,i)=>`<figure class="rv-card"><button type="button" class="rv-thumb" data-rv-open="${i}" aria-label="${escapeAttr(c.alt)}"><canvas data-rv-card="${i}"></canvas></button><figcaption><span>${escapeHtml(c.priv?'Your body':c.kicker)}</span>${c.priv?'<em>Private</em>':`<button type="button" data-rv-one="${i}" data-rv-job="one|${i}">Save</button>`}</figcaption></figure>`).join('')}</div>`+(r.all?rvYearsHtml(r):'');
+      <div class="rv-gets">${rvGets(r,shared.length)}</div></div></div></div>${rvPileHtml(made)}
+    <div class="rv-grid" data-fmt="${_rvFmt}">${cards.map((c,i)=>c.video?'':`<figure class="rv-card"><button type="button" class="rv-thumb" data-rv-open="${i}" aria-label="${escapeAttr(c.alt)}"><canvas data-rv-card="${i}"></canvas></button><figcaption><span>${escapeHtml(c.priv?'Your body':c.kicker)}</span>${c.priv?'<em>Private</em>':`<button type="button" data-rv-one="${i}" data-rv-job="one|${i}">Save</button>`}</figcaption></figure>`).join('')}</div>`+(r.all?rvYearsHtml(r):'');
   el._made=made;el._years={};
   const key=year+activeType+unit,arrive=_rvTabKey!==key&&!rvStill();_rvTabKey=key;
   rvThumbs(el,made,arrive);rvJobSay();
   // Dates stand in for places without a name yet; when the names come, the cards are drawn again.
   const need=rvUnnamed(r);
   if(need.length&&el._asked!==key){el._asked=key;namePlaces(need).then(()=>{if(activeTab==='review'&&el._made===made&&rvUnnamed(r).length<need.length)rvRenderTab();});}
+}
+/* The routes have a place of their own above the other cards: they are the one that is worth
+ * having as a film, and the one with a choice to make. */
+const rvPileAt=made=>made.cards.findIndex(c=>c.video);
+function rvPileHtml(made){
+  const i=rvPileAt(made),r=made.r;if(i<0)return'';
+  const sizes=_rvFmt==='story'?'Story, 9:16':'Post, 4:5',pick=(on,v,t)=>`<button type="button" class="chart-ctl-btn${on?' active':''}" data-rv-by="${v}" aria-pressed="${on}">${t}</button>`;
+  const get=(kind,icon,t,d)=>`<button type="button" class="rv-get" data-rv-pile="${kind}" data-rv-job="pile|${kind}"><span class="ms" aria-hidden="true">${icon}</span><span><b>${t}</b><small>${d}</small></span></button>`;
+  return `<section class="rv-pile" aria-labelledby="rvPileT"><button type="button" class="rv-thumb" data-rv-open="${i}" aria-label="${escapeAttr('Play: '+made.cards[i].alt)}"><canvas data-rv-card="${i}"></canvas></button>
+    <div><h3 class="rv-head" id="rvPileT">Every route, one on top of the other</h3>
+    <p class="rv-p">Each one is turned to the same size, north up, and drawn in the order you did them. Nothing in it says where they are.</p>
+    ${r.only||new Set(r.pile.map(o=>o.g)).size<2?'':`<div class="chart-ctl" role="group" aria-label="Colour of the routes">${pick(!_rvBySport,'0','One colour')}${pick(_rvBySport,'1','By sport')}</div>`}
+    <div class="rv-gets">${rvFilms()?get('video','movie','Save the video',`<span data-rv-size>${sizes}</span>, ${Math.round(made.cards[i].run+2.6)} seconds`):''}${get('picture','image','Save the picture',`<span data-rv-size>${sizes}</span>`)}</div></div></section>`;
+}
+function rvPileBy(tab,on){
+  _rvBySport=on;try{localStorage.setItem('fitness_routes_sport',on?'1':'0');}catch(e){}
+  new Set([..._rvHeld.values(),tab._made]).forEach(m=>{const i=rvPileAt(m);if(i>=0)m.cards[i]=rvPileCard(m.r);});
+  tab.querySelectorAll('[data-rv-by]').forEach(b=>{const x=(b.dataset.rvBy==='1')===on;b.classList.toggle('active',x);b.setAttribute('aria-pressed',x);});
+  const cv=tab.querySelector('.rv-pile canvas'),i=+cv.dataset.rvCard;cv.parentElement.setAttribute('aria-label','Play: '+tab._made.cards[i].alt);
+  rvShow(cv,tab,tab._made,!rvStill());
 }
 /* Everything the header has picked, in one go. On a phone the first is its photos and the
  * second a zip; a computer only has use for the zip. */
@@ -854,17 +994,17 @@ function rvFinale(tab,y){
   const {only,type}=tab._made.r,r=yearReview(type==='All'?ALL_DATA:ALL_DATA.filter(a=>mapFilterMatches(a,type)),y,{unit});r.only=only;rvOnlyHead(r);
   return tab._years[y]={r,cards:[rvFinaleCard(r)]};
 }
-// Each card draws itself as it comes into view, once, and is then a still picture.
 let _rvIo=null;
+// Each card draws itself as it comes into view, once, and is then a still picture.
+function rvShow(cv,el,made,arrive){
+  if(cv.dataset.rvYear){cv.width=400;cv.height=Math.round(400*RV_FMT[_rvFmt]/RV_W);rvPaint(cv,rvFinale(el,cv.dataset.rvYear),0,RV_DONE,_rvFmt);return;}
+  const i=+cv.dataset.rvCard,hero=!!cv.closest('.rv-poster'),fmt=hero?'post':_rvFmt,w=hero?540:400;cv.width=w;cv.height=Math.round(w*RV_FMT[fmt]/RV_W);
+  if(!arrive){rvPaint(cv,made,i,RV_DONE,fmt);return;}
+  const card=made.cards[i],t0=performance.now(),run=now=>{if(!cv.isConnected||made.cards[i]!==card)return;const t=(now-t0)/1000,end=rvRun(card);rvPaint(cv,made,i,t>end?RV_DONE:t,fmt);if(t<=end)requestAnimationFrame(run);};requestAnimationFrame(run);
+}
 function rvThumbs(el,made,arrive){
   if(_rvIo)_rvIo.disconnect();
-  const show=cv=>{
-    if(cv.dataset.rvYear){cv.width=400;cv.height=Math.round(400*RV_FMT[_rvFmt]/RV_W);rvPaint(cv,rvFinale(el,cv.dataset.rvYear),0,RV_DONE,_rvFmt);return;}
-    const i=+cv.dataset.rvCard,hero=!!cv.closest('.rv-poster'),fmt=hero?'post':_rvFmt,w=hero?540:400;cv.width=w;cv.height=Math.round(w*RV_FMT[fmt]/RV_W);
-    if(!arrive){rvPaint(cv,made,i,RV_DONE,fmt);return;}
-    const t0=performance.now(),run=now=>{if(!cv.isConnected)return;const t=(now-t0)/1000;rvPaint(cv,made,i,t>3.4?RV_DONE:t,fmt);if(t<=3.4)requestAnimationFrame(run);};requestAnimationFrame(run);
-  };
-  const all=[...el.querySelectorAll('canvas[data-rv-card],canvas[data-rv-year]')];
+  const show=cv=>rvShow(cv,el,made,arrive),all=[...el.querySelectorAll('canvas[data-rv-card],canvas[data-rv-year]')];
   if(!('IntersectionObserver'in window)){all.forEach(show);return;}
   _rvIo=new IntersectionObserver((es,o)=>es.forEach(e=>{if(e.isIntersecting){o.unobserve(e.target);show(e.target);}}),{threshold:.05});
   all.forEach(cv=>{const fmt=cv.closest('.rv-poster')?'post':_rvFmt;cv.width=400;cv.height=Math.round(400*RV_FMT[fmt]/RV_W);_rvIo.observe(cv);});
@@ -874,12 +1014,14 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const m=tab._made;
   if(b.dataset.rvOpen!=null)rvOpen(m,+b.dataset.rvOpen);
   else if(b.dataset.rvOne!=null)rvOne(m,+b.dataset.rvOne,_rvFmt);
+  else if(b.dataset.rvBy!=null)rvPileBy(tab,b.dataset.rvBy==='1');
+  else if(b.dataset.rvPile){const i=rvPileAt(m),fmt=_rvFmt,film=b.dataset.rvPile==='video';rvJob('pile|'+b.dataset.rvPile,async tell=>[await(film?rvVideo(m,i,fmt,tell):rvFile(m,i,fmt))]);}
   else if(b.dataset.rvGet)rvGet(b.dataset.rvGet);
   else if(b.dataset.rvGoto)setYear(b.dataset.rvGoto);
   else if(b.dataset.rvYearsave){const y=b.dataset.rvYearsave,fmt=_rvFmt;rvJob(`year|${y}`,async()=>[await rvFile(rvFinale(tab,y),0,fmt)]);}
   else if(b.dataset.rvYears){const ys=m.r.years.filter(o=>o.n).map(o=>o.y),fmt=_rvFmt;
     rvJob('years',async tell=>{const out=[];for(const y of ys){tell(`Making ${out.length+1} of ${ys.length}…`);out.push(await rvFile(rvFinale(tab,y),0,fmt));}return out;},rvPhone()?'':`one-a-year-${fmt}.zip`);}
-  else if(b.dataset.rvFmt){_rvFmt=b.dataset.rvFmt;tab.querySelectorAll('[data-rv-fmt]').forEach(x=>{const on=x.dataset.rvFmt===_rvFmt;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on);});tab.querySelectorAll('.rv-grid').forEach(g=>{g.dataset.fmt=_rvFmt;});rvThumbs(tab,m,false);}
+  else if(b.dataset.rvFmt){_rvFmt=b.dataset.rvFmt;tab.querySelectorAll('[data-rv-fmt]').forEach(x=>{const on=x.dataset.rvFmt===_rvFmt;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on);});tab.querySelectorAll('.rv-grid').forEach(g=>{g.dataset.fmt=_rvFmt;});tab.querySelectorAll('[data-rv-size]').forEach(x=>{x.textContent=_rvFmt==='story'?'Story, 9:16':'Post, 4:5';});rvThumbs(tab,m,false);}
 });
 
 /* ── DECEMBER AND JANUARY ──

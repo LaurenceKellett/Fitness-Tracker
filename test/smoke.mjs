@@ -784,6 +784,31 @@ async function main() {
       assert(await page.evaluate(() => document.getElementById('tab-review')._made.r.year) === y, 'the all-years page came back over the year picked after it');
     });
 
+    await check('every route goes on top of the others, in one colour or by sport, and saves as a video', async () => {
+      const r = await page.evaluate(async () => {
+        const t = document.getElementById('tab-review'), m = t._made, i = rvPileAt(m), out = { i, n: m.r.pile.length, real: ALL_DATA.filter((a) => a.date.startsWith(m.r.year) && a.polylines.length).length };
+        const cv = document.createElement('canvas'), ink = (at) => { cv.width = 540; cv.height = 675; rvPaint(cv, m, i, at, 'post'); const d = cv.getContext('2d').getImageData(60, 70, 420, 440).data; let k = 0; for (let q = 0; q < d.length; q += 4) if (Math.abs(d[q] - d[q + 2]) > 20) k++; return k; };
+        out.ink = [ink(0), ink(2.5), ink(RV_DONE)]; out.grid = t.querySelectorAll('.rv-grid [data-rv-card="' + i + '"]').length; out.word = m.cards[i].alt;
+        document.querySelector('[data-rv-by="1"]').click(); out.sport = m.cards[i].alt; out.bg = m.cards[i].bg;
+        // The end of one frame by frame is the same picture as the end drawn outright.
+        const last = () => { const c = document.createElement('canvas'); c.width = 432; c.height = 540; for (let s = 0; s < m.cards[i].run + 1; s += .5) rvPaint(c, m, i, s, 'post'); return c.toDataURL(); }, once = () => { const c = document.createElement('canvas'); c.width = 432; c.height = 540; rvPaint(c, m, i, RV_DONE, 'post'); return c.toDataURL(); };
+        out.same = last() === once(); document.querySelector('[data-rv-by="0"]').click();
+        out.can = rvFilms() && (await VideoEncoder.isConfigSupported({ codec: 'avc1.42e028', width: 1080, height: 1350, avc: { format: 'avc' } }).catch(() => ({}))).supported;
+        if (out.can) {
+          const says = [], f = await rvVideo(m, i, 'post', (s) => says.push(s), 6), v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(f);
+          await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('it does not play: ' + v.error.message)); });
+          Object.assign(out, { name: f.name, type: f.type, w: v.videoWidth, h: v.videoHeight, long: v.duration, want: m.cards[i].run + 2.6, says: says.length });
+        }
+        out.no = await rvVideo(m, 0, 'post', () => {}).then(() => false, () => true);
+        return out;
+      });
+      assert(r.i === 1 && r.n === r.real && r.n > 10 && !r.grid && r.no, JSON.stringify(r));
+      assert(r.ink[0] < r.ink[1] && r.ink[0] < r.ink[2] && r.same, `it does not build up: ${JSON.stringify(r)}`);
+      assert(/miles|km|mi/.test(r.word) && /runs?/.test(r.sport) && r.bg === '#121214', JSON.stringify(r));
+      if (r.can) assert(r.type === 'video/mp4' && /-routes-post\.mp4$/.test(r.name) && r.w === 1080 && r.h === 1350 && Math.abs(r.long - r.want) < .2 && r.says > 5, JSON.stringify(r));
+      else console.log('      (no H.264 encoder in this browser, so the video itself was not made)');
+    });
+
     await check('it follows whatever the header says, the last 90 days included', async () => {
       for (const s of ['30d', '90d', '12m']) {
         await page.evaluate((v) => window.setYear(v), s);
@@ -893,6 +918,26 @@ async function main() {
       assert(seen.owner, 'the owner was not shown it');
       assert(new RegExp(String(new Date().getFullYear() - 1)).test(seen.words), `it says ${seen.words}`);
       assert(seen.gone && seen.stays, 'it came back after being put away');
+    });
+
+    await check('the log filters, says that it has, and lets go again', async () => {
+      await page.evaluate(() => { setUnit('mi'); setYear('All'); setTab('log'); }); await page.waitForTimeout(200);
+      const look = () => page.evaluate(() => ({ btn: document.getElementById('logFilterSay').textContent, pink: document.getElementById('logFilterBtn').classList.contains('on'), chips: [...document.querySelectorAll('[data-lf-drop]')].map((b) => b.firstChild.textContent), n: parseInt(document.getElementById('logCount').textContent.replace(/,/g, ''), 10), open: !document.getElementById('logPanel').hidden, done: (document.querySelector('[data-lf-done]') || {}).textContent, scope: document.getElementById('scopeLine').textContent }));
+      const start = await look(); assert(start.btn === 'Filter' && !start.pink && !start.open && !start.chips.length, JSON.stringify(start));
+      await page.click('#logFilterBtn'); assert((await look()).done === `Show ${start.n.toLocaleString('en-GB')} activities`, 'the panel opened without saying how many it shows');
+      await page.click('[data-lf-pick="sports"][data-v="Run"]'); await page.fill('[data-lf="dist"][data-i="0"]', '3');
+      const on = await look(), want = await page.evaluate(() => ALL_DATA.filter((a) => typeGroup(a.type) === 'Run' && +a.dist_mi.toFixed(1) >= 3).length);
+      assert(on.btn === 'Filtered · 2' && on.pink && on.n === want && want < start.n && on.chips.join() === 'Runs,3 mi or more', JSON.stringify([on, want]));
+      // A date picked here reaches outside the year in the header, and the page says so.
+      const y = new Date().getFullYear();
+      await page.evaluate((v) => setYear(String(v)), y); await page.fill('[data-lf="dates"][data-i="1"]', `${y - 1}-12-31`);
+      const old = await look(); assert(old.n > 0 && /stand in for the year/.test(old.scope), JSON.stringify(old));
+      await page.click('[data-lf-done]'); const shut = await look(); assert(!shut.open && shut.pink && shut.chips.length === 3, 'shutting the panel hid that it is filtered');
+      await page.click('[data-lf-drop="dates"]'); assert((await look()).chips.length === 2, 'a tag did not take itself off');
+      await page.evaluate(() => { setUnit('km'); }); assert(/^4\.8 km/.test((await look()).chips[1]), 'the limit did not follow the units'); await page.evaluate(() => { setUnit('mi'); });
+      await page.evaluate(() => goToLogSearch('Morning')); assert(!(await look()).pink, 'Find in log looked through a filter');
+      await page.evaluate(() => { document.getElementById('logSearch').value = ''; filterLog(); setYear('All'); });
+      const end = await look(); assert(end.btn === 'Filter' && end.n === start.n, JSON.stringify(end));
     });
 
     await check('a modal traps focus and gives it back on close', async () => {
@@ -3402,7 +3447,7 @@ async function main() {
     const july = `${y}-07-15`;
     const body = { ...ENVELOPE, data: [act(1, july, { name: '<b>Summer</b>' }), act(2, `${y}-07-16`), act(3, `${y}-12-02`), act(4, `${y - 1}-07-15`, { dist_mi: 900 }), act(5, new Date().toISOString().slice(0, 10))], gearMeta: { 'Test Shoe': { kind: 'shoe', retired: false } } };
     const { ctx, page, errors } = await open({ apiBody: body, timezoneId: 'Europe/London', viewport: { width: 390, height: 800 }, colorScheme: 'dark' });
-    await page.waitForFunction(() => typeof ALL_DATA !== 'undefined' && ALL_DATA.length === 5);
+    await page.waitForFunction(() => typeof ALL_DATA !== 'undefined' && ALL_DATA.length === 5 && !document.body.classList.contains('is-loading'));
 
     await check('a summer day sits in its own weekday column', async () => {
       const seen = await page.evaluate((d) => {

@@ -1079,8 +1079,29 @@ details:not([open])>*:not(summary){display:none}
 .record-actions{display:contents}
 /* LOG */
 .log-controls{display:flex;gap:10px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
-.log-search{padding:8px 12px;border:1px solid var(--border);border-radius:0;font-size:13px;outline:none;flex:1;min-width:180px;background:var(--surface)}
+.log-search{font-family:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:0;font-size:13px;outline:none;flex:1;min-width:180px;background:var(--surface)}
 .log-search:focus{border-color:var(--ride)}
+.log-filter{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;font-size:13px;font-weight:600}
+.log-filter .ms{font-size:17px;vertical-align:0}
+.log-filter.on,.log-filter.on:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#121214}
+.log-none{padding:40px 14px;text-align:center;color:var(--text-muted)}
+.log-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.log-chips[hidden],.log-panel[hidden]{display:none}
+.log-chips button{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 8px 0 11px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.log-chips button:hover{border-color:var(--text)}
+.log-chips .ms{font-size:15px;vertical-align:0;color:var(--text-muted)}
+.log-chips .lf-clear{border-color:transparent;background:none;color:var(--text-muted);text-decoration:underline;text-underline-offset:3px}
+.log-panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 24px;padding:20px;margin-bottom:16px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+.lf{min-width:0}.lf-wide,.lf-end{grid-column:1/-1}
+.lf-t{display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:7px}
+.zwift-edit-form.lf-in{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:0;font-size:12px;color:var(--text-muted)}
+.lf-picks{display:flex;flex-wrap:wrap;gap:6px}
+.lf-picks .page-btn{min-height:34px;padding:0 13px;font-weight:600}
+.lf-picks .page-btn[aria-pressed="true"],.lf-picks .page-btn[aria-pressed="true"]:hover:not(:disabled){background:var(--text);border-color:var(--text);color:var(--surface)}
+.lf-end{display:flex;justify-content:flex-end;gap:10px;padding-top:16px;border-top:1px solid var(--border)}
+.lf-end .page-btn{min-height:38px;padding:0 16px;font-weight:600}
+.lf-end .lf-done,.lf-end .lf-done:hover:not(:disabled){background:var(--text);border-color:var(--text);color:var(--surface)}
+@media(pointer:coarse){.lf-picks .page-btn,.lf-end .page-btn,.log-chips button{min-height:44px}}
 .log-count{font-size:12px;color:var(--text-muted);white-space:nowrap}
 /* SEARCH SUMMARY */
 .search-summary{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:0;box-shadow:var(--shadow)}
@@ -1334,6 +1355,9 @@ tbody td{padding:10px 14px;vertical-align:middle}
 .rv-get b{display:block;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .rv-get small{display:block;font-size:12px;color:var(--text-muted);margin-top:2px}
 .rv-get.busy{border-color:var(--accent)}
+.rv-pile{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;align-items:center;margin-bottom:34px;padding-top:34px;border-top:1px solid var(--border)}
+.rv-pile .chart-ctl{margin:18px 0 0;width:fit-content}
+.rv-pile .rv-gets{margin-top:18px}
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
 .rv-card{margin:0;min-width:0}
 .rv-card figcaption{min-height:36px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0 0;font-size:12px;font-weight:600}
@@ -1383,7 +1407,8 @@ tbody td{padding:10px 14px;vertical-align:middle}
   .rv-nudge-t{font-size:22px}
   .rv-nudge .rv-main,.rv-nudge .rv-all{min-height:44px;width:100%}
   .rv-hero{grid-template-columns:1fr;gap:20px}
-  .rv-poster{max-width:300px;margin:0 auto}
+  .rv-pile{grid-template-columns:1fr;gap:20px;padding-top:26px}
+  .rv-poster,.rv-pile .rv-thumb{max-width:300px;margin:0 auto}
   .rv-head{font-size:30px}
   .rv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
   .rv-main,.rv-get{width:100%}
@@ -1929,7 +1954,7 @@ tbody td{padding:10px 14px;vertical-align:middle}
   .early-years-toggle,.zwift-reset-btn{min-height:44px}
   .loc-pill,.hm-nav-btn,.page-btn,.zwift-status-bar .type-btn,.partner-log-btn{
     display:inline-flex;align-items:center;justify-content:center}
-  .log-search{height:44px}
+  .log-search{height:44px;font-size:16px}
   /* Search on its own line, the two buttons sharing the next one, rather than one
      button stranded on a third line. */
   /* Row one: search and the Notion badge. Row two: the counts, then the buttons. */
@@ -2278,7 +2303,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=98136ea5"></script>
+<script src="calc.js?v=d0d6bc22"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -3074,8 +3099,11 @@ body.is-loading .stats-grid *{visibility:hidden}
 <div id="tab-log" class="tab-content" role="tabpanel" tabindex="0" aria-labelledby="tabbtn-log" hidden>
   <div class="log-controls">
     <input type="text" class="log-search" id="logSearch" placeholder="Search activities, gear, names…" oninput="filterLog()">
-    <span class="log-count" id="logCount"></span>
+    <button type="button" class="page-btn log-filter" id="logFilterBtn" aria-expanded="false" aria-controls="logPanel" onclick="toggleLogPanel()"><span class="ms" aria-hidden="true">tune</span><span id="logFilterSay">Filter</span></button>
+    <span class="log-count" id="logCount" role="status"></span>
   </div>
+  <div class="log-chips" id="logChips" hidden></div>
+  <div class="log-panel" id="logPanel" role="group" aria-label="Filters" hidden></div>
   <div class="search-summary" id="searchSummary" style="display:none"></div>
   <div class="log-table-wrap">
     <div class="scroll-x">
@@ -9185,7 +9213,7 @@ document.addEventListener('keydown',e=>{
   el.click();
 });
 
-function goToLogSearch(name){logSearch=name;const el=document.getElementById('logSearch');if(el)el.value=name;logPage=1;setTab('log');}
+function goToLogSearch(name){LOG_F=logFresh();toggleLogPanel(false);logSearch=name;const el=document.getElementById('logSearch');if(el)el.value=name;logPage=1;setTab('log');}
 // ── MEX ──────────────────────────────────────────────────────────────────────
 // One activity at every whole unit in ascending order; your Mex is the highest unbroken
 // rung before the first gap. It is governed by the LOW end by design — one missing bucket
@@ -11075,7 +11103,9 @@ function closeActivityModal(){
 // the top; the mark flags any reading above a ceiling almost nobody's heart reaches.
 const MAX_HR_SUSPECT=200;
 function getLogData(){
-  let data=getFiltered().slice().reverse();
+  // Dates or sports picked here win over the header's, which the scope line then says.
+  const dated=LOG_F.from||LOG_F.to,t=_today(),on=logChips(LOG_F).length;
+  let data=(on?ALL_DATA.filter(a=>(dated||scopeIncludes(a.date,activeYear,t))&&(LOG_F.sports.length||typeMatches(a))&&logMatches(a,LOG_F)):getFiltered()).slice().reverse();
   if(logSearch){const q=logSearch.toLowerCase();data=data.filter(a=>(a.name||'').toLowerCase().includes(q)||(a.type||'').toLowerCase().includes(q)||(a.sport||'').toLowerCase().includes(q)||(a.gear||'').toLowerCase().includes(q)||a.date.includes(q));}
   data.sort((a,b)=>{
     if(logSort.col==='date')return logSort.dir*(a.date<b.date?-1:a.date>b.date?1:0);
@@ -11086,7 +11116,7 @@ function getLogData(){
 }
 function renderSearchSummary(data){
   const el=document.getElementById('searchSummary');
-  if(!logSearch.trim()){el.style.display='none';return;}
+  if(!data.length||!logSearch.trim()&&!logChips(LOG_F).length){el.style.display='none';return;}
   const totalDist=data.reduce((s,a)=>s+(a.dist_mi||0),0);
   const totalTime=data.reduce((s,a)=>s+(a.mt||0),0);
   const totalElv=data.reduce((s,a)=>s+(a.elv||0),0);
@@ -11107,6 +11137,49 @@ function renderSearchSummary(data){
     ...(avgSpeed?[{label:'Avg Speed',value:fmtSpeed(avgSpeed),unit:''}]:[]),
   ].map(s=>`<div><div class="search-summary-label">${s.label}</div><div class="search-summary-value">${s.value}<span class="search-summary-unit">${s.unit}</span></div></div>`).join('');
 }
+/* The log's filters: a button, and a panel that opens under it. What is on stays on screen
+ * with the panel shut, on the button and as a line of tags, and is gone with the page. */
+let LOG_F=logFresh(),_logPanelUnit='';
+function toggleLogPanel(open){
+  const p=document.getElementById('logPanel'),b=document.getElementById('logFilterBtn');open=open==null?p.hidden:open;
+  p.hidden=!open;b.setAttribute('aria-expanded',open);if(open){renderLogPanel();paintLogFilter(getLogData().length);}
+}
+function renderLogPanel(){
+  const p=document.getElementById('logPanel'),f=LOG_F;_logPanelUnit=unit;
+  const have=new Set(ALL_DATA.map(a=>LOG_SPORTS[typeGroup(a.type)]?typeGroup(a.type):'Other')),used={};ALL_DATA.forEach(a=>{if(a.gear)used[a.gear]=(used[a.gear]||0)+1;});
+  const picks=(name,key,list)=>`<div class="lf lf-wide" role="group" aria-label="${name}"><div class="lf-t">${name}</div><div class="lf-picks">${list.map(([v,t])=>`<button type="button" class="page-btn" data-lf-pick="${key}" data-v="${v}" aria-pressed="${f[key].includes(key==='days'?+v:v)}">${t}</button>`).join('')}</div></div>`;
+  const pair=(name,key,type,a,b,more)=>`<div class="lf" role="group" aria-label="${name}"><div class="lf-t">${name}</div><div class="zwift-edit-form lf-in"><input type="${type}" data-lf="${key}" data-i="0" value="${a}" aria-label="${name}, from"${more||''}><span aria-hidden="true">to</span><input type="${type}" data-lf="${key}" data-i="1" value="${b}" aria-label="${name}, to"${more||''}></div></div>`;
+  const num=(q,i)=>{const v=(f.r[q.k]||[])[i];return v==null?'':+logShown(v,q.per()).toFixed(1);};
+  p.innerHTML=picks('Type','sports',Object.entries(LOG_SPORTS).filter(([k])=>have.has(k)))
+    +pair('Dates','dates','date',f.from,f.to)
+    +LOG_RANGES.map(q=>pair(`${q.name}, ${q.unit()}`,q.k,'number',num(q,0),num(q,1),' min="0" step="any" inputmode="decimal"')).join('')
+    +pair('Started between','start','time',f.start[0],f.start[1])
+    +`<div class="lf"><label class="lf-t" for="lfGear">Gear</label><div class="zwift-edit-form lf-in"><select id="lfGear" data-lf="gear"><option value="">Any</option>${Object.keys(used).sort((a,b)=>used[b]-used[a]).map(g=>`<option value="${escapeAttr(g)}"${g===f.gear?' selected':''}>${escapeHtml(gearLabel(g))}</option>`).join('')}</select></div></div>`
+    +picks('Day of the week','days',LOG_DAYS.map((d,i)=>[i,d]))+picks('Only','only',Object.entries(LOG_ONLY).map(([k,v])=>[k,v[0]]))
+    +`<div class="lf-end"><button type="button" class="page-btn" data-lf-clear>Clear all</button><button type="button" class="page-btn lf-done" data-lf-done></button></div>`;
+}
+function paintLogFilter(total){
+  const on=logChips(LOG_F),b=document.getElementById('logFilterBtn'),c=document.getElementById('logChips'),p=document.getElementById('logPanel');
+  b.classList.toggle('on',!!on.length);document.getElementById('logFilterSay').textContent=on.length?`Filtered · ${on.length}`:'Filter';
+  c.hidden=!on.length;c.innerHTML=on.map(x=>`<button type="button" data-lf-drop="${x.k}" aria-label="${escapeAttr('Take off: '+x.t)}">${escapeHtml(x.t)}<span class="ms" aria-hidden="true">close</span></button>`).join('')+(on.length?'<button type="button" class="lf-clear" data-lf-clear>Clear all</button>':'');
+  if(!p.hidden&&_logPanelUnit!==unit)renderLogPanel();
+  const d=p.querySelector('[data-lf-done]');if(d)d.textContent=total?`Show ${total.toLocaleString('en-GB')} ${total===1?'activity':'activities'}`:'Nothing matches';
+  const clear=p.querySelector('[data-lf-clear]');if(clear)clear.disabled=!on.length;
+}
+document.getElementById('tab-log').addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.lf;if(!k)return;const f=LOG_F,i=+el.dataset.i,q=LOG_RANGES.find(x=>x.k===k);
+  if(k==='gear')f.gear=el.value;else if(k==='dates')f[i?'to':'from']=el.value;else if(k==='start')f.start[i]=el.value;
+  else if(q){const r=f.r[k]||(f.r[k]=[null,null]),v=parseFloat(el.value);r[i]=v>=0?v/q.per():null;if(r[0]==null&&r[1]==null)delete f.r[k];}
+  logPage=1;renderLog();renderScope();
+});
+document.getElementById('tab-log').addEventListener('click',e=>{
+  const b=e.target.closest('[data-lf-pick],[data-lf-drop],[data-lf-clear],[data-lf-done]');if(!b)return;const d=b.dataset,btn=document.getElementById('logFilterBtn');
+  if(d.lfDone!=null){toggleLogPanel(false);btn.focus();btn.scrollIntoView({block:'nearest'});return;}
+  if(d.lfPick){const k=d.lfPick,v=k==='days'?+d.v:d.v,list=LOG_F[k],had=list.includes(v);LOG_F[k]=had?list.filter(x=>x!==v):[...list,v];b.setAttribute('aria-pressed',!had);}
+  else{if(d.lfDrop)logDrop(LOG_F,d.lfDrop);else LOG_F=logFresh();if(!document.getElementById('logPanel').hidden)renderLogPanel();btn.focus();}
+  logPage=1;renderLog();renderScope();
+});
+document.getElementById('logPanel').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();toggleLogPanel(false);document.getElementById('logFilterBtn').focus();}});
 function filterLog(){logSearch=document.getElementById('logSearch').value;logPage=1;renderLog();}
 function sortLog(col){
   if(logSort.col===col)logSort.dir*=-1;else{logSort.col=col;logSort.dir=-1;}
@@ -11158,7 +11231,7 @@ function renderLog(){
   renderSearchSummary(data);
   const total=data.length,totalPages=Math.ceil(total/LOG_PAGE_SIZE)||1;
   const slice=data.slice((logPage-1)*LOG_PAGE_SIZE,logPage*LOG_PAGE_SIZE);
-  document.getElementById('logCount').textContent=total.toLocaleString('en-GB')+' activities';
+  document.getElementById('logCount').textContent=total.toLocaleString('en-GB')+(total===1?' activity':' activities');paintLogFilter(total);
   document.getElementById('pageInfo').textContent=`Page ${logPage} of ${totalPages}`;
   document.getElementById('prevBtn').disabled=logPage<=1;
   document.getElementById('nextBtn').disabled=logPage>=totalPages;
@@ -11189,7 +11262,7 @@ function renderLog(){
       <td>${a.cal?a.cal.toLocaleString('en-GB'):'—'}</td>
       <td>${a.id&&a.has_map?`<a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener noreferrer" class="strava-link">↗</a>`:''}</td>
     </tr>`;
-  }).join('');
+  }).join('')||'<tr><td colspan="12" class="log-none">Nothing matches.</td></tr>';
 }
 
 // ── ZWIFT ROUTES ──
@@ -12184,7 +12257,13 @@ function scopeFor(tab){
   if(tab==='zwift')return{text:'From Notion · the year and sport filters do not apply here',ignored};
   if(tab==='review')return{text:'',ignored,plain:true};
   if(tab==='check')return{text:'',ignored:[],plain:true};
-  if(tab==='log'&&logSearch)return{text:`${y} · ${t} · ${u} · matching “${logSearch}”`,ignored};
+  if(tab==='log'){
+    // Its own dates and sports stand in for the header's.
+    const on=logChips(LOG_F),dates=on.find(x=>x.k==='dates'),sports=on.find(x=>x.k==='sports'),rest=on.length-!!dates-!!sports;
+    if(dates&&activeYear!=='All')ignored.push('year');if(sports&&activeType!=='All')ignored.push('sport');
+    const own=[dates&&'dates',sports&&'types'].filter(Boolean).join(' and ');
+    if(on.length||logSearch)return{why:`Your own ${own} stand in for the ${ignored.join(' and ')} above`,text:`${dates?dates.t:y} · ${sports?sports.t.toLowerCase():t} · ${u}${rest?` · ${rest} more ${rest===1?'filter':'filters'}`:''}${logSearch?` · matching “${logSearch}”`:''}`,ignored};
+  }
   return{text:`${y} · ${t} · ${u}`,ignored,plain:true};
 }
 // The fade on the phone's tab strip says there is more to the right, so it goes once there
@@ -12199,7 +12278,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=e08333fd';
+const REVIEW_SRC='review.js?v=0e039a63';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy
@@ -12264,7 +12343,7 @@ function renderScope(){
   if(s.plain&&!s.ignored.length){el.innerHTML='';el.style.display='none';return;}
   el.style.display='';
   el.innerHTML=`<span class="scope-badge">${escapeHtml(s.text)}</span>`+
-    (s.ignored.length?`<span class="scope-warn"><span class="ms">info</span>This tab ignores the ${s.ignored.join(' and ')} filter${s.ignored.length>1?'s':''} above</span>`:'');
+    (s.ignored.length?`<span class="scope-warn"><span class="ms">info</span>${s.why||`This tab ignores the ${s.ignored.join(' and ')} filter${s.ignored.length>1?'s':''} above`}</span>`:'');
 }
 
 function renderAll(){

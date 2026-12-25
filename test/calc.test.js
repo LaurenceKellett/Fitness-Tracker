@@ -18,7 +18,7 @@ const {
   zwiftYearStats, zwiftYearVerdict, ZW_PACE_MIN_DAYS, zwiftPlanState, parseZwiftTime,
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
-  streakUpTo, careerReview, reviewSpan, reviewBars, crc32, zipParts, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
+  streakUpTo, careerReview, reviewSpan, reviewBars, crc32, zipParts, mp4Parts, logFresh, logMatches, logChips, logDrop, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope,
 } = calc;
 
@@ -2180,5 +2180,54 @@ describe('the yardsticks', () => {
     expect(reviewDistanceLine(4866)).toBe('Land’s End to John o’Groats, 5.6 times over');
     expect(reviewClimbLine(14516)).toBe('50% of the way up Everest from sea level');
     expect(reviewClimbLine(215491)).toBe('Everest from sea level, 7.4 times');
+  });
+});
+
+describe('the log filters', () => {
+  const run = { date: '2026-03-08', type: 'Run', dist_mi: 6.2, mt: 3630, elv: 0, speed_mph: 6.2, hr: 150, time: '08:15', gear: 'Red shoes', wtype: 1, has_map: true, athletes: 2 };
+  const on = (o) => ({ ...logFresh(), ...o });
+  it('lets everything through until something is set', () => { expect(logMatches({ date: '2020-01-01' }, logFresh())).toBe(true); expect(logChips(logFresh())).toEqual([]); });
+  it('compares as the table prints: up to 10 km keeps a run it calls 10.0, and 60 minutes one it calls 1h 00m', () => {
+    calc.setScope({ unit: 'km' });
+    expect(logMatches(run, on({ r: { dist: [10 / 1.60934, 10 / 1.60934] } }))).toBe(true);
+    expect(logMatches(run, on({ r: { dist: [10.1 / 1.60934, null] } }))).toBe(false);
+    expect(logMatches(run, on({ r: { time: [null, 3600] } }))).toBe(true);
+    expect(logChips(on({ r: { dist: [10 / 1.60934, null], elv: [null, 100 / 0.3048] } })).map((c) => c.t)).toEqual(['10 km or more', 'Up to 100 m climbed']);
+    calc.setScope({ unit: 'mi' });
+  });
+  it('does not call a missing reading a low one, but does count no climbing', () => {
+    expect(logMatches({ ...run, hr: null }, on({ r: { hr: [null, 160] } }))).toBe(false);
+    expect(logMatches({ ...run, dist_mi: 0 }, on({ r: { dist: [null, 5] } }))).toBe(false);
+    expect(logMatches(run, on({ r: { elv: [null, 50] } }))).toBe(true);
+  });
+  it('goes round midnight, knows its Sundays, and wants every one of the "only"s', () => {
+    const late = on({ start: ['22:00', '05:00'] });
+    expect([['23:10'], ['04:59'], ['08:15'], [null]].map(([time]) => logMatches({ ...run, time }, late))).toEqual([true, true, false, false]);
+    expect(logMatches(run, on({ days: [6] }))).toBe(true); expect(logMatches(run, on({ days: [0, 1] }))).toBe(false);
+    expect(logMatches(run, on({ only: ['race', 'group'] }))).toBe(true); expect(logMatches(run, on({ only: ['race', 'commute'] }))).toBe(false);
+    expect(logMatches(run, on({ sports: ['Ride'] }))).toBe(false); expect(logMatches(run, on({ from: '2026-03-08', to: '2026-03-08', gear: 'Red shoes' }))).toBe(true);
+  });
+  it('takes off one at a time', () => {
+    const f = on({ sports: ['Run'], from: '2026-01-01', start: ['', '12:00'], days: [6], gear: 'Red shoes', only: ['race', 'group'], r: { dist: [5, null] } });
+    const keys = logChips(f).map((c) => c.k); expect(keys).toHaveLength(8);
+    keys.forEach((k, i) => { logDrop(f, k); expect(logChips(f)).toHaveLength(7 - i); }); expect(f).toEqual(logFresh());
+  });
+});
+
+describe('the video file', () => {
+  const join = (p) => { const out = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let at = 0; p.forEach((x) => { out.set(x, at); at += x.length; }); return out; };
+  const HOLD = ['moov', 'trak', 'edts', 'mdia', 'minf', 'dinf', 'stbl'];
+  const boxes = (b, from = 0, to = b.length, out = {}) => { const v = new DataView(b.buffer); for (let i = from; i < to;) { const at = i + 8, n = v.getUint32(i), name = String.fromCharCode(...b.subarray(i + 4, at)); expect(n).toBeGreaterThan(7); expect(i + n).toBeLessThanOrEqual(to); out[name] = { at, end: i + n, v: (k) => v.getUint32(at + k * 4) }; if (HOLD.includes(name)) boxes(b, i + 8, i + n, out); i += n; } return out; };
+  const frame = (at, n, key) => ({ data: new Uint8Array(n).fill(at + 1), key, at }), o = { w: 1080, h: 1920, fps: 30, avcC: new Uint8Array([1, 100, 0, 40]), color: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } };
+  it('says where every frame is, how big, and which can be started from', () => {
+    const b = join(mp4Parts([frame(0, 50, true), frame(1, 7), frame(2, 9, true)], o)), x = boxes(b);
+    expect(x.mdat.at).toBe(x.stco.v(2)); expect(b[x.mdat.at]).toBe(1); expect(b[x.mdat.at + 50]).toBe(2);
+    expect([x.stsz.v(2), x.stsz.v(3), x.stsz.v(4), x.stsz.v(5)]).toEqual([3, 50, 7, 9]); expect(x.mdat.end - x.mdat.at).toBe(66);
+    expect([x.stss.v(1), x.stss.v(2), x.stss.v(3)]).toEqual([2, 1, 3]); expect(x.mvhd.v(4) / x.mvhd.v(3)).toBeCloseTo(0.1); expect(x.ctts).toBeUndefined();
+  });
+  it('keeps the order when the encoder sends a later frame first', () => {
+    const x = boxes(join(mp4Parts([frame(0, 5, true), frame(2, 5), frame(1, 5)], o)));
+    // Shown at 0, 2, 1 but stored 0, 1, 2: each is held back one, and the start is moved to match.
+    expect([x.ctts.v(3), x.ctts.v(5), x.ctts.v(7)]).toEqual([512, 1024, 0]); expect(x.elst.v(3)).toBe(512);
   });
 });

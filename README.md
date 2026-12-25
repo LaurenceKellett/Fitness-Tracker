@@ -251,7 +251,7 @@ is the one the theme swaps; the cache is dropped whenever the theme changes.
 | Social | One count of who you train with, the named partners as a table, and the solo-vs-company chart (see below). Anyone you have not been out with in the last six weeks — Occasional and Lapsed alike — is folded into one collapsed group at the foot of the table, so the people you actually train with are not pushed off the screen by a long tail. The group opens by itself when nobody is current, and remembers its state across re-renders |
 | Gear | Bike and shoe mileage, shelved by kind, with each pair's life drawn out and a wear bar held to the pairs you have already retired (see below) |
 | Data check | Readings, names and copies that look wrong. There only with the admin key, and only while there is something on it (see **Garmin and Strava together**) |
-| Activity Log | Searchable, sortable full activity table — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
+| Activity Log | Searchable, sortable full activity table, with a Filter button for type, dates, distance, time taken, climbing, speed, heart rate, time of day, gear, day of the week, races and more (see **Filtering the log**) — including max heart rate, sortable, with readings above 200 bpm flagged so a bad strap reading can be found |
 | Zwift Routes | Live two-way view of the "Zwift Routes" Notion database, grouped by map. Route catalog (name, map, distance, elevation, links) is read-only, managed in Notion; Status/Date completed/Time can be edited from the app and are written straight back to Notion |
 
 ---
@@ -1613,6 +1613,23 @@ calling a two-year figure a total.
 
 ---
 
+## Filtering the log
+
+A button beside the search opens a panel (`renderLogPanel`); everything in it applies as it is
+typed. While anything is on, the button turns pink and says *Filtered · 3*, and each filter is a
+tag under the search that takes itself off, so it cannot be forgotten with the panel shut. The
+totals above the table are for what is left. Filters last until the page is reloaded.
+
+- **Dates and types picked here win over the header's**, and the line at the top says so. Leave
+  them alone and the header still applies.
+- Limits are kept in miles, feet and seconds and shown in whichever units are on, and compared as
+  the table prints them: up to 10 km keeps a run the table calls 10.0.
+- An activity with no reading is not under any limit on it. No climbing at all is a reading.
+- *Started between* 22:00 and 05:00 goes round midnight.
+- *Find in log*, from anywhere else in the app, clears the filters first.
+
+The rules are `logMatches()` and `logChips()` in `calc.js`.
+
 ## Look back
 
 One tab, `review.js`, second in the row, over whatever the header is on. `yearReview()` in `calc.js` works out
@@ -1670,6 +1687,22 @@ different moments, so they cannot disagree.
 - **Garmin's card is not a picture.** It needs the admin key, has no save button, `rvBlob`
   refuses it whatever asks, and it is left out of every zip. The effort card uses Strava's own
   heart rates only, never one filled in from Garmin.
+
+**Every route** (`rvPileCard`) is every route of the stretch drawn on top of the others, in the
+order they were done, and sits above the other cards because it is the one with a choice to make
+and the only one that saves as a video. Each is turned to the same size (`rvRound`: the smallest
+circle that holds it, north up), so a lap of the block counts the same as a day in the hills and
+nothing in the picture says where any of it was. It needs ten routes. The switch is kept on the
+device: *one colour*, or *by sport*, where each sport has a layer of its own, the few Zwift roads
+underneath, and the figures become how many of each. The more there are the fainter each line is,
+or four thousand would be a solid disc. Finished routes are kept on a sheet (`rvSheet`) so a frame
+only draws the ones that are moving.
+
+**The video** (`rvVideo`) is drawn a frame at a time through the browser's own H.264 encoder
+(WebCodecs) and wrapped by `mp4Parts()` in `calc.js`; there is no library and nothing is uploaded.
+Ten to thirteen seconds at 30 frames a second, in the same two Instagram sizes, about 10 MB. It is
+an MP4 and not a GIF because Instagram does not take GIFs. A browser without the encoder is not
+offered the button.
 
 **Every year at once.** With the header on All time, or *All years* on the shelf, the cards
 come from `careerReview()` and are mostly a row or a column a year, because what fourteen

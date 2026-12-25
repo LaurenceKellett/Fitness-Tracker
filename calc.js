@@ -1807,11 +1807,95 @@ function zipParts(files,when){
   put(index,22,[[4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,indexed],[4,at],[2,0]]);
   return out.concat(index);
 }
+/* An MP4 round frames an encoder has already squeezed (H.264): one track, no sound, with the
+ * index first so it plays before it has all arrived. `at` is where a frame is shown; they are
+ * stored in the order they came, and an encoder may send a later one first. */
+function mp4Parts(frames,o){
+  const u8=v=>[v&255],u16=v=>[v>>>8&255,v&255],u32=v=>[v>>>24&255,v>>>16&255,v>>>8&255,v&255],s4=s=>[...s].map(c=>c.charCodeAt(0)),zero=n=>new Array(n).fill(0);
+  const box=(name,...parts)=>{const b=parts.flat();return[...u32(b.length+8),...s4(name),...b];},full=(name,v,flags,...parts)=>box(name,[v,...u32(flags).slice(1)],...parts);
+  const n=frames.length,tick=512,scale=o.fps*tick,long=n*tick,unity=[1,0,0,0,1,0,0,0,0x4000].flatMap((v,i)=>u32(i===8?0x40000000:v?0x10000:0));
+  const off=frames.map((f,i)=>f.at-i),late=Math.max(0,-Math.min(...off)),mixed=off.some(v=>v);
+  const cs=o.color||{},P={bt709:1,bt470bg:5,smpte170m:6,bt2020:9,smpte432:12},T={bt709:1,smpte170m:6,linear:8,'iec61966-2-1':13},M={rgb:0,bt709:1,bt470bg:5,smpte170m:6,'bt2020-ncl':9};
+  const colr=P[cs.primaries]&&T[cs.transfer]&&M[cs.matrix]!=null?box('colr',s4('nclx'),u16(P[cs.primaries]),u16(T[cs.transfer]),u16(M[cs.matrix]),u8(cs.fullRange?128:0)):[];
+  const avc1=box('avc1',zero(6),u16(1),zero(16),u16(o.w),u16(o.h),u32(0x480000),u32(0x480000),u32(0),u16(1),zero(32),u16(24),u16(65535),box('avcC',[...o.avcC]),colr);
+  const keys=[];frames.forEach((f,i)=>{if(f.key)keys.push(i+1);});
+  const moov=at=>box('moov',
+    full('mvhd',0,0,u32(0),u32(0),u32(scale),u32(long),u32(0x10000),u16(0x100),zero(10),unity,zero(24),u32(2)),
+    box('trak',
+      full('tkhd',0,3,u32(0),u32(0),u32(1),u32(0),u32(long),zero(8),u16(0),u16(0),u16(0),u16(0),unity,u32(o.w*65536),u32(o.h*65536)),
+      late?box('edts',full('elst',0,0,u32(1),u32(long),u32(late*tick),u32(0x10000))):[],
+      box('mdia',
+        full('mdhd',0,0,u32(0),u32(0),u32(scale),u32(long),u16(0x55c4),u16(0)),
+        full('hdlr',0,0,u32(0),s4('vide'),zero(12),s4('Video'),[0]),
+        box('minf',full('vmhd',0,1,zero(8)),box('dinf',full('dref',0,0,u32(1),full('url ',0,1))),
+          box('stbl',
+            full('stsd',0,0,u32(1),avc1),
+            full('stts',0,0,u32(1),u32(n),u32(tick)),
+            mixed?full('ctts',0,0,u32(n),off.flatMap(v=>[...u32(1),...u32((v+late)*tick)])):[],
+            full('stss',0,0,u32(keys.length),keys.flatMap(u32)),
+            full('stsc',0,0,u32(1),u32(1),u32(n),u32(1)),
+            full('stsz',0,0,u32(0),u32(n),frames.flatMap(f=>u32(f.data.length))),
+            full('stco',0,0,u32(1),u32(at)))))));
+  const ftyp=box('ftyp',s4('isom'),u32(512),s4('isomiso2avc1mp41')),size=frames.reduce((s,f)=>s+f.data.length,0);
+  const head=ftyp.length+moov(0).length+8;
+  return[new Uint8Array([...ftyp,...moov(head),...u32(size+8),...s4('mdat')]),...frames.map(f=>f.data)];
+}
 function reviewPrompt(today,seen){
   const y=+today.slice(0,4),md=today.slice(5);seen=seen||{};
   if(md>='12-15')return +seen.soon>=y?null:{kind:'soon',year:String(y)};
   if(md<='01-31')return +seen.ready>=y-1?null:{kind:'ready',year:String(y-1)};
   return null;
+}
+
+/* ── THE LOG'S FILTERS ──
+ * Limits are kept in miles, feet, mph and seconds, and compared as the table prints them, so
+ * "up to 10 km" keeps a run the table calls 10.0. An activity without a reading is not under
+ * any limit on it; no climbing at all is a reading. */
+const LOG_RANGES=[
+  {k:'dist',name:'Distance',of:a=>a.dist_mi||null,per:()=>unit==='km'?1.60934:1,unit:()=>unit,dp:1},
+  {k:'time',name:'Time taken',of:a=>a.mt||null,per:()=>1/60,unit:()=>'minutes',dp:0,down:true},
+  {k:'elv',name:'Climbing',of:a=>a.elv,per:()=>unit==='km'?.3048:1,unit:()=>unit==='km'?'m':'ft',dp:0},
+  {k:'speed',name:'Average speed',of:a=>a.speed_mph||null,per:()=>unit==='km'?1.60934:1,unit:()=>unit==='km'?'km/h':'mph',dp:1},
+  {k:'hr',name:'Average heart rate',of:a=>a.hr||null,per:()=>1,unit:()=>'bpm',dp:0},
+];
+const LOG_SPORTS={Ride:'Rides',Virtual:'Indoor rides',Run:'Runs',Walk:'Walks',Swim:'Swims',Other:'Other'};
+const LOG_ONLY={race:['Races',isRace],commute:['Commutes',a=>!!a.commute],group:['With others',a=>a.athletes>1],bare:['No route recorded',a=>!a.has_map]};
+const LOG_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const logFresh=()=>({sports:[],from:'',to:'',days:[],start:['',''],gear:'',only:[],r:{}});
+const logShown=(v,per)=>+(v*per).toFixed(3);
+function logMatches(a,f){
+  if(f.sports.length&&!f.sports.includes(LOG_SPORTS[typeGroup(a.type)]?typeGroup(a.type):'Other'))return false;
+  if(f.from&&a.date<f.from||f.to&&a.date>f.to)return false;
+  if(f.gear&&a.gear!==f.gear)return false;
+  if(f.days.length&&!f.days.includes((new Date(a.date.slice(0,10)+'T12:00:00Z').getUTCDay()+6)%7))return false;
+  if(!f.only.every(k=>LOG_ONLY[k][1](a)))return false;
+  const [s,e]=f.start;
+  if(s||e){const t=a.time;if(!t)return false;
+    // Ten at night to five in the morning goes round midnight.
+    if(s&&e&&s>e?t<s&&t>e:s&&t<s||e&&t>e)return false;}
+  return LOG_RANGES.every(q=>{
+    const [lo,hi]=f.r[q.k]||[];if(lo==null&&hi==null)return true;
+    const raw=q.of(a);if(raw==null)return false;
+    const p=q.per(),v=q.down?Math.floor(raw*p):+(raw*p).toFixed(q.dp);
+    return(lo==null||v>=logShown(lo,p))&&(hi==null||v<=logShown(hi,p));});
+}
+// What is on, a line each, in words. The key is what taking it off clears.
+function logChips(f){
+  const out=[],span=(a,b,say)=>a&&b?a===b?say(a):`${say(a)} to ${say(b)}`:a?`From ${say(a)}`:`Up to ${say(b)}`;
+  if(f.sports.length)out.push({k:'sports',t:f.sports.map(s=>LOG_SPORTS[s]).join(', ')});
+  if(f.from||f.to)out.push({k:'dates',t:span(f.from,f.to,fmtDate)});
+  LOG_RANGES.forEach(q=>{const [lo,hi]=f.r[q.k]||[];if(lo==null&&hi==null)return;
+    const n=v=>(+logShown(v,q.per()).toFixed(1)).toLocaleString('en-GB'),u=q.unit(),tail=q.k==='elv'?' climbed':'';
+    out.push({k:q.k,t:(lo!=null&&hi!=null?`${n(lo)} to ${n(hi)} ${u}`:lo!=null?`${n(lo)} ${u} or more`:`Up to ${n(hi)} ${u}`)+tail});});
+  if(f.start[0]||f.start[1])out.push({k:'start',t:'Started '+(f.start[0]&&f.start[1]?f.start.join(' to '):f.start[0]?'after '+f.start[0]:'before '+f.start[1])});
+  if(f.days.length)out.push({k:'days',t:f.days.slice().sort().map(d=>LOG_DAYS[d]).join(', ')});
+  if(f.gear)out.push({k:'gear',t:f.gear});
+  f.only.forEach(k=>out.push({k:'only:'+k,t:LOG_ONLY[k][0]}));
+  return out;
+}
+function logDrop(f,k){
+  if(k==='sports'||k==='days')f[k]=[];else if(k==='dates')f.from=f.to='';else if(k==='start')f.start=['',''];
+  else if(k==='gear')f.gear='';else if(k.startsWith('only:'))f.only=f.only.filter(x=>x!==k.slice(5));else delete f.r[k];
 }
 
 /* ── EFFORT ──
@@ -2389,7 +2473,7 @@ if (typeof module !== 'undefined' && module.exports) {
     PC_SECS,pcLabel,SPLIT_M,SPLIT_NAMES,garminIn,isGarminRun,isGarminRide,powerCurve,monthlyLatest,fitnessSeries,recHrMeaning,
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
-    reviewSpan,reviewBars,crc32,zipParts,
+    reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
     localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
