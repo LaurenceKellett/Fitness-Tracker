@@ -1700,13 +1700,15 @@ only draws the ones that are moving.
 
 **The video** (`rvVideo`) is drawn a frame at a time through the browser's own H.264 encoder
 (WebCodecs) and wrapped by `mp4Parts()` in `calc.js`; there is no library and nothing is uploaded.
-Ten to thirteen seconds at 30 frames a second, in the same two Instagram sizes, about 10 MB. It is
+Ten to thirteen seconds at the usual speed, 30 frames a second, in the same two Instagram sizes, about 1 MB a second. It is
 an MP4 and not a GIF because Instagram does not take GIFs. A browser without the encoder is not
 offered the button.
 
 **Speed.** Half, usual and half as fast again, beside the routes and at the top of the story,
-one setting for both and kept on the device (`rvSetSpeed`). It changes what plays in the app
-and nothing that is saved. Not offered where motion is turned off, since nothing moves.
+one setting for both and kept on the device (`rvSetSpeed`). A saved video follows it, and says so
+in its name (`2026-routes-0.5x-story.mp4`): the drawing takes longer or shorter and the finished
+picture is held for the same 2.6 seconds (`rvLong`). A video waiting to be saved is let go when
+the speed, colour, size or year is changed, and one being made is stopped (`rvPicked`).
 
 **Every year at once.** With the header on All time, or *All years* on the shelf, the cards
 come from `careerReview()` and are mostly a row or a column a year, because what fourteen

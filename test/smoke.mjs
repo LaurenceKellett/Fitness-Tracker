@@ -821,6 +821,33 @@ async function main() {
         cv._run = null; document.querySelector('.rv-pile [data-rv-speed="1"]').click(); out.again = !!cv._run; out.now = on(); return out;
       });
       assert(tab.same === '1.5×' && tab.again && tab.now === '1×', JSON.stringify(tab));
+      const film = await page.evaluate(async () => {
+        const m = document.getElementById('tab-review')._made, i = rvPileAt(m), run = m.cards[i].run, out = [];
+        if (!rvFilms() || !(await VideoEncoder.isConfigSupported({ codec: 'avc1.42e028', width: 1080, height: 1350, avc: { format: 'avc' } }).catch(() => ({}))).supported) return null;
+        for (const v of [.5, 1.5]) {
+          document.querySelector('.rv-pile [data-rv-speed="' + v + '"]').click();
+          const f = await rvVideo(m, i, 'post', () => {}, 5), el = document.createElement('video'); el.src = URL.createObjectURL(f);
+          await new Promise((ok, no) => { el.onloadedmetadata = ok; el.onerror = () => no(new Error('it does not play')); });
+          out.push({ name: f.name, off: Math.abs(el.duration - (run / v + 2.6)), said: +document.querySelector('[data-rv-long]').textContent - Math.round(run / v + 2.6) });
+        }
+        document.querySelector('.rv-pile [data-rv-speed="1"]').click(); return out;
+      });
+      // A phone leaves a finished file waiting for a second tap. Pick another speed, colour or
+      // size first, and the old one must not be what that tap saves.
+      const wait = await page.evaluate(async () => {
+        const tick = () => new Promise((ok) => setTimeout(ok, 30)), press = (q) => document.querySelector('.rv-pile ' + q).click(), btn = () => document.querySelector('[data-rv-pile="video"] b').textContent, real = rvVideo, out = { made: [], waits: [], after: [] };
+        const own = ['share', 'canShare'].map((k) => [k, Object.getOwnPropertyDescriptor(navigator, k)]), mm = window.matchMedia;
+        window.matchMedia = (q) => q === '(pointer:coarse)' ? { matches: true } : mm.call(window, q); Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('late', 'NotAllowedError')) });
+        rvVideo = async () => { out.made.push(_rvSpeed); return new File(['x'], 'x.mp4', { type: 'video/mp4' }); };
+        try {
+          for (const q of ['[data-rv-speed="0.5"]', '[data-rv-by="1"]', '[data-rv-speed="1"]']) { press('[data-rv-pile="video"]'); await tick(); out.waits.push(btn()); press(q); await tick(); out.after.push(btn()); }
+          rvVideo = async (m, i, f, tell) => { await tick(); press('[data-rv-speed="1.5"]'); tell('20%'); };
+          press('[data-rv-pile="video"]'); await tick(); await tick(); out.stopped = btn();
+        } finally { rvVideo = real; _rvJob = null; own.forEach(([k, d]) => { delete navigator[k]; if (d) Object.defineProperty(navigator, k, d); }); window.matchMedia = mm; press('[data-rv-by="0"]'); press('[data-rv-speed="1"]'); }
+        return out;
+      });
+      assert(wait.waits.every((t) => /^Ready/.test(t)) && wait.after.every((t) => t === 'Save the video') && wait.made.join() === '1,0.5,0.5' && wait.stopped === 'Stopped: the speed changed', JSON.stringify(wait));
+      if (film) assert(film.every((f) => f.off < .25 && f.said === 0) && /-0\.5x-post\.mp4$/.test(film[0].name) && /-1\.5x-post\.mp4$/.test(film[1].name), JSON.stringify(film));
     });
 
     await check('it follows whatever the header says, the last 90 days included', async () => {
