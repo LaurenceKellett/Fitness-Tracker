@@ -187,6 +187,7 @@ function rvDraw(ctx,card,t,fmt,r){
   ctx.save();ctx.fillStyle=card.bg;ctx.fillRect(0,0,RV_W,H);ctx.translate(0,(H-RV_BOX)/2);
   const p=rvPen(ctx,t,ink,H);
   p.bleed=(H-RV_BOX)/2;
+  if(card.under)card.under(p);   // a map, say, that the words sit on
   p.rect(RV_P,64,24,24,card.bg===RV_PINK?RV_INK:card.bg===RV_SPORT.Run?'#ffffff':RV_PINK);
   p.text(card.kicker||'',RV_P+42,87,{size:32,w:600});
   const only=r.only?r.only[0].toUpperCase()+r.only.slice(1)+', ':'';
@@ -246,7 +247,7 @@ function rvCards(r,env){
   add({key:'days',kicker:'Days',bg:RV_PAPER,ink:RV_INK,alt:`${r.activeDays} active days${so}${run?`, and day ${run.len} in a row since ${rvDay(run.from)} ${run.from.slice(0,4)}`:st&&st.len>2?`, the longest streak ${st.len} days`:''}.`,draw(p){
     // A run that was already going on 1 January is the better story, so it takes the card.
     const f=p.fig(rvInt(run?run.len:r.activeDays),RV_P-8,330,{size:220,k:p.raw(.1,1)});
-    p.text(run?'days in a row':'active days',RV_P+f.w+18,276,{size:46,w:600,max:RV_CW-f.w-10,k:p.at(.6)});p.text(run?`since ${rvDay(run.from)} ${run.from.slice(0,4)}`:`out of ${r.through}${r.partial?' so far':''}`,RV_P+f.w+18,328,{size:36,a:.65,max:RV_CW-f.w-10,k:p.at(.7)});
+    p.text(run?'days in a row':'active days',RV_P+f.w+18,276,{size:46,w:600,max:RV_CW-f.w-18,k:p.at(.6)});p.text(run?`since ${rvDay(run.from)} ${run.from.slice(0,4)}`:`out of ${r.through}${r.partial?' so far':''}`,RV_P+f.w+18,328,{size:36,a:.65,max:RV_CW-f.w-18,k:p.at(.7)});
     // A row a month, or for a short stretch a row a week, Monday first, so the squares are worth looking at.
     const weekly=r.len<100,rows=[];r.days.forEach((v,i)=>{const d=new Date(r.from+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+i);
       const m=d.getUTCMonth(),dm=d.getUTCDate(),wd=(d.getUTCDay()+6)%7,key=weekly?Math.floor((i-wd)/7):d.getUTCFullYear()*12+m;
@@ -259,6 +260,9 @@ function rvCards(r,env){
     let x=RV_P;const row=1160;r.sports.slice(0,6).forEach(s=>{p.rect(x,row-20,22,22,RV_SPORT[s.g]);x+=32+p.text(s.g,x+32,row,{size:28,w:500})+26;});
     if(run)p.text(r.activeDays===r.through?`Every day of ${name}${r.partial?' so far':''}`:`${r.activeDays} active days out of ${r.through}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
     else if(st&&st.len>2)p.text(`Longest streak: ${st.len} days, ${rvDay(st.from)} to ${rvDay(st.to)}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
+    // The longest wait, where it says something: a week off is only a week off.
+    const G=env.gap,Q=env.half,more=G&&G.h<72&&r.len>=90?`Never more than ${Math.ceil(G.h)} hours between one outing and the next`:Q&&Q.of>=40&&Q.n<Q.of*.35&&r.mi>=100?`Half of the ${rvDistUnit()==='km'?'distance':'miles'} came on ${Q.n} of those days`:'';
+    if(more)p.text(more,RV_P,1300,{size:30,a:.75,max:RV_CW,k:p.at(2.1)});
   }});}
 
   // Ninety-nine per cent of one thing is not a mix, but it still has a week.
@@ -394,8 +398,9 @@ function rvCards(r,env){
 
   {const b=rvBodyCard(r);if(b)add(b);}
 
+  rvBetweenCards(add,r,env.between);
   add(rvFinaleCard(r));
-  return cards;
+  return rvOrder(cards);
 }
 function rvFinaleCard(r){
   const facts=rvFacts(r),left=r.partial&&r.daysLeft>0?` ${rvPlural(r.daysLeft,'day','days')} to go.`:'';
@@ -468,7 +473,8 @@ function rvDaylightCard(r){
   return{key:'daylight',kicker:'Day and night',bg:RV_INK,alt:`Most often out at ${rvHour(r.topHour)}. ${rvInt(D.began)} of ${rvInt(D.n)} outings began in the dark.`,draw(p){
     const c=p.c,x0=RV_P+78,w=RV_W-RV_P-x0,lo=Math.min(3,Math.floor(Math.min(...D.bars.map(b=>b.t))/60)),y0=320,y1=1060,N=D.sun.length,X=i=>x0+i*w/N,Y=m=>y0+(Math.max(lo*60,Math.min(1440,m))/60-lo)/(24-lo)*(y1-y0);
     p.text(`Most often out at ${rvHour(r.topHour)}`,RV_P,206,{size:72,w:700,max:RV_CW,k:p.at(.1)});
-    p.text(share>=.02?`${rvInt(D.began)} of ${rvInt(D.n)} outings began in the dark`:'and hardly ever in the dark',RV_P,268,{size:40,a:.8,max:RV_CW,k:p.at(.3)});
+    const seen=[D.rises&&rvPlural(D.rises,'sunrise','sunrises'),D.sets&&rvPlural(D.sets,'sunset','sunsets')].filter(Boolean).join(' and ');
+    p.text(D.rises+D.sets>=5?`Out for ${seen}, and ${Math.round(share*100)}% began in the dark`:share>=.02?`${rvInt(D.began)} of ${rvInt(D.n)} outings began in the dark`:'and hardly ever in the dark',RV_P,268,{size:40,a:.8,max:RV_CW,k:p.at(.3)});
     c.save();c.globalAlpha*=p.at(.2,1);c.fillStyle='#ececee';c.beginPath();D.sun.forEach(([a],i)=>{c.lineTo(X(i),Y(a));c.lineTo(X(i+1),Y(a));});D.sun.slice().reverse().forEach(([,b],j)=>{const i=N-1-j;c.lineTo(X(i+1),Y(b));c.lineTo(X(i),Y(b));});c.fill();c.restore();
     [[6,'6am'],[12,'noon'],[18,'6pm']].forEach(([h,s])=>{p.text(s,RV_P,Y(h*60)+9,{size:26,w:600,a:.75});p.rect(x0,Y(h*60)-1,w,2,'#8a8a92',.35);});
     const bw=Math.max(2.4,Math.min(20,w/N*.86));
@@ -527,11 +533,14 @@ const rvUk=(()=>{let v;return()=>v||(v=RV_UK.split('\n').map(l=>{const[o,s]=l.sp
 // In the country, or near enough to its edge: the outline is a kilometre out in places, and
 // so is anybody who swims.
 const _rvIn=new Map();
+let _rvUkAt=null;
 function rvInUk(x,y){
   const k=Math.floor(x)+','+Math.floor(y);if(_rvIn.has(k))return _rvIn.get(k);
-  let on=false,near=1e9;rvUk().forEach(P=>{let odd=false;for(let i=1;i<P.length;i++){const[x1,y1]=P[i-1],[x2,y2]=P[i];if((y1>y)!==(y2>y)&&x<(x2-x1)*(y-y1)/(y2-y1)+x1)odd=!odd;
-    const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(dx*dx+dy*dy||1)));near=Math.min(near,Math.hypot(x-x1-dx*t,y-y1-dy*t));}if(odd)on=true;});
-  on=on||near<4;_rvIn.set(k,on);return on;
+  _rvUkAt=_rvUkAt||rvUk().map(P=>{const X=P.map(q=>q[0]),Y=P.map(q=>q[1]);return{P,x0:Math.min(...X)-4,x1:Math.max(...X)+4,y0:Math.min(...Y)-4,y1:Math.max(...Y)+4};});
+  const by=_rvUkAt.filter(o=>x>o.x0&&x<o.x1&&y>o.y0&&y<o.y1).map(o=>o.P);
+  // Inside first, which is quick and usually true, and only then how far out it is.
+  const on=by.some(P=>rvIsIn(P,x,y))||by.some(P=>{for(let i=1;i<P.length;i++){const[x1,y1]=P[i-1],[x2,y2]=P[i],dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(dx*dx+dy*dy||1)));if((x-x1-dx*t)**2+(y-y1-dy*t)**2<16)return true;}return false;});
+  _rvIn.set(k,on);return on;
 }
 const rvSquaresWorth=q=>!!q&&q.n>=25;
 function rvSquaresCard(r,q){
@@ -700,6 +709,182 @@ function rvUnnamed(r){
   return (r.away||[]).map(q=>{const n={};q.at.forEach(([a,b])=>{const k=at(a)+','+at(b);n[k]=(n[k]||0)+1;});
     const ks=Object.keys(n);return ks.some(k=>names[k])?'':ks.sort((a,b)=>n[b]-n[a])[0];}).filter(Boolean);
 }
+/* ── BETWEEN THE LINES ──
+ * Not how far or how long, but what the routes say without meaning to. The figures are in
+ * calc.js under the same heading; each gives nothing back when there is too little to go on,
+ * and then there is no card. These sit in a part of their own after the numbers. */
+const RV_BETWEEN=new Set(['balance','door','turn','land','daylight','temps','still','tenth','twins','emoji','hand']);
+const RV_ORDER=[...RV_BETWEEN];
+// The numbers as they were added, then these in the order above, and the finale last.
+const rvOrder=cards=>{const mid=cards.filter(c=>RV_BETWEEN.has(c.key)).sort((a,b)=>RV_ORDER.indexOf(a.key)-RV_ORDER.indexOf(b.key)),end=cards.filter(c=>c.key==='finale');return[...cards.filter(c=>!RV_BETWEEN.has(c.key)&&c.key!=='finale'),...mid,...end];};
+// The page in the same two parts, each of which plays from its own start. The finale ends the second.
+function rvParts(cards){
+  const all=cards.map((c,i)=>[c,i]),at=all.findIndex(([c])=>RV_BETWEEN.has(c.key));
+  if(at<1||all.filter(([c])=>RV_BETWEEN.has(c.key)).length<3)return[{name:'',cards:all}];
+  return[{name:'In numbers',say:'How far, how long, and against every other year.',from:0,cards:all.slice(0,at)},{name:'Between the lines',say:'What the routes say by accident.',from:at,cards:all.slice(at)}];
+}
+async function rvBetween(acts,mine,r,held){
+  const breath=()=>new Promise(ok=>setTimeout(ok,0)),home=reviewHome(ALL_DATA),of=rvPlaces(held);
+  for(let i=0;i<mine.length;i+=400){mine.slice(i,i+400).forEach(routeGist);await breath();}
+  const b={turn:reviewTurns(mine),door:reviewDoor(mine),land:reviewLand(mine),still:reviewStill(mine),tenth:reviewTenths(mine,unit),twins:reviewTwins(mine,acts),balance:reviewBalance(mine,home),hand:null};await breath();
+  if(b.balance){b.balance.home=home;
+    // Whatever is far away and has miles in it is what moved it.
+    const pull=reviewAway(mine,ALL_DATA).map(q=>({q,mi:q.acts.reduce((s,a)=>s+(a.dist_mi||0),0)})).sort((x,y)=>y.mi*y.q.mi-x.mi*x.q.mi)[0];
+    if(pull)b.balance.pull={mi:pull.mi,name:of(pull.q),far:pull.q.mi};}
+  if(r.all){const ys={};mine.forEach(a=>{(ys[a.date.slice(0,4)]=ys[a.date.slice(0,4)]||[]).push(a);});
+    b.years=Object.entries(ys).map(([y,l])=>({y,turn:reviewTurns(l),balance:reviewBalance(l,home)}));}
+  // Only the routes there had been by then, and Zwift's roads are not his own.
+  if(/^\d{4}$/.test(r.year||'')){const had=acts.filter(a=>a.date<=r.to&&typeGroup(a.type)!=='Virtual');
+    for(let i=0;i<had.length;i+=400){had.slice(i,i+400).forEach(routeGist);await breath();}
+    b.hand=reviewDigits(had,r.year,r.from);}
+  return b;
+}
+function rvBetweenCards(add,r,b){
+  if(!b)return;
+  if(b.balance)rvBalanceCard(add,r,b);if(b.door)rvDoorCard(add,r,b.door);if(b.turn)rvTurnCard(add,r,b);if(b.land)rvLandCard(add,r,b.land);
+  if(b.still)rvStillCard(add,r,b.still);if(b.tenth)rvTenthCard(add,r,b.tenth);if(b.twins)rvTwinsCard(add,r,b.twins);if(b.hand)rvHandCard(add,r,b.hand);
+}
+// Ireland and the near Continent, on the same grid as the UK but a kilometre a unit and rougher:
+// they are only there so that a point in the sea has something to be between.
+const RV_NEAR="1349,-261 R-GQKVHNPCXEUCJPG];GHQGcGQNNS<C0U?LNAbRZCSA^MfLR>:UEI@GHLN=U2BIUACREq2M>?DEPMN!<fIUELLJ=X>WLnDkWUHD7SFJPPNAG;5EINE1Q0Q1Q0QOXAJ7Q8VB]FMFD*Q+Q*Q+Q*Q+Q*Q+Q*Q+Q*QViVhUoToW!XTKYJGSmSlUfUee@VJW9!GJZKfKf1lOW_NLfOgOf>U2c<rO]W^LYHWX!WRfK@[4NFTOYY[GWAPOTVXMTDNISJY<TLU4[2QIa>ZUVdUUUDXLXTSgPFX9RN[TZ`ZtYjQc!cTaKh5c]lPWKX]WJrSIVK]QhPg@pL]R[eOaVYNS<XEhPgOkKf^eWSSEPFVPVVaodhZgY![]dNVQjQiVbXW[Xv[sipb]SfMYWYMXUAVEL@UGZWV_S[PdEZS=^]S?fYfYYaoXuWuYN!Xcb[erdjVjV]FaNFZReV]VUgUjT^BNHXOTRTd]HSDOgOfU]dOeVYNf<_NFU8j:UKXLnHVIMO]c[QY;kLfI`WUIm/aPgPfJaOkNkXTbMZKR`Y^ZZ[HOtGSKLI/GNIKDYP!Wa[`iYiXWYZgYfbX_aURKBQKYET;I3U<T<_HgVWIQGPJEDLPHXNNOLO)GPKLZJ;.Z9H6XRYNTNPLVD[P[GTFHDcUWIZVkHb!VFPFFCUJVP]UeMfleXhxZRQ*Q*Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*P)\n1350,1150 Q)Q)Q)Q*Q)Q*Q)Q*Q)Q*Q)FQRZMo;k;kaNVVDb]USYL!FSEaFX9qFhLNFkHTImHRH]KiKTLOKlJlK^Q[WSWMNX2TAeKkMQSLIHWBRFH0KSLIJNMXFZMP[FOM@AVLNJMO@6@5?<JQHH:GAQFMJVOZLPNGISNTX]NUAP<];!DfPmTVoD^bNREHD!PUU[N^hpJN;:AHGBGPNXQjUgWSTXbMVZc!8MNW[aDQH;@:M[TnOW\n67,590 FKD5EKEQ[D=JJK`=SI!MUKcO]!OX[!TQYHUC[KPEaQXTVPTMRMGQNIW=V<O:T8S8G=L;HBHKZF@KCUIKL!NH-LIFBMADKQGZIQUMPE@HFQKK/KFV=LJS[^_X<O<NUWtf/IHSOUJPPY!!fZTV0VRU^[!PXL]QMVQZNUe_oVnUD[CDBQFVBJGQnf[]MW^adUXVCW8SK!CQNTWV>UTXNZlTEXRYgWRYFTFOXjKPP]IOU!qSaN[F!YnIM]!ZaWX`<O>[lfR_Y_cTaOQXWQWBIA]XPhVT[RMXURfA?B\n1310,751 SCDFNKQHULYPUFLKDHT=T<FJF_Fm9OG]OaGaLRNYfYW`PYZTVLU>ZOShLXcfWSbNTNNCWC\n1194,708 b3S<HFFO2XOVG`Ncj``NXX\n1254,637 ^M^QVCFMIL3[Od^UXK\n1217,614 OPJ!!jS]SGK,\n1172,621 JOGSMb`KWF\n1328,661 ENHGLRV!RY_NWM\n811,221 ZHINGWKOOWbS\n1062,592 N_UbTQOIQHbRONAMPI\n464,-444 NGEbOXZNYF\n1260,584 GOHURWSS!PVH\n1188,727 QNMSLdRU[FOF\n861,375 KHLURWZ!RE\n-122,476 QMK[DTVU`LPI\n1185,894 ONHSTVYVVQLH\n1200,622 GQHXOSVQaH\n1321,732 JKNWSUTUVI\n1081,587 IMMSRTVTUQSM\n887,413 HP_W!SAJ";
+const rvNear=(()=>{let v;return()=>v||(v=RV_NEAR.split('\n').map(l=>{const[o,s]=l.split(' '),at=c=>c==='!'?11:c.charCodeAt(0)-81;let[x,y]=o.split(',').map(Number);const P=[[x,y]];for(let i=0;i<s.length;i+=2){x+=at(s[i]);y+=at(s[i+1]);P.push([x,y]);}return P;}));})();
+const rvIsIn=(P,x,y)=>{let on=false;for(let i=0;i<P.length;i++){const[x1,y1]=P[i],[x2,y2]=P[(i+1)%P.length];if((y1>y)!==(y2>y)&&x<(x2-x1)*(y-y1)/(y2-y1)+x1)on=!on;}return on;};
+function rvSea(lat,lng){
+  const[x,y]=osGrid(lat,lng);if(rvInUk(x,y)||rvNear().some(P=>rvIsIn(P,x,y)))return'';
+  return lat<51&&lng>-5.7&&lng<1.6?'the English Channel':lat>51&&lng>-2.5?'the North Sea':lat>52&&lat<55.2&&lng>-6.5&&lng<-2.7?'the Irish Sea':'the sea';
+}
+function rvBalanceCard(add,r,b){
+  const B=b.balance,ok=q=>q.at[0]>47.6&&q.at[0]<60&&q.at[1]>-9&&q.at[1]<7,pts=(b.years||[]).filter(o=>o.balance&&ok(o.balance)).map(o=>({y:o.y,p:osGrid(...o.balance.at),mi:o.balance.mi}));
+  if(!ok(B)||B.mi<15)return;
+  const sea=rvSea(...B.at),france=!sea&&B.at[0]<50&&B.at[1]>-5&&B.at[1]<3,head=sea?`Your miles balance in ${sea}`:france?'Your miles balance in France':`Your miles balance ${rvInt(rvDist(B.mi))} ${rvDistUnit()} ${B.way} of home`,land=!sea&&!france,away=`${rvInt(rvDist(B.mi))} ${rvDistUnit()} ${B.way} of home`;
+  const pull=B.pull&&B.pull.mi>=1?`Pulled there by ${rvInt(rvDist(B.pull.mi))} ${rvDistUnit()} in ${B.pull.name||`a place ${rvInt(rvDist(B.pull.far))} ${rvDistUnit()} away`}`:'';
+  // Home to the nearest ten kilometres: near enough for the picture, and no use to anyone else.
+  const at=osGrid(...B.at),home=osGrid(...B.home).map(v=>Math.round(v/10)*10),all=[at,home,...pts.map(o=>o.p)],lo=Math.min(...all.map(q=>q[1])),hi=Math.max(...all.map(q=>q[1])),S=Math.min(1.3,640/(hi-lo+120)),my=(lo+hi)/2,mx=(at[0]+home[0])/2;
+  const X=e=>RV_W/2+(e-mx)*S,Y=n=>745-(n-my)*S;
+  add({key:'balance',kicker:'Where it balances',bg:RV_SPORT.Swim,ink:RV_INK,alt:`${head}${land?'':', '+away}.${pull?` ${pull}.`:''}`,under(p){
+    const c=p.c,T=RV_SPORT.Swim,none='rgba(23,144,163,0)';c.save();c.globalAlpha*=p.at(.1,.8);
+    [[rvNear(),'#8fcbd4'],[rvUk(),'#f7f7f7']].forEach(([L,col])=>{c.fillStyle=col;c.beginPath();L.forEach(P=>{P.forEach(([e,n],i)=>i?c.lineTo(X(e),Y(n)):c.moveTo(X(e),Y(n)));c.closePath();});c.fill();});c.restore();
+    // The land fades out under the words at either end, and at the sides, where a wide screen
+    // carries on past the picture.
+    const fade=(y0,y1,a,b)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,y0,RV_W,y1-y0);};
+    [[0,1],[RV_W,-1]].forEach(([x,d])=>{const g=c.createLinearGradient(x,0,x+d*70,0);g.addColorStop(0,T);g.addColorStop(1,none);c.fillStyle=g;c.fillRect(d>0?0:RV_W-70,340,70,850);});
+    p.rect(0,-p.bleed-9,RV_W,360+p.bleed,T);fade(350,470,T,none);fade(1060,1181,none,T);p.rect(0,1180,RV_W,180+p.bleed,T);
+  },draw(p){
+    const c=p.c;
+    const y=p.lines(head,RV_P,206,{size:66,w:700,max:RV_CW,lines:2,lh:76,k:p.at(.1)});if(!land)p.text(away,RV_P,y+58,{size:38,a:.8,max:RV_CW,k:p.at(.3)});
+    // The years first, each on its own line from home, and then where all of them come out. Those
+    // that land on top of each other share a name, and one a few miles from home goes without.
+    if(pts.length>2){const near=[];pts.forEach((o,i)=>{const k=p.at(.6+i*1.8/pts.length,.4),x=X(o.p[0]),y=Y(o.p[1]);if(k<=0)return;c.save();c.strokeStyle=c.fillStyle=RV_INK;c.lineWidth=2;c.globalAlpha*=.4*k;c.beginPath();c.moveTo(X(home[0]),Y(home[1]));c.lineTo(x,y);c.stroke();c.globalAlpha=k;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.restore();
+        if(o.mi<45)return;const g=near.find(q=>Math.abs(q.x-x)<110&&Math.abs(q.y-y)<34);if(g){g.ys.push(o.y);g.r=Math.max(g.r,x);}else near.push({x,y,r:x,ys:[o.y],k});});
+      near.forEach(g=>{if(Math.abs(g.x-X(at[0]))>60||Math.abs(g.y-Y(at[1]))>44)p.text(g.ys.join(', '),g.r+18,g.y+10,{size:28,w:700,k:g.k});});}
+    const k=p.at(.9,1.1),hx=X(home[0]),hy=Y(home[1]),ax=hx+(X(at[0])-hx)*k,ay=hy+(Y(at[1])-hy)*k;
+    c.save();c.lineCap='round';c.strokeStyle=RV_INK;c.lineWidth=5;c.beginPath();c.moveTo(hx,hy);c.lineTo(ax,ay);c.stroke();c.fillStyle=RV_INK;c.beginPath();c.arc(hx,hy,11,0,7);c.fill();
+    c.fillStyle=RV_PINK;c.lineWidth=6;c.beginPath();c.arc(ax,ay,24,0,7);c.fill();c.stroke();c.restore();
+    const left=X(at[0])<hx;p.text('home',hx+(left?22:-22),hy+10,{size:32,w:700,align:left?'left':'right',k:p.at(.5)});
+    const foot=pull||'Every outdoor mile pulls from where it began';
+    p.text(foot,RV_P,1246,{size:36,w:600,max:RV_CW,k:p.at(1.8)});p.text(pull?'Each mile pulls from where it began, and this is the middle':'and this is the middle of all of them',RV_P,1292,{size:29,a:.85,max:RV_CW,k:p.at(1.9)});
+  }});
+}
+const rvWay=s=>s[0].toUpperCase()+s.slice(1);
+function rvKey(p,gs,y,cols){let x=RV_P;gs.forEach(g=>{p.rect(x,y-20,22,22,cols[g]);x+=32+p.text(g,x+32,y,{size:28,w:500})+26;});}
+function rvDoorCard(add,r,D){
+  const top=COMPASS[D.top],low=COMPASS[D.low],share=D.by[D.top]/D.n,fewer=D.by[D.low]/D.n<.06,gs=[...new Set(D.list.map(o=>o.g))];
+  const head=share>=.3?`Mostly ${top}`:`${rvWay(top)} more than anywhere`,sub=`${Math.round(share*100)}% of ${rvInt(D.n)} outings from home went that way`,note=fewer?`${rvWay(low)}: ${D.by[D.low]?rvPlural(D.by[D.low],'time','times'):'never'}${r.partial&&!r.roll?' so far':''}`:`Fewest went ${low}: ${rvInt(D.by[D.low])}`;
+  add({key:'door',kicker:'Out of the door',bg:RV_INK,alt:`${head}. ${sub}. ${note}.`,draw(p){
+    const c=p.c,cx=RV_W/2,cy=728,R=348,kms=D.list.map(o=>o.km).sort((a,b)=>a-b),far=Math.max(kms[Math.floor((kms.length-1)*.985)],2),q=km=>Math.sqrt(Math.min(1,km/far))*R,rad=d=>(d-90)*Math.PI/180;
+    p.text(head,RV_P,206,{size:68,w:700,max:RV_CW,k:p.at(.1)});p.text(sub,RV_P,264,{size:38,a:.8,max:RV_CW,k:p.at(.3)});
+    c.save();c.globalAlpha*=p.at(.2,.8);c.fillStyle='#2a2a30';c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,R+14,rad(D.top*45-22.5),rad(D.top*45+22.5));c.fill();
+    c.strokeStyle='#5c5c66';c.lineWidth=1.5;const per=unit==='km'?1:1.60934,rings=[1,5,20,50].filter(v=>v*per<far*.8);rings.forEach(v=>{c.beginPath();c.arc(cx,cy,q(v*per),0,7);c.stroke();});c.restore();
+    ['N','NE','E','SE','S','SW','W','NW'].forEach((s,i)=>{const x=cx+Math.cos(rad(i*45))*(R+64),y=cy+Math.sin(rad(i*45))*(R+52),hot=i===D.top,v=D.by[i]/D.n*100;p.text(s,x,y-2,{size:28,w:700,align:'center',a:hot?1:.7});p.text(`${v&&v<1?'<1':Math.round(v)}%`,x,y+34,{size:hot?38:30,w:700,align:'center',c:hot?RV_PINK:null,k:p.at(1+i*.08)});});
+    // A line for each, out to the furthest it got. One ride in a hundred would shrink the rest to
+    // a dot, so those run to the rim and off it, with no end marked.
+    const n=D.list.length,shown=D.list.slice(0,Math.ceil(n*p.raw(.5,2.2))),a=Math.max(.16,Math.min(.8,9/Math.sqrt(n)));
+    c.save();c.lineWidth=n>1500?1.6:2.6;c.lineCap='round';shown.forEach(o=>{const x=cx+Math.cos(rad(o.deg))*q(o.km),y=cy+Math.sin(rad(o.deg))*q(o.km);c.globalAlpha=a*.7;c.strokeStyle=c.fillStyle=RV_LINE[o.g];c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.stroke();if(o.km>far)return;c.globalAlpha=Math.min(1,a*1.8);c.beginPath();c.arc(x,y,n>1500?3:5,0,7);c.fill();});c.restore();
+    rings.slice(1).forEach(v=>p.text(`${v} ${unit==='km'?'km':'mi'}`,cx+6,cy-q(v*per)-8,{size:23,w:700,a:.9,k:p.at(1.4)}));
+    p.text(note,RV_P,1226,{size:38,w:700,max:RV_CW,k:p.at(1.9)});rvKey(p,gs,1284,RV_LINE);
+  }});
+}
+function rvTurnCard(add,r,b){
+  const T=b.turn,s=T.share,pc=v=>`${Math.round(v*100)}%`,head=s>=.6?'Clockwise, mostly':s<=.4?'Anticlockwise, mostly':Math.abs(s-.5)<.03?'Both ways round, evenly':s>.5?'Clockwise, only just':'Anticlockwise, only just';
+  const ys=(b.years||[]).filter(o=>o.turn&&o.turn.n>=40).map(o=>({y:o.y,v:o.turn.share})),hi=ys.length>2&&ys.reduce((x,o)=>o.v>x.v?o:x),now=ys[ys.length-1];
+  const sub=hi&&hi!==now&&hi.v-now.v>.1?`${pc(hi.v)} of loops were clockwise in ${hi.y}, and ${pc(now.v)} in ${now.y}`:`${rvInt(s<.47?T.n-T.cw:T.cw)} of ${rvInt(T.n)} loops went ${s<.47?'anti':''}clockwise`;
+  add({key:'turn',kicker:'Which way round',bg:RV_PAPER,ink:RV_INK,alt:`${head}. ${sub}. ${T.by.map(o=>`${RV_NAME[o.g]} ${pc(o.cw/o.n)} clockwise`).join(', ')}.`,draw(p){
+    const c=p.c,R=196,cy=548;p.text(head,RV_P,206,{size:72,w:700,max:RV_CW,k:p.at(.1)});p.text(sub,RV_P,264,{size:38,a:.75,max:RV_CW,k:p.at(.3)});
+    [[false,RV_P+R+14,'anticlockwise'],[true,RV_W-RV_P-R-14,'clockwise']].forEach(([cw,cx,word])=>{
+      const L=T.loops.filter(l=>l.cw===cw),n=Math.ceil(L.length*p.raw(.5,2.2)),pick=L.length>700?L.filter((_,i)=>i%Math.ceil(L.length/700)===0):L,a=Math.max(.07,Math.min(.8,4/Math.sqrt(pick.length)));
+      c.save();c.lineWidth=pick.length>200?1.5:2.4;c.lineJoin='round';pick.slice(0,Math.ceil(pick.length*p.raw(.5,2.2))).forEach(({a:act})=>{c.globalAlpha=a;c.strokeStyle=RV_SPORT[typeGroup(act.type)];c.beginPath();rvRound(act).forEach(P=>P.forEach((q,i)=>i?c.lineTo(cx+q[0]*R*.88,cy+q[1]*R*.88):c.moveTo(cx+q[0]*R*.88,cy+q[1]*R*.88)));c.stroke();});c.restore();
+      // The way round, as an arrow round the outside.
+      const k=p.at(.4,1.4),d=cw?1:-1,from=-Math.PI/2-d*.9,to=from+d*5.2*k,ax=cx+Math.cos(to)*R,ay=cy+Math.sin(to)*R,h=to+d*Math.PI/2;
+      c.save();c.globalAlpha*=Math.min(1,k*8);c.strokeStyle=c.fillStyle=RV_INK;c.lineWidth=6;c.beginPath();c.arc(cx,cy,R,from,to,!cw);c.stroke();c.beginPath();c.moveTo(ax+Math.cos(h)*26,ay+Math.sin(h)*26);c.lineTo(ax+Math.cos(h+2.3)*22,ay+Math.sin(h+2.3)*22);c.lineTo(ax+Math.cos(h-2.3)*22,ay+Math.sin(h-2.3)*22);c.fill();c.restore();
+      p.fig(rvInt(n),cx,858,{size:92,w:400,align:'center'});p.text(word,cx,904,{size:34,w:600,align:'center'});});
+    const rows=T.by.slice(0,4),step=Math.min(84,312/rows.length);rows.forEach((o,i)=>{const y=972+i*step,k=p.at(1.4+i*.12,.9),v=o.cw/o.n,x=RV_P+230,w=RV_CW-230;p.text(RV_NAME[o.g],RV_P,y+step*.44,{size:32,w:600,max:216,k});
+      p.rect(x,y,w,step*.62,'#dcdce0',k);p.rect(x+w*(1-v*k),y,w*v*k,step*.62,RV_SPORT[o.g]);const wide=v>.26;p.text(pc(v)+' clockwise',wide?x+w-16:x+w*(1-v)-14,y+step*.44,{size:28,w:700,c:wide?onFill(RV_SPORT[o.g]):RV_INK,align:'right',k});});
+  }});
+}
+const rvArea=km2=>`${rvInt(unit==='km'?km2:km2/2.58999)}`,rvAreaUnit=()=>unit==='km'?'square km':'square miles';
+function rvLandCard(add,r,L){
+  const home=reviewHome(ALL_DATA),line=landLine(L.km2),big=L.big,near=[];if(!home)return;
+  // Every loop gone the same way round, so that filling them all at once fills the lot rather
+  // than cancelling where two cross.
+  L.loops.forEach(a=>{const g=routeGist(a);if(haversineMi(home,[a.lat,a.lng])>45)return;let P=evenly(routeKm(a),g.len>40?150:60);const ox=(a.lng-home[1])*Math.cos(home[0]*Math.PI/180)*111.32,oy=(a.lat-home[0])*110.57;P=P.map(q=>[q[0]+ox,q[1]+oy]);if(g.area<0)P.reverse();near.push({a,P,far:Math.max(...P.map(q=>Math.hypot(...q)))});});
+  if(near.length<5)return;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;near.forEach(o=>o.P.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}));
+  add({key:'land',kicker:'Land circled',bg:RV_SPORT.Walk,ink:RV_INK,alt:`${rvArea(L.km2)} ${rvAreaUnit()} inside your loops. ${line}. The biggest, ${rvArea(big.km2)}, on ${rvDay(big.a.date,r.all)}.`,draw(p){
+    const c=p.c,f=p.fig(rvArea(L.km2),RV_P-8,300,{size:200,max:600,k:p.raw(.1,1)});p.text(rvAreaUnit(),RV_P+f.w+20,238,{size:44,w:600,max:RV_CW-f.w-20,k:p.at(.4)});p.text('inside your loops',RV_P+f.w+20,292,{size:36,a:.8,max:RV_CW-f.w-20,k:p.at(.5)});
+    if(line)p.text(line,RV_P,378,{size:42,w:700,max:RV_CW,k:p.at(.7)});
+    const S=Math.min(RV_CW/(x1-x0),730/(y1-y0)),X=e=>RV_W/2+(e-(x0+x1)/2)*S,Y=n=>800-(n-(y0+y1)/2)*S,reach=Math.pow(p.raw(.4,2.2),.6),lim=near.reduce((v,o)=>Math.max(v,o.far),0)*reach;
+    const trace=o=>{o.P.forEach((q,i)=>i?c.lineTo(X(q[0]),Y(q[1])):c.moveTo(X(q[0]),Y(q[1])));c.closePath();},on=near.filter(o=>o.far<=lim+.01);
+    if(on.length){c.save();c.fillStyle=RV_INK;c.beginPath();on.forEach(trace);c.fill();c.strokeStyle=RV_SPORT.Walk;c.globalAlpha*=near.length>600?.22:.5;c.lineWidth=near.length>600?1:1.6;c.beginPath();on.forEach(trace);c.stroke();c.restore();}
+    const b=near.find(o=>o.a===big.a);if(b){const k=p.at(2.2,.8);if(k>0){c.save();c.globalAlpha*=k;c.strokeStyle='#ffffff';c.lineWidth=6;c.lineJoin='round';c.beginPath();trace(b);c.stroke();c.restore();}}
+    p.text(`Biggest loop: ${rvArea(big.km2)} ${rvAreaUnit()}, ${rvDay(big.a.date,r.all)}`,RV_P,1240,{size:38,w:700,max:RV_CW,k:p.at(2)});p.text(`${rvInt(L.loops.length)} loops, and ground circled twice counted once`,RV_P,1288,{size:30,a:.85,max:RV_CW,k:p.at(2.1)});
+  }});
+}
+function rvStillCard(add,r,S){
+  const all=r.all?daysBetween(r.first.date,todayISO()):r.through,days=S.still/86400,head=days>=3?rvInt(days):rvInt(S.still/3600),what=days>=3?'days standing still':'hours standing still',rows=S.by.filter(o=>o.still>=1800&&o.move>S.by.reduce((s,x)=>s+x.move,0)*.03).slice(0,4),who=S.alone?[{name:'On your own',share:S.alone.share,n:S.alone.n},...S.rows.slice(0,3).map(o=>({...o,name:'With '+o.name}))]:[];
+  const pc=v=>`${v>0&&v<.01?'under 1':Math.round(v*100)}%`,sub=`with the watch running, ${pc(S.share)} of the time out`;
+  add({key:'still',kicker:'Going nowhere',bg:RV_SPORT.Ride,alt:`${head} ${what}, ${sub}. ${rows.map(o=>`${RV_NAME[o.g]} ${pc(o.still/(o.still+o.move))}`).join(', ')}.${who.length>1?` Of a ride: ${who.map(o=>`${o.name[0].toLowerCase()+o.name.slice(1)} ${pc(o.share)}`).join(', ')}.`:''}`,draw(p){
+    const f=p.fig(head,RV_P-8,316,{size:220,max:480,k:p.raw(.1,1)});p.text(what,RV_P+f.w+22,250,{size:48,w:700,max:RV_CW-f.w-22,k:p.at(.4)});p.text(sub,RV_P+f.w+22,304,{size:32,a:.85,max:RV_CW-f.w-22,k:p.at(.5)});
+    const two=who.length>1,step=two?Math.min(150,430/rows.length):Math.min(250,820/rows.length),top=Math.max(...rows.map(o=>o.still+o.move));
+    rows.forEach((o,i)=>{const y=400+i*step,k=p.at(.7+i*.15,1),t=o.still+o.move,w=Math.max(8,t/top*RV_CW),sw=w*o.still/t,h=step*.36;p.text(`${RV_NAME[o.g]}: ${pc(o.still/t)} still`,RV_P,y+30,{size:34,w:700,k});p.text(`${rvInt(o.still/3600)} of ${rvInt(t/3600)} hours`,RV_W-RV_P,y+30,{size:30,a:.85,align:'right',k});
+      p.rect(RV_P,y+46,w*k,h,'#7f9fe0');p.rect(RV_P,y+46,sw*k,h,'#ffffff');});
+    if(two){const y0=400+rows.length*step+62,st=Math.min(96,(1236-y0-24)/who.length),most=Math.max(...who.map(o=>o.share));{const lw=p.text('Stopped, on a typical ride',RV_P,y0,{size:38,w:700,k:p.at(1.4)});p.text(`of ${unit==='km'?'32 km':'20 miles'} or more`,RV_P+lw+18,y0,{size:28,a:.85,max:RV_CW-lw-18,k:p.at(1.5)});}
+      who.forEach((o,i)=>{const y=y0+30+i*st,k=p.at(1.5+i*.12,.9),x=RV_P+330,w=Math.max(6,o.share/most*(RV_CW-330-130));p.text(o.name,RV_P,y+st*.5,{size:32,w:600,max:310,k});p.rect(x,y+st*.08,w*k,st*.6,i?'#ffffff':'#7f9fe0');p.text(pc(o.share),x+w+16,y+st*.5,{size:32,w:700,k});});}
+    // The whole time as one speed: every hour there was, not only the ones spent moving.
+    if(all>=60)p.text(`Every hour ${r.all?'since the first':`of the ${r.roll?'time':'year'}`}, asleep or awake: ${(rvDist(r.mi)/all/24).toFixed(2)} ${unit==='km'?'km/h':'mph'}`,RV_P,1290,{size:34,w:600,max:RV_CW,k:p.at(2)});
+  }});
+}
+function rvTenthCard(add,r,T){
+  const u=unit==='km'?'kilometre':'mile',head=`${rvInt(T.past)} runs ended just past a whole ${u}, ${rvInt(T.short)} just short`;
+  add({key:'tenth',kicker:'Where runs stop',bg:RV_PINK,ink:RV_INK,alt:`${head}. By chance the two would be about the same.`,draw(p){
+    const y=p.lines(head,RV_P,212,{size:62,w:700,max:RV_CW,lines:3,lh:74,k:p.at(.1)}),N=20,b=Array.from({length:N},(_,i)=>{let s=0;for(let j=0;j<5;j++)s+=T.at[(50+i*5+j)%100];return s;}),top=Math.max(...b),w=RV_CW/N,base=1100,h=base-y-130;
+    b.forEach((v,i)=>{const k=p.at(.6+Math.abs(i-9.5)*.08,.9),hh=v/top*h*k,past=i===10||i===11,sh=i===8||i===9;p.rect(RV_P+i*w+3,base-hh,w-6,hh,past?'#ffffff':sh?RV_INK:'#b3213d');if((past||sh)&&v)p.text(v,RV_P+(i+.5)*w,base-hh-14,{size:28,w:700,align:'center',k});});
+    const mx=RV_P+RV_CW/2;p.rect(mx-2,base+4,4,20,RV_INK,p.at(.4));p.text(`a whole ${u}`,mx,base+58,{size:32,w:700,align:'center',k:p.at(.5)});p.text(`half a ${u} before`,RV_P,base+58,{size:28,a:.85,k:p.at(.6)});p.text('and after',RV_W-RV_P,base+58,{size:28,a:.85,align:'right',k:p.at(.6)});
+    p.text('By chance the two would be about the same',RV_P,1236,{size:38,w:700,max:RV_CW,k:p.at(1.7)});p.text(`${rvInt(T.n)} runs of 2 ${rvDistUnit()} or more, by where in the ${u} they ended`,RV_P,1284,{size:30,a:.85,max:RV_CW,k:p.at(1.8)});
+  }});
+}
+const rvClock=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(Math.round(s%60)).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`;};
+function rvTwinsCard(add,r,W){
+  const word=rvWord(W.a),head=W.off?`The same ${word}, ${W.off===1?'one second':W.off+' seconds'} apart`:`The same ${word}, to the second`;
+  const d=W.days,gap=d<60?rvPlural(d,'day','days'):d>345&&d<390?'a year':d<700?`${rvInt(d/30.44)} months`:`${rvInt(d/365.25)} years`;
+  add({key:'twins',kicker:'Déjà vu',bg:RV_PAPER,ink:RV_INK,alt:`${head}: ${rvClock(W.a.mt)} on ${rvDay(W.a.date,true)} and ${rvClock(W.b.mt)} on ${rvDay(W.b.date,true)}.`,draw(p){
+    const y=p.lines(head,RV_P,206,{size:70,w:700,max:RV_CW,lines:2,lh:80,k:p.at(.1)});p.text(`${rvShort(W.a.dist_mi)} ${rvDistUnit()}, with ${gap} in between`,RV_P,y+58,{size:38,a:.75,max:RV_CW,k:p.at(.3)});
+    // Both of them, one inside the other: where they part is GPS, not the road.
+    const s=Math.min(620,1000-y-100),x=(RV_W-s)/2,top=y+104;p.route(rvShape(W.a,1),x,top,s,s,p.raw(.5,2.2),{w:22,c:'#ffb3c0'});p.route(rvShape(W.b,1),x,top,s,s,p.raw(.8,2.2),{w:6,c:RV_INK});
+    [[W.a,RV_P,'#ffb3c0'],[W.b,RV_P+RV_CW/2+12,RV_INK]].forEach(([a,x,col],i)=>{const k=p.at(1.2+i*.3);p.rect(x,1066,(RV_CW/2-12)*k,10,col);p.fig(rvClock(a.mt),x-4,1186,{size:112,w:500,max:RV_CW/2-24,k:p.raw(1.3+i*.3,.9)});p.text(rvDay(a.date,true),x,1236,{size:34,w:600,max:RV_CW/2-24,k});});
+    if(W.n>1)p.text(`${rvInt(W.n)} pairs like it${r.all?'':', one half or both this '+(r.roll?'time':'year')}`,RV_P,1290,{size:29,a:.75,max:RV_CW,k:p.at(2)});
+  }});
+}
+const rvWord=a=>{const g=typeGroup(a.type);return g==='Other'?'outing':RV_ROUTES[g][0];};
+function rvHandCard(add,r,D){
+  const kinds=new Set(D.map(e=>e.a)).size;
+  add({key:'hand',kicker:'Signed',bg:RV_INK,alt:`${r.year}, written in ${kinds} of your own routes: ${[...new Set(D)].map(e=>`${e.d}, a ${rvWord(e.a)} on ${rvDay(e.a.date,true)}`).join('; ')}.`,draw(p){
+    p.text(`${r.year}, in your own routes`,RV_P,206,{size:66,w:700,max:RV_CW,k:p.at(.1)});
+    D.forEach((e,i)=>{const cw=RV_CW/2,cx=RV_P+(i%2+.5)*cw,top=278+Math.floor(i/2)*484,H=360,P=e.shape||(e.shape=turnedUp(routeKm(e.a),e.t)),s=Math.min(H,(cw-60)/P.w),g=typeGroup(e.a.type),k=p.at(1.3+i*.35);
+      p.route([P.map(([u,v])=>[u,1-v])],cx,top+(H-s)/2,s,s,p.raw(.3+i*.35,1.6),{w:11,c:RV_LINE[g]});
+      p.text(`${rvWay(rvWord(e.a))}, ${rvShort(e.a.dist_mi)} ${rvDistUnit()}`,cx,top+H+50,{size:32,w:600,align:'center',max:cw-20,k});p.text(rvDay(e.a.date,true),cx,top+H+90,{size:28,a:.75,align:'center',max:cw-20,k});});
+    p.text('Turned the right way up, but never bent, stretched or flipped',RV_P,1290,{size:30,a:.8,max:RV_CW,k:p.at(2.6)});
+  }});
+}
 /* ── EVERY YEAR AT ONCE ──
  * careerReview() in calc.js. The same drawing, but most cards are a row or a column a year,
  * because what thirteen years have to say that one does not is what changed. */
@@ -855,6 +1040,7 @@ function rvAllCards(r,env){
   add(rvBodyCard(r));
 
   const facts=rvFacts(r);
+  rvBetweenCards(add,r,env.between);
   add({key:'finale',kicker:'The whole story',bg:RV_INK,alt:`${r.from} to ${r.to}: ${rvInt(rvDist(r.mi))} ${rvDistUnit()}, ${rvInt(r.sec/3600)} hours, ${rvInt(rvElv(r.ft))} ${rvElvUnit()}, ${rvInt(r.n)} activities.${facts.length?' '+facts.map(([l,v])=>`${l}: ${v}`).join('. ')+'.':''}`,draw(p){
     p.fig(`${r.from}–${r.to.slice(2)}`,RV_P-10,330,{size:250,max:RV_CW+16,k:p.raw(.1,1)});p.text(r.headline,RV_P,410,{size:44,w:600,max:RV_CW,k:p.at(.6)});
     // The years as one bar, each as wide as the hours in it.
@@ -862,7 +1048,7 @@ function rvAllCards(r,env){
     const cells=[[rvInt(rvDist(r.mi)),rvDistUnit()],[rvInt(r.sec/3600),'hours'],[rvInt(rvElv(r.ft)),rvElvUnit()+' climbed'],[rvInt(r.n),'activities'],[rvInt(r.activeDays),'active days'],r.streak?[rvInt(r.streak.len),'days in a row']:[String(r.used),'years']];
     rvCells(p,cells,facts.length>3?752:800,facts.length?136:200);rvFactRows(p,facts,facts.length>3?968:1010);
   }});
-  return cards;
+  return rvOrder(cards);
 }
 // One sport: a headline about the biggest of anything has to say of what.
 function rvOnlyHead(r){if(r.only)r.headline=r.headline.replace(/^(Your biggest (?:year|\d+ days|twelve months)) yet$/,`$1 of ${r.only} yet`).replace(/^(One of your three biggest years)$/,`$1 of ${r.only}`);}
@@ -886,14 +1072,15 @@ async function rvPrepare(year,type){
     // Every route ever is the one slow sum here, so the page gets a breath before each sport.
     let loop=null;for(const g of ['Run','Ride','Walk']){await new Promise(ok=>setTimeout(ok,0));const l=reviewLoop(acts,[g]);if(l&&(!loop||l.n>loop.n))loop=l;}
     r.loop=loop;r.pile=await rvPiled(acts.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date)));await rvFonts();
-    const made={r,cards:rvAllCards(r,{squares:reviewSquares(acts,{from:'0000',to:'9999'},rvInUk),pace:r.pace,places:rvPlaces(held)})};
+    const made={r,cards:rvAllCards(r,{between:await rvBetween(acts,acts,r,held),squares:reviewSquares(acts,{from:'0000',to:'9999'},rvInUk),pace:r.pace,places:rvPlaces(held)})};
     _rvHeld.set(key,made);return made;
   }
   rvOnlyHead(r);
-  r.lines=acts.filter(a=>a.date>=r.from&&a.date<=r.to&&(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
+  const mine=acts.filter(a=>a.date>=r.from&&a.date<=r.to);
+  r.lines=mine.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
   r.pile=await rvPiled(r.lines);
   const [photo]=await Promise.all([rvPhoto(r.gear[0]&&r.gear[0].name),rvFonts()]);
-  const made={r,cards:rvCards(r,{squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
+  const made={r,cards:rvCards(r,{gap:reviewGap(mine),half:reviewHalf(mine),between:await rvBetween(acts,mine,r,held),squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
   if(_rvHeld.size>6)_rvHeld.clear();
   _rvHeld.set(key,made);return made;
 }
@@ -1131,7 +1318,7 @@ async function rvRenderTab(){
     <div class="rv-save"><div class="stat-label">Pictures for Instagram</div>
       <div class="chart-ctl rv-fmt" role="group" aria-label="Picture size"><button type="button" class="chart-ctl-btn${_rvFmt==='story'?' active':''}" data-rv-fmt="story" aria-pressed="${_rvFmt==='story'}">Story 9:16</button><button type="button" class="chart-ctl-btn${_rvFmt==='post'?' active':''}" data-rv-fmt="post" aria-pressed="${_rvFmt==='post'}">Post 4:5</button></div>
       <div class="rv-gets">${rvGets(r,shared.length)}</div></div></div></div>${rvPileHtml(made)}
-    <div class="rv-grid" data-fmt="${_rvFmt}">${cards.map((c,i)=>c.video?'':`<figure class="rv-card"><button type="button" class="rv-thumb" data-rv-open="${i}" aria-label="${escapeAttr(c.alt)}"><canvas data-rv-card="${i}"></canvas></button><figcaption><span>${escapeHtml(c.priv?'Your body':c.kicker)}</span>${c.priv?'<em>Private</em>':`<button type="button" data-rv-one="${i}" data-rv-job="one|${i}">Save</button>`}</figcaption></figure>`).join('')}</div>`+(r.all?rvYearsHtml(r):'');
+    ${rvParts(cards).map(P=>`${P.name?`<div class="rv-part"><h3>${P.name}</h3><p class="rv-p">${P.say}</p><button type="button" class="rv-from" data-rv-open="${P.from}">Play from here</button></div>`:''}<div class="rv-grid" data-fmt="${_rvFmt}">${P.cards.map(([c,i])=>c.video?'':`<figure class="rv-card"><button type="button" class="rv-thumb" data-rv-open="${i}" aria-label="${escapeAttr(c.alt)}"><canvas data-rv-card="${i}"></canvas></button><figcaption><span>${escapeHtml(c.priv?'Your body':c.kicker)}</span>${c.priv?'<em>Private</em>':`<button type="button" data-rv-one="${i}" data-rv-job="one|${i}">Save</button>`}</figcaption></figure>`).join('')}</div>`).join('')}`+(r.all?rvYearsHtml(r):'');
   el._made=made;el._years={};
   const key=year+activeType+unit,arrive=_rvTabKey!==key&&!rvStill();_rvTabKey=key;
   rvThumbs(el,made,arrive);rvJobSay();

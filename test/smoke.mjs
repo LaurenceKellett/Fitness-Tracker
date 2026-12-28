@@ -765,6 +765,13 @@ async function main() {
       assert(made.alts, 'a card has no words for a screen reader');
       assert(made.acts === made.real, `the review counted ${made.acts} of ${made.real}`);
       assert(new Set(made.keys).size === made.keys.length, `a card is there twice: ${made.keys}`);
+      // The numbers, then what is between the lines, then the finale. Too few of those and there is one part.
+      const parts = await page.evaluate(() => {
+        const t = document.getElementById('tab-review'), k = t._made.cards.map((c) => c.key), first = k.findIndex((x) => RV_BETWEEN.has(x)), some = (...l) => rvParts(l.map((key) => ({ key }))).map((P) => [P.name, P.from, P.cards.length]);
+        return { heads: t.querySelectorAll('.rv-part').length, between: k.filter((x) => RV_BETWEEN.has(x)).length, tail: first < 0 || k.slice(first, -1).every((x) => RV_BETWEEN.has(x)), last: k[k.length - 1], two: some('cover', 'days', 'balance', 'door', 'turn', 'finale'), one: some('cover', 'door', 'turn', 'finale') };
+      });
+      assert(parts.tail && parts.last === 'finale' && parts.heads === (parts.between < 3 ? 0 : 2), `the order is ${JSON.stringify(parts)}`);
+      assert(JSON.stringify(parts.two) === '[["In numbers",0,2],["Between the lines",2,4]]' && parts.one.length === 1 && !parts.one[0][0], `the parts are ${JSON.stringify(parts)}`);
       await page.click('#tab-review .rv-main');
       await page.waitForSelector('#rvPlay');
       await page.keyboard.press('ArrowRight');
@@ -772,6 +779,37 @@ async function main() {
       await page.keyboard.press('Escape');
       await page.waitForSelector('#rvPlay', { state: 'detached', timeout: 2000 });
       assert((await page.evaluate(() => document.body.style.overflow)) !== 'hidden', 'the page is still locked');
+    });
+
+    await check('the look back reads between the lines, from routes made up here', async () => {
+      const r = await page.evaluate(async () => {
+        const enc = (pts) => { let p = [0, 0], out = ''; pts.forEach((q) => { const c = q.map((v) => Math.round(v * 1e5)); c.forEach((v, i) => { let d = v - p[i]; d = d < 0 ? ~(d << 1) : d << 1; while (d >= 32) { out += String.fromCharCode((32 | (d & 31)) + 63); d >>= 5; } out += String.fromCharCode(d + 63); }); p = c; }); return out; };
+        const made = document.getElementById('tab-review')._made, was = ALL_DATA, home = [53.8, -2.6], acts = [];
+        // Ovals of three sizes out to the west, one way round twice as often as the other, ending just past a whole mile, which is a whole kilometre too; and one a long way off.
+        for (let i = 0; i < 90; i++) {
+          const w = i % 3 ? 1 : -1, s = 0.01 * (1 + i % 3 * 3), pts = Array.from({ length: 41 }, (_, k) => { const a = k / 40 * 2 * Math.PI; return [home[0] + s * Math.sin(a) * 1.5 * w, home[1] - s * 1.6 * (1 - Math.cos(a))]; }), day = new Date(Date.UTC(+made.r.year, 0, 5 + i * 3)).toISOString().slice(0, 10);
+          acts.push({ id: 9e6 + i, name: i % 2 ? 'Oval w/ Sam' : 'Oval', date: day, time: '07:30', type: i % 3 === 2 ? 'Ride' : 'Run', dist_mi: i % 3 === 2 ? 24.03 : 5.01, dist_km: i % 3 === 2 ? 38.67 : 8.06, mt: i % 3 === 2 ? 5000 + i * 7 : 2110, et: 5000 + i * 7 + 1500, elv: 10, lat: home[0], lng: home[1], near_home: true, polylines: [enc(pts)] });
+        }
+        acts.push({ ...acts[2], id: 9e6 + 99, name: 'Far', near_home: false, lat: 41.4, lng: 2.17, dist_mi: 300, polylines: [] });
+        const out = {}; ALL_DATA = acts;
+        try {
+          for (const all of [false, true]) {
+            const rr = { ...made.r, all, first: acts[0], years: made.r.years }, b = await rvBetween(acts, acts, rr, '{}'), cards = []; b.hand = reviewDigits(acts, '0000');
+            rvBetweenCards((c) => cards.push(c), rr, b); const m = { r: rr, cards }, c = document.createElement('canvas');
+            for (const f of ['post', 'story']) { c.width = 270; c.height = 270 * RV_FMT[f] / 1080; for (const t of [0, 1.2, RV_DONE]) cards.forEach((_, i) => rvPaint(c, m, i, t, f)); }
+            out[all ? 'all' : 'year'] = cards.map((x) => [x.key, x.alt]);
+          }
+        } finally { ALL_DATA = was; }
+        return out;
+      });
+      for (const k of ['year', 'all']) {
+        assert(['balance', 'door', 'turn', 'land', 'still', 'tenth', 'twins', 'hand'].every((x) => r[k].some(([y]) => y === x)), `${k}: ${r[k].map(([x]) => x)}`);
+        assert(r[k].every(([, a]) => a && !/undefined|NaN|null/.test(a)), JSON.stringify(r[k]));
+      }
+      const say = Object.fromEntries(r.year);
+      // Home is their easternmost point, so north first and then west is anticlockwise.
+      assert(/^Mostly north-west\. 67% of 90 /.test(say.door) && /south of home/.test(say.balance) && /^Anticlockwise, mostly\. 60 of 90 loops went anticlockwise/.test(say.turn), JSON.stringify(say));
+      assert(/^The same run, to the second/.test(say.twins) && /with Sam \d+%/.test(say.still), JSON.stringify(say));
     });
 
     await check('on All time it is every year at once, with a picture for each', async () => {

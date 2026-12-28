@@ -21,6 +21,8 @@ const {
   streakUpTo, careerReview, reviewSpan, reviewBars, crc32, zipParts, mp4Parts, logFresh, logMatches, logChips, logDrop, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope, highPoint, osGrid, osNear, kmSquares, reviewSquares, reviewTrips, reviewRaces, reviewTemps, sunTimes, clockAhead,
   reviewDaylight, reviewEmoji, reviewRace, reviewMilestones, reviewPassed,
+  routeGist, reviewTurns, reviewDoor, reviewLand, landLine, reviewTwins, reviewTenths, reviewStill, reviewBalance, reviewGap,
+  reviewHalf, reviewDigits, turnedUp, routeKm,
 } = calc;
 
 const miles = () => setScope({ unit: 'mi' });
@@ -2195,6 +2197,90 @@ describe('the cards of a look back', () => {
     const e = q.list.map((s) => s[0] - q.busy.e); expect(Math.min(...e)).toBeGreaterThan(10); expect(Math.max(...e)).toBeLessThan(30);
     expect(reviewSquares(acts, { from: '2024-01-01', to: '2024-12-31' }, () => true)).toBeNull();
     expect(reviewSquares(acts, { from: '2026-01-01', to: '2026-12-31' }, () => false)).toBeNull();
+  });
+
+  // Between the lines: what the shape of a route says. Points are kilometres from home, east and north.
+  const H = [53.8, -2.6], path = (km) => enc(km.map(([x, y]) => [H[0] + y / 110.57, H[1] + x / (111.32 * Math.cos(H[0] * Math.PI / 180))]));
+  const goes = (id, date, type, km, o = {}) => act(id, date, type, 5, { ...home, polylines: [path(km)], ...o });
+  // From the top: east first is clockwise.
+  const ring = (r, cw, x = 0, y = 0, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const t = (cw ? 1 : -1) * i / n * 2 * Math.PI; return [x + r * Math.sin(t), y - r + r * Math.cos(t)]; });
+
+  it('knows a loop from there-and-back, and which way round it went', () => {
+    expect(routeGist(goes('l', '2026-01-01', 'Run', ring(1, true))).loop).toBe(true);
+    const out = routeGist(goes('o', '2026-01-01', 'Run', [...Array.from({ length: 11 }, (_, i) => [0, i / 5]), ...Array.from({ length: 10 }, (_, i) => [0.01, 2 - (i + 1) / 5])]));
+    expect(out.loop).toBe(false); expect(out.deg).toBeCloseTo(0, 0); expect(out.far).toBeCloseTo(2, 1);
+    const mix = days('2026-01-01', 20).map((d, i) => goes('m' + i, d, i < 12 ? 'Run' : 'Walk', ring(1, i % 4 !== 0)));
+    const t = reviewTurns(mix); expect([t.n, t.cw]).toEqual([20, 15]); expect(t.by).toEqual([{ g: 'Run', n: 12, cw: 9 }, { g: 'Walk', n: 8, cw: 6 }]);
+    expect(reviewTurns(mix.slice(0, 11))).toBeNull();
+    expect(reviewTurns(mix.map((a) => ({ ...a, type: 'VirtualRide' })))).toBeNull();      // Zwift's roads go whichever way Zwift's roads go
+  });
+
+  it('says which way out of the door, from home only', () => {
+    const line = (deg, km) => Array.from({ length: 12 }, (_, i) => [Math.sin(deg * Math.PI / 180) * km * i / 11, Math.cos(deg * Math.PI / 180) * km * i / 11]);
+    const acts = days('2026-01-01', 60).map((d, i) => goes('d' + i, d, 'Run', line(i < 40 ? 225 : i < 59 ? 88 : 2, 4), i === 5 ? { near_home: false } : {}));
+    const D = reviewDoor(acts); expect(D.n).toBe(59); expect([D.top, D.by[5], D.by[2], D.by[0]]).toEqual([5, 39, 19, 1]);
+    expect(reviewDoor(acts.slice(0, 39))).toBeNull();
+  });
+
+  it('counts land gone round once, however many loops go round it', () => {
+    const big = ring(5, true), acts = [0, 1, 2, 3, 4].map((i) => goes('r' + i, '2026-01-0' + (i + 1), 'Ride', i ? ring(2, i % 2 > 0) : big));
+    const L = reviewLand(acts); expect(L.km2).toBeGreaterThan(Math.PI * 25 * 0.96); expect(L.km2).toBeLessThan(Math.PI * 25 * 1.04);
+    expect(L.big.a.id).toBe('r0'); expect(L.loops.length).toBe(5);
+    // A second one somewhere else is new ground.
+    expect(reviewLand([...acts, goes('s', '2026-02-01', 'Ride', ring(5, false, 0, 30), {})]).km2).toBeGreaterThan(L.km2 * 1.9);
+    expect(reviewLand(acts.slice(0, 4))).toBeNull();
+    expect(landLine(400)).toBe('More than the whole of the Isle of Wight'); expect(landLine(5)).toBe('');
+  });
+
+  it('finds the same run twice in the same time, and not one the clock chose', () => {
+    const same = (id, date, mt, o = {}) => goes(id, date, 'Run', ring(1, true), { mt, ...o });
+    const a = [same('a', '2025-03-01', 2124), same('b', '2026-05-01', 2125), same('c', '2026-05-02', 2160), same('d', '2026-07-01', 2124)];
+    const w = reviewTwins(a.filter((x) => x.date > '2026'), a); expect([w.a.id, w.b.id, w.off]).toEqual(['a', 'd', 0]); expect(w.n).toBe(3);
+    // Stopped on the half hour both times is a watch being read.
+    expect(reviewTwins([same('e', '2026-01-01', 1800), same('f', '2026-06-01', 1801)], [same('e', '2026-01-01', 1800), same('f', '2026-06-01', 1801)])).toBeNull();
+    // The other way round is another run, and so is the day after a habit.
+    const x = same('g', '2026-01-01', 2124); expect(reviewTwins([x], [x, goes('h', '2026-06-01', 'Run', ring(1, false), { mt: 2124 })])).toBeNull();
+    expect(reviewTwins([x], [x, same('i', '2026-01-08', 2124)])).toBeNull();
+  });
+
+  it('sees runs stopping just past a whole mile only where they do', () => {
+    const run = (i, d) => act('t' + i, '2026-01-01', 'Run', d, { dist_km: d * 1.60934 });
+    const even = Array.from({ length: 100 }, (_, i) => run(i, 3 + i / 100)); expect(reviewTenths(even, 'mi')).toBeNull();
+    const past = Array.from({ length: 40 }, (_, i) => run('p' + i, 4 + (i % 9) / 100)), T = reviewTenths([...even, ...past], 'mi');
+    expect([T.n, T.past, T.short]).toEqual([140, 50, 10]); expect(reviewTenths(past, 'mi')).toBeNull();   // forty is too few
+  });
+
+  it('adds up standing still, and who it was with', () => {
+    const ride = (id, name, stop) => act(id, '2026-01-01', 'Ride', 30, { name, mt: 7200, et: 7200 + stop });
+    const acts = [...[1, 2, 3, 4, 5].map((i) => ride('a' + i, 'Morning Ride', 72)), ...[1, 2, 3, 4, 5].map((i) => ride('b' + i, 'Loop w/ Sam', i === 5 ? 36000 : 1800)), act('z', '2026-01-01', 'VirtualRide', 20, { mt: 3600, et: 36000 })];
+    const S = reviewStill(acts); expect(S.still).toBe(5 * 72 + 4 * 1800 + 36000); expect(S.alone.share).toBeCloseTo(0.0099, 3);
+    expect(S.rows).toEqual([{ name: 'Sam', share: 0.2, n: 5 }]);                         // the middle ride, so one long lunch does not decide it
+    expect(reviewStill(acts.slice(0, 5))).toBeNull();
+  });
+
+  it('balances the miles on the globe', () => {
+    const at = (lat, lng, mi, type = 'Ride') => act('x', '2026-01-01', type, mi, { lat, lng });
+    const B = reviewBalance([at(53.8, -2.6, 100), at(51.8, -2.6, 100)], H); expect(B.at[0]).toBeCloseTo(52.8, 2); expect(B.at[1]).toBeCloseTo(-2.6, 3); expect(B.way).toBe('south'); expect(B.mi).toBeCloseTo(69, 0);
+    expect(reviewBalance([at(53.8, -2.6, 100), at(-11.6, 166.9, 900, 'VirtualRide')], H).mi).toBeCloseTo(0, 5);
+    // The date line is not half the world away.
+    expect(Math.abs(reviewBalance([at(10, 179, 1), at(10, -179, 1)], H).at[1])).toBeCloseTo(180, 5);
+  });
+
+  it('measures the longest gap from the end of one outing to the start of the next', () => {
+    const a = act('a', '2026-01-01', 'Walk', 3, { time: '08:00', et: 7200 }), b = act('b', '2026-01-02', 'Walk', 3, { time: '18:00', et: 3600 }), c = act('c', '2026-01-02', 'Run', 3, { time: '20:00' });
+    expect(reviewGap([c, a, b])).toEqual({ h: 32, to: '2026-01-02' }); expect(reviewGap([a])).toBeNull();
+    expect(reviewHalf([act('a', '2026-01-01', 'Ride', 50), act('b', '2026-01-02', 'Run', 10), act('c', '2026-01-03', 'Run', 10), act('d', '2026-01-03', 'Run', 20)])).toEqual({ n: 1, of: 3 });
+  });
+
+  it('writes a year in routes only when every digit can be read', () => {
+    const turn = (P, deg) => { const t = deg * Math.PI / 180; return P.map(([x, y]) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]); };
+    const two = [...Array.from({ length: 20 }, (_, i) => { const t = (165 - i * 200 / 19) * Math.PI / 180; return [(0.31 + 0.29 * Math.cos(t)) * 6, (0.7 + 0.3 * Math.sin(t)) * 6]; }), [0.12, 0], [3.7, 0]];
+    const oval = Array.from({ length: 41 }, (_, i) => { const t = i / 40 * 2 * Math.PI; return [2 * Math.sin(t), 3 * Math.cos(t)]; }), seven = [[0, 6], [1, 6], [2, 6], [3.6, 6], [3, 4.6], [2.4, 3], [1.8, 1.8], [1.4, 0.8], [1.1, 0]];
+    const pool = [goes('two', '2025-01-01', 'Ride', turn(two, 70)), goes('oval', '2025-01-02', 'Run', turn(oval, 200)), goes('seven', '2025-01-03', 'Walk', turn(seven, 130))];
+    const D = reviewDigits(pool, '2027'); expect(D.map((e) => e.a.id)).toEqual(['two', 'oval', 'two', 'seven']);
+    // Turned back the right way up: taller than wide, and the foot of the 2 along the bottom.
+    const up = turnedUp(routeKm(D[0].a), D[0].t); expect(up[up.length - 1][1]).toBeLessThan(0.08); expect(up[0][1]).toBeGreaterThan(0.6);
+    expect(reviewDigits(pool, '2026')).toBeNull(); expect(reviewDigits([], '2026')).toBeNull();
   });
 
   it('does not believe a summit higher than the climbing', () => {

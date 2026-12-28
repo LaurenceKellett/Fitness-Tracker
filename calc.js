@@ -1750,6 +1750,189 @@ function reviewSquares(acts,span,here,side=40){
   const mid=i=>ties.reduce((s,t)=>s+t[i],0)/ties.length,me=mid(0),mn=mid(1),off=t=>Math.hypot(t[0]-me,t[1]-mn),pick=ties.reduce((b,t)=>off(t)<off(b)?t:b),busy={e:pick[0],north:pick[1],side,n:top};
   return{list,n:list.length,fresh:list.filter(q=>q[2]).length,before:[...seen].filter(k=>!now.has(k)).map(k=>[Math.floor(k/10000),k%10000]),by,busy,share:list.length/UK_KM2};
 }
+/* ── BETWEEN THE LINES ──
+ * What the shape of a route says that its distance does not: which way round it went, which way
+ * out of the door, what it went round and what it looks like. All of it is read once a route
+ * and only the answers are kept, because the points of every route ever are tens of megabytes. */
+const _gistOf=new WeakMap(),GIST_N=32;
+// `n` points evenly spaced along a line.
+function evenly(P,n){
+  // A square root rather than Math.hypot, which is ten times slower and is asked a million times.
+  const d=new Float64Array(P.length);for(let i=1;i<P.length;i++){const x=P[i][0]-P[i-1][0],y=P[i][1]-P[i-1][1];d[i]=d[i-1]+Math.sqrt(x*x+y*y);}
+  const out=[],len=d[d.length-1];let j=0;
+  for(let k=0;k<n;k++){const t=len*k/(n-1);while(j<d.length-2&&d[j+1]<t)j++;const f=(t-d[j])/(d[j+1]-d[j]||1);out.push([P[j][0]+(P[j+1][0]-P[j][0])*f,P[j][1]+(P[j+1][1]-P[j][1])*f]);}
+  return out;
+}
+// Kilometres east and north of where it began.
+function routeKm(a){
+  const P=(a.polylines||[]).flatMap(s=>decodePolylinePts(s));if(!P.length)return[];
+  const k=Math.cos(P[0][0]*Math.PI/180)*111.32;return P.map(([la,lo])=>[(lo-P[0][1])*k,(la-P[0][0])*110.57]);
+}
+function routeGist(a){
+  let o=_gistOf.get(a);if(o!==undefined)return o;
+  const P=routeKm(a);o=null;
+  if(P.length>8){
+    let len=0,area=0,far=P[0],best=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[i+1<P.length?i+1:0],r=p[0]*p[0]+p[1]*p[1];area+=p[0]*q[1]-q[0]*p[1];if(i+1<P.length){const x=q[0]-p[0],y=q[1]-p[1];len+=Math.sqrt(x*x+y*y);}if(r>best){best=r;far=p;}}
+    const gap=Math.hypot(...P[P.length-1]);area/=2;
+    // Round enough to have a direction: back near the start, and not there-and-back on one road.
+    if(len>.3)o={len,gap,area,far:Math.hypot(...far),deg:(Math.atan2(far[0],far[1])*180/Math.PI+360)%360,loop:gap<len*.1&&4*Math.PI*Math.abs(area)/len/len>.12,one:a.polylines.length===1,q:evenly(P,GIST_N)};
+  }
+  _gistOf.set(a,o);return o;
+}
+const outOfDoors=a=>typeGroup(a.type)!=='Virtual';
+/* Which way round the loops went. Twelve or more, or it is three walks and a coin. */
+function reviewTurns(acts){
+  const loops=[],by={};
+  acts.forEach(a=>{const g=outOfDoors(a)&&routeGist(a);if(!g||!g.loop)return;const cw=g.area<0,s=typeGroup(a.type),o=by[s]=by[s]||{g:s,n:0,cw:0};o.n++;if(cw)o.cw++;loops.push({a,cw});});
+  const cw=loops.filter(l=>l.cw).length;
+  return loops.length<12?null:{n:loops.length,cw,share:cw/loops.length,by:Object.values(by).filter(o=>o.n>=8).sort((p,q)=>q.n-p.n),loops};
+}
+/* Which way out of the door: the bearing of the furthest point of everything that began at
+ * home. Eight ways, the favourite and the one hardly ever gone. */
+const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+const compassOf=deg=>Math.round(deg/45)%8;
+function reviewDoor(acts){
+  const list=[],by=new Array(8).fill(0);
+  acts.forEach(a=>{if(!a.near_home||!outOfDoors(a))return;const g=routeGist(a);if(!g||g.far<.3)return;by[compassOf(g.deg)]++;list.push({a,g:typeGroup(a.type),km:g.far,deg:g.deg});});
+  if(list.length<40)return null;
+  const top=by.indexOf(Math.max(...by)),low=by.indexOf(Math.min(...by));
+  return{list,by,n:list.length,top,low};
+}
+/* The land gone all the way round. The world is cut into squares half a kilometre a side and one
+ * counts when its middle is inside a loop, so ground circled twice is counted once. */
+const LAND=[[120,'Jersey'],[384,'the Isle of Wight'],[572,'the Isle of Man'],[715,'Anglesey'],[1276,'Greater Manchester'],[1438,'the Peak District'],[1572,'London'],[2179,'the Yorkshire Dales'],[2362,'the Lake District'],[2586,'Luxembourg'],[3562,'Cornwall'],[5384,'Norfolk'],[9251,'Cyprus'],[14135,'Northern Ireland'],[20779,'Wales']];
+const landLine=km2=>{const l=LAND.filter(x=>x[0]<=km2).pop();return l?`More than the whole of ${l[1]}`:'';};
+function reviewLand(acts){
+  const all=new Set(),loops=[];let big=null;
+  acts.forEach(a=>{
+    const g=outOfDoors(a)&&routeGist(a);if(!g||g.gap>Math.min(2,g.len*.15)||Math.abs(g.area)<.5)return;
+    const P=a.polylines.flatMap(s=>decodePolylinePts(s)).map(([la,lo])=>[lo,la*221.14]),lo=Math.min(...P.map(p=>p[1])),hi=Math.max(...P.map(p=>p[1]));let n=0;
+    for(let r=Math.ceil(lo-.5);r+.5<hi;r++){
+      const y=r+.5,k=Math.cos(y/221.14*Math.PI/180)*222.64,X=[];
+      for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];if((p[1]>y)!==(q[1]>y))X.push((p[0]+(y-p[1])*(q[0]-p[0])/(q[1]-p[1]))*k);}
+      X.sort((p,q)=>p-q);for(let i=0;i+1<X.length;i+=2)for(let e=Math.ceil(X[i]-.5);e+.5<X[i+1];e++){all.add(r*200000+e+100000);n++;}
+    }
+    if(n){loops.push(a);if(!big||n/4>big.km2)big={a,km2:n/4};}
+  });
+  return all.size<200||loops.length<5?null:{km2:all.size/4,loops,big};
+}
+/* Déjà vu: the same way round on two different days, in the same time to within three seconds.
+ * The same place to start and the same thirty-two points along the way, 120 m out on average
+ * and never 250, since one watch reads a little longer than another. The closest pair wins, then the one with the longest between
+ * them. */
+function reviewTwins(mine,all){
+  const now=new Set(mine),by={},pairs=[];
+  all.forEach(a=>{if(!outOfDoors(a)||!(a.dist_mi>=2)||!a.mt||!a.lat)return;const s=typeGroup(a.type);
+    // Stopped on the half hour is a watch being read, not a coincidence.
+    if(Math.min(a.mt%300,300-a.mt%300)<=3)return;(by[s]=by[s]||[]).push(a);});
+  Object.values(by).forEach(L=>{L.sort((p,q)=>p.mt-q.mt);
+    for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length&&L[j].mt-L[i].mt<=3;j++){
+      const p=L[i],q=L[j];if(p.date===q.date||!now.has(p)&&!now.has(q)||Math.abs(p.dist_mi-q.dist_mi)>p.dist_mi*.02||haversineMi([p.lat,p.lng],[q.lat,q.lng])>.15)continue;
+      const x=routeGist(p),y=routeGist(q);if(!x||!y||!x.one||!y.one)continue;
+      const off=x.q.map((v,k)=>Math.hypot(v[0]-y.q[k][0],v[1]-y.q[k][1]));if(Math.max(...off)>.25||off.reduce((s,v)=>s+v,0)/off.length>.12)continue;
+      const[a,b]=p.date<q.date?[p,q]:[q,p];pairs.push({a,b,off:q.mt-p.mt,days:gapDays(a.date,b.date)});
+    }});
+  // A fortnight apart at least, or it is only a habit.
+  const far=pairs.filter(t=>t.days>=14).sort((p,q)=>p.off-q.off||q.days-p.days);
+  return far.length?{...far[0],n:far.length}:null;
+}
+/* Where runs stop. By chance as many would end just past a whole mile as just short of one, and
+ * nobody has ever stopped at 4.98. In the units of the page, since that is what the watch shows. */
+function reviewTenths(acts,u){
+  const at=new Array(100).fill(0);let n=0;
+  acts.forEach(a=>{const d=u==='km'?a.dist_km:a.dist_mi;if(typeGroup(a.type)!=='Run'||!(d>=2))return;at[Math.round(d*100)%100]++;n++;});
+  const sum=(f,t)=>at.slice(f,t).reduce((s,v)=>s+v,0),past=sum(0,10),short=sum(90,100);
+  return n<60||past<short*1.6||past<n*.13?null:{n,at,past,short};
+}
+/* Standing still with the watch running: the time from start to finish less the time moving.
+ * And how much of a ride that was, alone and with each person, by the ride in the middle. */
+function reviewStill(acts){
+  const by={},who={};let still=0,out=0;
+  acts.forEach(a=>{if(!outOfDoors(a)||!(a.et>=a.mt)||!a.mt)return;const s=typeGroup(a.type),o=by[s]=by[s]||{g:s,still:0,move:0,each:[]},t=a.et-a.mt;o.still+=t;o.move+=a.mt;o.each.push(t);still+=t;out+=a.et;
+    if(s==='Ride'&&a.dist_mi>=20){const w=extractPartners(a.name);(w.length?w:['']).forEach(p=>(who[p]=who[p]||[]).push(t/a.et));}});
+  const mid=v=>v.slice().sort((p,q)=>p-q)[Math.floor(v.length/2)];
+  const rows=Object.entries(who).filter(([,v])=>v.length>=5).map(([name,v])=>({name,share:mid(v),n:v.length}));
+  return still<10*3600?null:{still,share:still/out,by:Object.values(by).map(o=>({...o,mid:mid(o.each),each:undefined})).sort((p,q)=>q.still-p.still),alone:rows.find(r=>!r.name)||null,rows:rows.filter(r=>r.name).sort((p,q)=>q.n-p.n)};
+}
+/* Where it all balances: the middle of the outdoor miles on the globe, each outing pulling from
+ * where it began by as far as it went. One trip a long way off moves it a hundred miles. */
+function reviewBalance(acts,home){
+  let x=0,y=0,z=0,mi=0;const k=Math.PI/180;
+  acts.forEach(a=>{if(!a.lat||!a.lng||!a.dist_mi||!outOfDoors(a))return;const f=a.lat*k,l=a.lng*k,m=a.dist_mi;x+=m*Math.cos(f)*Math.cos(l);y+=m*Math.cos(f)*Math.sin(l);z+=m*Math.sin(f);mi+=m;});
+  if(!mi||!home)return null;
+  const at=[Math.atan2(z,Math.hypot(x,y))/k,Math.atan2(y,x)/k];
+  return{at,mi:haversineMi(home,at),way:COMPASS[compassOf((bearingDeg(home,at)+360)%360)]};
+}
+// The longest between the end of one outing and the start of the next, in hours.
+function reviewGap(acts){
+  let end=0,got=null;
+  acts.filter(a=>/^\d\d:\d\d/.test(a.time||'')).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(a=>{const s=Date.parse(a.date+'T'+a.time.slice(0,5)+':00Z')/36e5;if(end&&s-end>(got?got.h:0))got={h:s-end,to:a.date};end=Math.max(end,s+(a.et||a.mt||0)/3600);});
+  return got;
+}
+// The fewest days that hold half the miles.
+function reviewHalf(acts){
+  const d={};acts.forEach(a=>{d[a.date]=(d[a.date]||0)+(a.dist_mi||0);});
+  const v=Object.values(d).sort((a,b)=>b-a),all=v.reduce((s,x)=>s+x,0);let s=0,n=0;while(n<v.length&&s<all/2)s+=v[n++];
+  return{n,of:v.length};
+}
+/* Routes that look like digits. Each is turned through a full circle and sized to stand as tall
+ * as the digit, never bent or stretched, and scored on three things: how far it strays from the
+ * stroke, how much of the stroke it misses, and whether the pen would have gone the same way.
+ * It must also look less like the other nine, or a hooked line passes for a 2, a 7 and a 1.
+ * All of the digits have to be legible or there are none: three and a squiggle is not a year. */
+const DIGITS=(()=>{
+  const arc=(x,y,rx,ry,a,b,n)=>Array.from({length:n+1},(_,i)=>{const t=(a+(b-a)*i/n)*Math.PI/180;return[x+rx*Math.cos(t),y+ry*Math.sin(t)];});
+  return{0:arc(.34,.5,.34,.5,90,450,40),1:[[.05,0],[.05,1]],2:[...arc(.31,.7,.29,.3,165,-35,20),[.02,0],[.62,0]],3:[...arc(.3,.75,.27,.25,150,-80,16),...arc(.3,.26,.31,.26,80,-150,18)],4:[[.5,0],[.5,1],[0,.3],[.66,.3]],
+    5:[[.56,1],[.1,1],[.06,.56],...arc(.3,.32,.31,.32,130,-145,20)],6:[[.46,1],[.16,.66],...arc(.31,.31,.31,.31,155,515,36)],7:[[0,1],[.6,1],[.18,0]],8:[...arc(.31,.76,.24,.24,-90,270,30),...arc(.31,.26,.31,.26,90,450,30)],9:[...arc(.31,.69,.31,.31,-25,335,36),[.46,0]]};
+})(),DG_N=48,DG_B=56;let _digitMap=null;
+const unitLine=P=>{const n=P.length,x=P.reduce((s,p)=>s+p[0],0)/n,y=P.reduce((s,p)=>s+p[1],0)/n,r=Math.sqrt(P.reduce((s,p)=>s+(p[0]-x)**2+(p[1]-y)**2,0))||1;return P.map(p=>[(p[0]-x)/r,(p[1]-y)/r]);};
+// How alike two lines are whatever way up they are, gone along in the same order: 1 is the same.
+// And the turn that lays the first on the second.
+const penLike=(A,B)=>{let re=0,im=0;for(let i=0;i<A.length;i++){const p=A[i],q=B[i];re+=p[0]*q[0]+p[1]*q[1];im+=p[0]*q[1]-p[1]*q[0];}return{r:Math.sqrt(re*re+im*im),t:Math.atan2(im,re)};};
+const penBest=(u,m)=>{const a=penLike(u,m.pen),b=penLike(u,m.back);return a.r>b.r?a:b;};
+// From anywhere near a digit: how far to its stroke, and which part of the stroke that is.
+function digitMaps(){
+  if(_digitMap)return _digitMap;_digitMap={};
+  Object.entries(DIGITS).forEach(([d,P])=>{const S=evenly(P,DG_N),w=Math.max(...S.map(p=>p[0])),far=new Float32Array(DG_B*DG_B),bit=new Uint8Array(DG_B*DG_B);
+    for(let i=0;i<DG_B;i++)for(let j=0;j<DG_B;j++){let m=9,k=0;S.forEach((p,q)=>{const e=Math.hypot(p[0]-w/2-((i+.5)/DG_B*2-1),p[1]-((j+.5)/DG_B*2-.5));if(e<m){m=e;k=q;}});far[i*DG_B+j]=m;bit[i*DG_B+j]=k;}
+    const pen=unitLine(evenly(P,GIST_N));_digitMap[d]={far,bit,w,pen,back:pen.slice().reverse()};});
+  return _digitMap;
+}
+// Turned by `t`, one unit tall, standing on 0 and centred on 0.
+function turnedUp(Q,t){
+  const C=Math.cos(t),S=Math.sin(t),n=Q.length,R=new Array(n);let a=9e9,b=-9e9,e=9e9,f=-9e9;
+  for(let i=0;i<n;i++){const x=Q[i][0],y=Q[i][1],u=x*C-y*S,v=x*S+y*C;if(u<a)a=u;if(u>b)b=u;if(v<e)e=v;if(v>f)f=v;R[i]=[u,v];}
+  const k=1/(f-e||1),m=(a+b)/2;for(let i=0;i<n;i++){R[i][0]=(R[i][0]-m)*k;R[i][1]=(R[i][1]-e)*k;}
+  R.w=(b-a)*k;return R;
+}
+const _digitHit=new Uint8Array(DG_N);
+function digitCost(R,M){
+  if(R.w>M.w+.45||R.w<M.w*.55)return 9;let s=0,m=0,miss=0;_digitHit.fill(0);
+  for(let n=0;n<R.length;n++){const p=R[n],i=Math.floor((p[0]+1)/2*DG_B),j=Math.floor((p[1]+.5)/2*DG_B);if(i<0||j<0||i>=DG_B||j>=DG_B)return 9;const q=i*DG_B+j,v=M.far[q],k=M.bit[q];s+=v;if(v>m)m=v;if(v<.13)for(let z=Math.max(0,k-1);z<=k+1&&z<DG_N;z++)_digitHit[z]=1;}
+  for(let z=0;z<DG_N;z++)miss+=1-_digitHit[z];return s/R.length+m*.25+miss/DG_N*.35;
+}
+function reviewDigits(acts,want,from){
+  const M=digitMaps(),set=[...new Set(want)],top={};set.forEach(d=>{top[d]=[];});
+  acts.forEach(a=>{const g=routeGist(a);if(!g||!g.one||g.len<.8)return;const best={};
+    // The way the pen went does not depend on which way up it is, so it is asked first: it rules out
+    // nearly everything, since nothing under .6 could rank as legible, and says which way up to try.
+    const u=g.u||(g.u=unitLine(g.q)),go=(d,t)=>{const s=digitCost(turnedUp(g.q,t),M[d]);if(s<.32&&(!best[d]||s<best[d].s))best[d]={s,t,a,g};};
+    for(const d of set){
+      if(d==='0'){if(g.gap<g.len*.1)for(let k=0;k<7;k++)go(d,k*Math.PI/7);continue;}
+      const like=penBest(u,M[d]);if(like.r>.6)for(let z=-3;z<=3;z++)go(d,like.t+z*.15);
+    }
+    for(const d in best)top[d].push(best[d]);});
+  const rank={},used={};set.forEach(d=>{rank[d]=top[d].sort((x,y)=>x.s-y.s).slice(0,90).map(e=>{
+    const Q=evenly(routeKm(e.a),120);let b=null;for(let z=-5;z<=5;z++){const t=e.t+z*.05,R=turnedUp(Q,t),s=digitCost(R,M[d]);if(!b||s<b.s)b={s,t,R};}
+    if(b.s>=.24)return{ok:false};
+    const other=Math.min(.5,...Object.keys(M).filter(x=>x!==d).map(x=>digitCost(b.R,M[x]))),pen=d==='0'?1-Math.min(1,e.g.gap/e.g.len*4):penBest(e.g.u,M[d]).r;
+    return{d,a:e.a,t:b.t,s:b.s,other,ok:other>b.s*1.1,rank:b.s-.5*other+(1-pen)*.8};}).filter(e=>e.ok).sort((x,y)=>x.rank-y.rank);});
+  // The same digit twice is the same route twice: the second best is often not a digit at all.
+  const taken=new Set(),out=[...want].map(d=>{if(!used[d]){const l=rank[d].filter(x=>!taken.has(x.a)),top=l[0]||null;
+    // One from the year itself, if there is one as plain as the best there has been.
+    used[d]=from&&top&&l.find(x=>x.a.date>=from&&x.rank<=top.rank+.02&&x.other>=x.s*2)||top;if(used[d])taken.add(used[d].a);}return used[d];});
+  return out.every(e=>e&&e.rank<=.125&&e.other>=e.s*1.25)?out:null;
+}
 /* Race days. Strava has a tick for a race and half of them were never ticked, so a race sort
  * of name counts too, unless Data check was told it is not one. A triathlon is saved a leg at a
  * time, and is one race: from the start of the first leg to the end of the last, so with the
@@ -1813,12 +1996,12 @@ function reviewDaylight(mine,all,span){
   const at=reviewHome(all),timed=mine.filter(a=>/^\d\d:\d\d/.test(a.time||''));if(!at||timed.length<20)return null;
   const tz=at[0]>49.8&&at[0]<61&&at[1]>-8.3&&at[1]<1.8?'Europe/London':undefined,sun=[];
   for(let i=0;i<span.len;i++){const d=dayOn(span.from,i),o=clockAhead(d,tz);sun.push(sunTimes(d,...at).map(m=>m+o));}
-  let n=0,began=0,dark=0;
+  let n=0,began=0,dark=0;const up=new Set(),down=new Set();
   const bars=timed.map(a=>{
     const i=gapDays(span.from,a.date),t=+a.time.slice(0,2)*60+ +a.time.slice(3,5),e=t+Math.max(1,(a.mt||0)/60),g=typeGroup(a.type),[r,s]=sun[i]||[0,1440];
-    if(g!=='Virtual'&&(a.near_home||a.lat&&a.lng&&haversineMi(at,[a.lat,a.lng])<AWAY_MI)){n++;if(t<r||t>s)began++;dark+=e-t-Math.max(0,Math.min(e,s)-Math.max(t,r));}
+    if(g!=='Virtual'&&(a.near_home||a.lat&&a.lng&&haversineMi(at,[a.lat,a.lng])<AWAY_MI)){n++;if(t<r||t>s)began++;const end=t+Math.max(a.et||0,a.mt||0)/60;if(t<=r&&end>=r)up.add(a.date);if(t<=s&&end>=s)down.add(a.date);dark+=e-t-Math.max(0,Math.min(e,s)-Math.max(t,r));}
     return{i,t,e:Math.min(1440,e),g};});
-  return{sun,bars,n,began,dark:Math.round(dark)};
+  return{sun,bars,n,began,dark:Math.round(dark),rises:up.size,sets:down.size};
 }
 /* The emoji in the titles, most used first: a year in the words its owner chose. Counted once
  * an outing, and as whole characters, so a groom is not also a man and a skin tone. */
@@ -2658,7 +2841,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
-    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewBalance,reviewGap,reviewHalf,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,

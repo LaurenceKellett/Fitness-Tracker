@@ -1674,7 +1674,8 @@ different moments, so they cannot disagree.
   a place without one yet goes by its date. Zwift's coordinates are left out.
 - **Day and night** (`reviewDaylight`) draws each outing against sunrise and sunset at home,
   worked out from the date (`sunTimes`) with Britain's clocks, whatever the phone's are set to.
-  Only outings near home count as begun in the dark, and Zwift never does.
+  Only outings near home count as begun in the dark, and Zwift never does. A sunrise is seen by
+  being out when it happens, one a day.
 - **Small hours belong to the night before**, so a 1 am finish is neither early nor late.
 - **Temperature comes from rides alone** (`reviewTemps`), five miles or more. A watch reads the
   wrist it is on: walks come out at 25° in January. A bike computer sits in the wind.
@@ -1704,6 +1705,39 @@ different moments, so they cannot disagree.
 - **Garmin's card is not a picture.** It needs the admin key, has no save button, `rvBlob`
   refuses it whatever asks, and it is left out of every zip. The effort card uses Strava's own
   heart rates only, never one filled in from Garmin.
+
+**Between the lines** (`rvBetweenCards`) is the second part of the page, with its own *Play from
+here*: what the routes say by accident. The page is in two parts because Instagram takes twenty
+pictures in a post and a year now has more. `RV_BETWEEN` is the list and the order, and the finale
+always comes last. Everything is read from the outline of a route once (`routeGist`: its length, area, furthest
+point and thirty-two points along the way) and Zwift is left out of all of it, since its roads are not a choice.
+Each has a floor below which there is no card.
+
+- **Where it balances** (`reviewBalance`): the middle of the outdoor miles on the globe, each
+  outing pulling from where it began by as far as it went. One trip can move it into the sea.
+  The outlines of Ireland and the near Continent (`RV_NEAR`) are rough, and only there to be beside.
+  No card within 15 miles of home, or off the map.
+- **Out of the door** (`reviewDoor`): the bearing of the furthest point of everything begun at
+  home, forty or more. The one in a hundred that goes much further runs off the rim.
+- **Which way round** (`reviewTurns`): back within a tenth of its length of the start, and round enough not to
+  be there-and-back. The sign of the area says clockwise or not.
+- **Land circled** (`reviewLand`): half-kilometre squares whose middle is inside a loop, each
+  counted once, against the size of somewhere (`LAND`).
+- **Going nowhere** (`reviewStill`): start to finish less moving time, and the middle ride's share
+  of it alone and with each person, so that one long lunch does not decide it. With it, the
+  distance over every hour there was.
+- **Where runs stop** (`reviewTenths`): just past a whole mile against just short of one, in the units of
+  the page. Only when there are 1.6 times as many, or it is chance.
+- **Déjà vu** (`reviewTwins`): the same way round a fortnight or more apart, within three seconds.
+  Anything stopped on a multiple of five minutes is left out: that is a watch being read.
+- **Signed** (`reviewDigits`): the year written in routes, turned but never bent, stretched or
+  flipped, out of everything up to then. Every digit has to be legible and to look less like the other nine, or
+  there is no card, so some years have none. A digit that comes twice is the same route twice.
+
+*Not built, on purpose*: the hour you are likeliest to be out. It is a good statistic and it tells
+whoever sees the picture when the house is empty. *Where it balances* marks home to the nearest
+ten kilometres and no closer. *Land circled* has no map under it, but the loops do all meet at home, so somebody
+who knew the roads could place it: the same thought as the close-up below.
 
 **The UK, square by square** (`rvSquaresCard`) fills in each one kilometre square of the Ordnance
 Survey's grid that a route went through, so a square here is a square on a paper map.
