@@ -23,7 +23,7 @@ const {
   reviewDaylight, reviewEmoji, reviewRace, reviewMilestones, reviewPassed,
   routeGist, reviewTurns, reviewDoor, reviewLand, landLine, reviewTwins, reviewTenths, reviewStill, reviewGap,
   reviewHalf, reviewDigits, turnedUp, routeKm,
-  unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus, reviewInADay, reviewChristmas, reviewSpot,
+  unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus, reviewInADay, reviewSpot,
 } = calc;
 
 const miles = () => setScope({ unit: 'mi' });
@@ -2462,15 +2462,6 @@ describe('the later cards of a look back', () => {
     const D = reviewInADay([{ g: 'Run', sec: 36000 }, { g: 'Walk', sec: 72000 }, { g: 'Swim', sec: 0 }], 10);
     expect(D.rows).toEqual([{ g: 'Walk', min: 120 }, { g: 'Run', min: 60 }]); expect(D.min).toBe(180);
     expect(reviewInADay([], 10)).toEqual({ rows: [], min: 0 });
-  });
-
-  it('counts Christmas Days back from the last one there has been', () => {
-    const x = (y, type) => act(type + y, y + '-12-25', type, 4), all = [x(2019, 'Ride'), x(2021, 'Ride'), x(2022, 'Run'), x(2023, 'Run'), x(2023, 'Walk'), x(2024, 'Run'), act('eve', '2025-12-24', 'Run', 4)];
-    const X = reviewChristmas(all, '2025-12-24'); expect([X.last, X.date, X.any, X.n]).toEqual([2024, '2024-12-25', 4, 5]); expect(X.sport).toEqual({ g: 'Run', n: 3, since: 2022 });
-    expect(X.rows.map((o) => [o.y, o.acts.length])).toEqual([[2019, 1], [2020, 0], [2021, 1], [2022, 1], [2023, 2], [2024, 1]]);
-    // On the day itself this year's counts, and nothing done breaks the run.
-    expect(reviewChristmas(all, '2025-12-25').any).toBe(0); expect(reviewChristmas([x(2025, 'Run'), ...all], '2025-12-25').sport.n).toBe(4);
-    expect(reviewChristmas([act('a', '2026-05-01', 'Run', 3)], '2026-12-30')).toBe(null);
   });
 
   it('finds the spot most outings went past, away from the doorstep, once an outing', () => {

@@ -257,10 +257,10 @@ function rvCards(r,env){
       q.at.forEach(([d,v,i])=>{const k=p.at(.5+i*1.5/r.len,.4),x=RV_P+lx+d*cw;
         p.rect(x,y,cw-gx,ch-gy,'#e4e4e6',i<r.through?1:.45);if(v.g&&k>0)p.rect(x,y+(ch-gy)*(1-k),cw-gx,(ch-gy)*k,RV_SPORT[v.g]);});});
     let x=RV_P;const row=1160;r.sports.slice(0,6).forEach(s=>{p.rect(x,row-20,22,22,RV_SPORT[s.g]);x+=32+p.text(s.g,x+32,row,{size:28,w:500})+26;});
-    if(run)p.text(r.activeDays===r.through&&env.xmas?env.xmas:r.activeDays===r.through?`Every day of ${name}${r.partial?' so far':''}`:`${r.activeDays} active days out of ${r.through}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
+    if(run)p.text(r.activeDays===r.through?`Every day of ${name}${r.partial?' so far':''}`:`${r.activeDays} active days out of ${r.through}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
     else if(st&&st.len>2)p.text(`Longest streak: ${st.len} days, ${rvDay(st.from)} to ${rvDay(st.to)}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
     // The longest wait, where it says something: a week off is only a week off.
-    const G=env.gap,Q=env.half,more=!run&&env.xmas?env.xmas:G&&G.h<72&&r.len>=90?`Never more than ${Math.ceil(G.h)} hours between one outing and the next`:Q&&Q.of>=40&&Q.n<Q.of*.35&&r.mi>=100?`Half of the ${rvDistUnit()==='km'?'distance':'miles'} came on ${Q.n} of those days`:'';
+    const G=env.gap,Q=env.half,more=G&&G.h<72&&r.len>=90?`Never more than ${Math.ceil(G.h)} hours between one outing and the next`:Q&&Q.of>=40&&Q.n<Q.of*.35&&r.mi>=100?`Half of the ${rvDistUnit()==='km'?'distance':'miles'} came on ${Q.n} of those days`:'';
     if(more)p.text(more,RV_P,1300,{size:30,a:.75,max:RV_CW,k:p.at(2.1)});
   }});}
 
@@ -785,7 +785,7 @@ function rvUnnamed(r){
  * Not how far or how long, but what the routes say without meaning to. The figures are in
  * calc.js under the same heading; each gives nothing back when there is too little to go on,
  * and then there is no card. These sit in a part of their own after the numbers. */
-const RV_BETWEEN=new Set(['door','turn','land','daylight','temps','still','tenth','twins','emoji','xmas','like','hand']);
+const RV_BETWEEN=new Set(['door','turn','land','daylight','temps','still','tenth','twins','emoji','like','hand']);
 const RV_ORDER=[...RV_BETWEEN];
 // The numbers as they were added, then these in the order above, and the finale last.
 const rvOrder=cards=>{const mid=cards.filter(c=>RV_BETWEEN.has(c.key)).sort((a,b)=>RV_ORDER.indexOf(a.key)-RV_ORDER.indexOf(b.key)),end=cards.filter(c=>c.key==='finale');return[...cards.filter(c=>!RV_BETWEEN.has(c.key)&&c.key!=='finale'),...mid,...end];};
@@ -879,28 +879,11 @@ function rvLikeCard(add,r,list){
     p.text(`The two overlap by ${Math.round(T.share*100)}%. North is up, and nothing is stretched`,RV_P,foot+6,{size:28,a:.85,max:RV_CW,k:p.at(2.4)});
   }});
 }
-// Three Christmases running is a habit. Two is two. A streak of days that is already on the
-// card (`known`) has said that there was something on each of them.
-const rvXmasLine=(x,known)=>x.sport.n>=3?`A ${RV_ROUTES[x.sport.g][0]} every Christmas Day since ${x.sport.since}`:x.any>=3&&!known?`Out every Christmas Day since ${x.last-x.any+1}`:'';
-function rvXmasCard(add,r,x){
-  const rows=x.rows.slice(-12),out=rows.filter(o=>o.acts.length),off=rows.filter(o=>!o.acts.length),drawn=o=>o.acts.filter(a=>rvShape(a,1.25).length).sort((a,b)=>(b.mt||0)-(a.mt||0))[0];
-  if(out.length<4||out.filter(drawn).length<3)return;
-  const head=rvXmasLine(x)||`Out on ${out.length} Christmas Days`,cols=3,nr=Math.ceil(rows.length/cols),w=RV_CW/cols,y0=372,h=Math.min(300,(1236-y0)/nr);
-  const what=o=>{const g=[...new Set(o.acts.slice().sort((a,b)=>(b.mt||0)-(a.mt||0)).map(rvWord))];return g.length>1?rvWay(g.slice(0,2).join(' and ')):`${rvWay(g[0])}, ${rvShort(o.acts.reduce((s,a)=>s+(a.dist_mi||0),0))} ${rvDistUnit()}`;};
-  add({key:'xmas',kicker:'Christmas Day',bg:RV_SPORT.Run,ink:RV_PAPER,alt:`${head}. ${rows.map(o=>`${o.y}: ${o.acts.length?what(o).toLowerCase():'nothing'}`).join('. ')}.`,draw(p){
-    p.lines(head,RV_P,206,{size:66,w:700,max:RV_CW,lines:2,lh:76,k:p.at(.1)});
-    rows.forEach((o,i)=>{const cx=RV_P+(i%cols+.5)*w,y=y0+Math.floor(i/cols)*h,k=p.at(.5+i*.12,.6),a=o.acts.length?drawn(o):null,rh=h-124,rw=Math.min(rh*1.25,w-50);
-      if(a)p.route(rvShape(a,1.25),cx-rw/2,y+(rh-rw/1.25)/2,rw,rw/1.25,p.at(.6+i*.14,1.2),{w:6});
-      p.text(String(o.y),cx,y+rh+42,{size:34,w:700,align:'center',k});p.text(o.acts.length?what(o):'Nothing',cx,y+rh+78,{size:26,a:.9,align:'center',max:w-16,k});});
-    p.text(off.length===1?`${off[0].y} was the day off`:off.length?`${out.length} of the last ${rows.length}`:'Not one missed',RV_P,1290,{size:34,w:600,max:RV_CW,k:p.at(2.2)});
-  }});
-}
 async function rvBetween(acts,mine,r){
   const breath=()=>new Promise(ok=>setTimeout(ok,0));
   for(let i=0;i<mine.length;i+=400){mine.slice(i,i+400).forEach(routeGist);await breath();}
   const b={turn:reviewTurns(mine),door:reviewDoor(mine),land:reviewLand(mine),still:reviewStill(mine),tenth:reviewTenths(mine,unit),twins:reviewTwins(mine,acts),hand:null};await breath();
   b.like=reviewLookalikes(mine,rvLands(),r.all?7:4);await breath();
-  if(r.all)b.xmas=reviewChristmas(mine,todayISO());
   if(r.loop)r.spot=reviewSpot(mine,reviewHome(acts));
   if(r.all){const ys={};mine.forEach(a=>{(ys[a.date.slice(0,4)]=ys[a.date.slice(0,4)]||[]).push(a);});
     b.years=Object.entries(ys).map(([y,l])=>({y,turn:reviewTurns(l)}));}
@@ -913,7 +896,7 @@ async function rvBetween(acts,mine,r){
 function rvBetweenCards(add,r,b){
   if(!b)return;
   if(b.door)rvDoorCard(add,r,b.door);if(b.turn)rvTurnCard(add,r,b);if(b.land)rvLandCard(add,r,b.land);
-  if(b.still)rvStillCard(add,r,b.still);if(b.tenth)rvTenthCard(add,r,b.tenth);if(b.twins)rvTwinsCard(add,r,b.twins);if(b.xmas)rvXmasCard(add,r,b.xmas);if(b.like)rvLikeCard(add,r,b.like);if(b.hand)rvHandCard(add,r,b.hand);
+  if(b.still)rvStillCard(add,r,b.still);if(b.tenth)rvTenthCard(add,r,b.tenth);if(b.twins)rvTwinsCard(add,r,b.twins);if(b.like)rvLikeCard(add,r,b.like);if(b.hand)rvHandCard(add,r,b.hand);
 }
 const rvWay=s=>s[0].toUpperCase()+s.slice(1);
 function rvKey(p,gs,y,cols){let x=RV_P;gs.forEach(g=>{p.rect(x,y-20,22,22,cols[g]);x+=32+p.text(g,x+32,y,{size:28,w:500})+26;});}
@@ -1212,10 +1195,9 @@ async function rvPrepare(year,type){
   r.lines=mine.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
   r.pile=await rvPiled(r.lines);
   const [photo]=await Promise.all([rvPhoto(r.gear[0]&&r.gear[0].name),rvFonts()]);
-  const yule=reviewChristmas(acts,r.to);
   r.longSec=Math.max(...mine.map(a=>a.mt||0));
   r.five=mine.reduce((b,a)=>a.pr_5km>0&&a.pr_5km<b?a.pr_5km:b,Infinity);
-  const made={r,cards:rvCards(r,{versus:!r.roll&&(type==='All'||type==='Run')?reviewVersus(acts,r.year):null,xmas:yule&&yule.date>=r.from&&yule.date<=r.to?rvXmasLine(yule,r.run&&daysBetween(r.run.from,yule.date)>730):'',gap:reviewGap(mine),half:reviewHalf(mine),between:await rvBetween(acts,mine,r),squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
+  const made={r,cards:rvCards(r,{versus:!r.roll&&(type==='All'||type==='Run')?reviewVersus(acts,r.year):null,gap:reviewGap(mine),half:reviewHalf(mine),between:await rvBetween(acts,mine,r),squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
   if(_rvHeld.size>6)_rvHeld.clear();
   _rvHeld.set(key,made);return made;
 }

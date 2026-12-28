@@ -1675,9 +1675,6 @@ different moments, so they cannot disagree.
   pace. Both tracks show the same share of their race, so dots level with each other are equally far behind.
   A year without both has one race instead: whichever distance it does best over, the half
   and the marathon only if it won them. Three years at least, and not for a rolling stretch, which overlaps the years.
-- **Christmas Day** (`reviewChristmas`) is a line on the Days card in a year and a card of its own on All time,
-  from four of them. Three running with the same sport is said first; being out at all is only said
-  when a streak of days on the same card has not already said it.
 - **Distance** is this year's line run against every other year's (`reviewRace`), stopped at
   today, with the last round number of lifetime miles to go by (`reviewPassed`).
 - **The UK, square by square** is below.
@@ -1757,7 +1754,7 @@ the years as tree rings: both were mocked up and turned down. *Land circled* has
 who knew the roads could place it: the same thought as the close-up below.
 
 *Taken out*: the average position of all the miles, on a map. It needed explaining, and it was a place
-nobody had been. A card here has to make sense at a glance.
+nobody had been. A card here has to make sense at a glance. Also what was done each Christmas Day.
 
 **The UK, square by square** (`rvSquaresCard`) fills in each one kilometre square of the Ordnance
 Survey's grid that a route went through, so a square here is a square on a paper map.

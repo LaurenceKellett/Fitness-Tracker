@@ -811,17 +811,16 @@ async function main() {
       assert(/^The same run, to the second/.test(say.twins) && /with Sam \d+%/.test(say.still), JSON.stringify(say));
     });
 
-    await check('the look back finds a country, races the years, and keeps Christmas, from figures made up here', async () => {
+    await check('the look back finds a country and races the years, from figures made up here', async () => {
       const r = await page.evaluate(async () => {
         const enc = (pts) => { let p = [0, 0], out = ''; pts.forEach((q) => { const c = q.map((v) => Math.round(v * 1e5)); c.forEach((v, i) => { let d = v - p[i]; d = d < 0 ? ~(d << 1) : d << 1; while (d >= 32) { out += String.fromCharCode((32 | (d & 31)) + 63); d >>= 5; } out += String.fromCharCode(d + 63); }); p = c; }); return out; };
         const made = document.getElementById('tab-review')._made, rr = made.r, y = +rr.year, lands = rvLands(), L = lands.find((l) => l.n === 'Italy'), out = { lands: lands.length, odd: lands.filter((l) => l.P.length < 20 || l.P.some(([a, b]) => !(a >= 0 && a <= 480 && b >= 0 && b < 480))).map((l) => l.n) };
         // A ride round Italy, twelve miles of it, near no Italy.
         const pts = [...L.P, L.P[0]].map(([a, b]) => [53.8 + b * 1e-4, -2.6 + a * 1e-4 / Math.cos(53.8 * Math.PI / 180)]), ride = { id: 7e6, name: 'Boot', date: y + '-06-01', time: '09:00', type: 'Ride', dist_mi: 12, mt: 2700, elv: 0, lat: pts[0][0], lng: pts[0][1], polylines: [enc(pts)] };
         const add = (list) => (c) => { if (c) list.push(c); }, year = [], all = []; rvLikeCard(add(year), { ...rr, all: false }, reviewLookalikes([ride], lands)); rvLikeCard(add(all), { ...rr, all: true }, reviewLookalikes([ride], lands));
-        const run = (n, o) => ({ id: 8e6 + n, name: 'Run', date: (y - n) + '-12-25', time: '09:00', type: 'Run', dist_mi: 6.5, mt: 3000, elv: 0, lat: pts[0][0], lng: pts[0][1], polylines: ride.polylines, ...o }), runs = [0, 1, 2, 3, 4].map((n) => run(n, { pr_5km: 1200 + n * 60, pr_10km: 2700 - n * 50 }));
+        const run = (n, o) => ({ id: 8e6 + n, name: 'Run', date: (y - n) + '-06-15', time: '09:00', type: 'Run', dist_mi: 6.5, mt: 3000, elv: 0, lat: pts[0][0], lng: pts[0][1], polylines: ride.polylines, ...o }), runs = [0, 1, 2, 3, 4].map((n) => run(n, { pr_5km: 1200 + n * 60, pr_10km: 2700 - n * 50 }));
         year.push(rvVersusCard(rr, reviewVersus(runs, String(y)))); all.push(rvVersusCard({ ...rr, all: true }, reviewVersus(runs, null)));
         const one = runs.map((a) => ({ ...a, pr_10km: null })); year.push({ ...rvVersusCard(rr, reviewVersus(one, String(y - 1))), key: 'versus one' });
-        rvXmasCard(add(all), { ...rr, all: true }, reviewChristmas(runs, y + '-12-31')); const bare = []; rvXmasCard(add(bare), { ...rr, all: true }, reviewChristmas(runs.map((a) => ({ ...a, polylines: [] })), y + '-12-31')); out.bare = bare.length; out.line = rvXmasLine(reviewChristmas(runs, y + '-12-31'));
         year.push(rvInADayCard(rr, { ...reviewInADay([{ g: 'Run', sec: 365 * 1800 }, { g: 'Walk', sec: 365 * 3600 }], 365), days: 365 }));
         const c = document.createElement('canvas');
         for (const cards of [year, all]) for (const f of ['post', 'story']) { c.width = 270; c.height = 270 * RV_FMT[f] / 1080; for (const s of [0, 1.2, RV_DONE]) cards.forEach((_, i) => rvPaint(c, { r: rr, cards }, i, s, f)); }
@@ -834,8 +833,6 @@ async function main() {
       assert(year.versus.startsWith('The quickest you at 5 km. The best 5 km of each year') && / The best 10 km of each year/.test(year.versus), year.versus);
       assert(all.versus.startsWith(`${r.y} at 5 km, ${r.y - 4} at 10 km. `), all.versus);
       assert(year['versus one'].startsWith(`Only ${r.y} is quicker. The best 5 km`) && !/10 km/.test(year['versus one']), year['versus one']);
-      assert(r.line === `A run every Christmas Day since ${r.y - 4}` && all.xmas.startsWith(r.line), JSON.stringify(r));
-      assert(r.bare === 0, 'a Christmas card with nothing to draw on it');
       assert(/you’d have spent 1h\s30m of it moving: walking 60 minutes, running 30 minutes/.test(year.oneday), year.oneday);
       assert([...r.year, ...r.all].every(([, a]) => a && !/undefined|NaN|null/.test(a)), JSON.stringify(r));
     });

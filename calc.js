@@ -2002,17 +2002,6 @@ function reviewInADay(sports,days){
   const rows=(sports||[]).map(s=>({g:s.g,min:s.sec/60/days})).filter(s=>s.min>0).sort((a,b)=>b.min-a.min);
   return{rows,min:rows.reduce((s,o)=>s+o.min,0)};
 }
-/* Christmas Days, up to the last one there has been: what was done on each, and how many in a
- * row there was the same sport. Being out at all is often the longer run, but someone out every
- * day of the year was always going to be out on that one. */
-function reviewChristmas(all,to){
-  const by={},last=+to.slice(0,4)-(to.slice(5)<'12-25'?1:0);
-  (all||[]).forEach(a=>{const y=+a.date.slice(0,4);if(a.date.slice(5)==='12-25'&&y<=last)(by[y]=by[y]||[]).push(a);});
-  const ys=Object.keys(by).map(Number);if(!ys.length)return null;
-  const back=f=>{let n=0;while((by[last-n]||[]).some(f))n++;return n;},from=Math.min(...ys);
-  const sport=REVIEW_SPORTS.filter(g=>g!=='Other').map(g=>({g,n:back(a=>typeGroup(a.type)===g)})).reduce((b,o)=>o.n>b.n?o:b);
-  return{last,date:last+'-12-25',any:back(()=>true),sport:{...sport,since:last-sport.n+1},n:ys.length,rows:Array.from({length:last-from+1},(_,i)=>({y:from+i,acts:by[from+i]||[]}))};
-}
 /* The most outings to go through any one spot, a hundred metres square, that is not on the
  * doorstep. How many and nothing else: where it is does not leave this function. */
 function reviewSpot(acts,home,far=1.6){
@@ -2935,7 +2924,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
-    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus,reviewInADay,reviewChristmas,reviewSpot,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus,reviewInADay,reviewSpot,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,
