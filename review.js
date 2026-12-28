@@ -187,7 +187,6 @@ function rvDraw(ctx,card,t,fmt,r){
   ctx.save();ctx.fillStyle=card.bg;ctx.fillRect(0,0,RV_W,H);ctx.translate(0,(H-RV_BOX)/2);
   const p=rvPen(ctx,t,ink,H);
   p.bleed=(H-RV_BOX)/2;
-  if(card.under)card.under(p);   // a map, say, that the words sit on
   p.rect(RV_P,64,24,24,card.bg===RV_PINK?RV_INK:card.bg===RV_SPORT.Run?'#ffffff':RV_PINK);
   p.text(card.kicker||'',RV_P+42,87,{size:32,w:600});
   const only=r.only?r.only[0].toUpperCase()+r.only.slice(1)+', ':'';
@@ -533,6 +532,7 @@ const rvUk=(()=>{let v;return()=>v||(v=RV_UK.split('\n').map(l=>{const[o,s]=l.sp
 // In the country, or near enough to its edge: the outline is a kilometre out in places, and
 // so is anybody who swims.
 const _rvIn=new Map();
+const rvIsIn=(P,x,y)=>{let on=false;for(let i=0;i<P.length;i++){const[x1,y1]=P[i],[x2,y2]=P[(i+1)%P.length];if((y1>y)!==(y2>y)&&x<(x2-x1)*(y-y1)/(y2-y1)+x1)on=!on;}return on;};
 let _rvUkAt=null;
 function rvInUk(x,y){
   const k=Math.floor(x)+','+Math.floor(y);if(_rvIn.has(k))return _rvIn.get(k);
@@ -713,7 +713,7 @@ function rvUnnamed(r){
  * Not how far or how long, but what the routes say without meaning to. The figures are in
  * calc.js under the same heading; each gives nothing back when there is too little to go on,
  * and then there is no card. These sit in a part of their own after the numbers. */
-const RV_BETWEEN=new Set(['balance','door','turn','land','daylight','temps','still','tenth','twins','emoji','hand']);
+const RV_BETWEEN=new Set(['door','turn','land','daylight','temps','still','tenth','twins','emoji','hand']);
 const RV_ORDER=[...RV_BETWEEN];
 // The numbers as they were added, then these in the order above, and the finale last.
 const rvOrder=cards=>{const mid=cards.filter(c=>RV_BETWEEN.has(c.key)).sort((a,b)=>RV_ORDER.indexOf(a.key)-RV_ORDER.indexOf(b.key)),end=cards.filter(c=>c.key==='finale');return[...cards.filter(c=>!RV_BETWEEN.has(c.key)&&c.key!=='finale'),...mid,...end];};
@@ -723,16 +723,12 @@ function rvParts(cards){
   if(at<1||all.filter(([c])=>RV_BETWEEN.has(c.key)).length<3)return[{name:'',cards:all}];
   return[{name:'In numbers',say:'How far, how long, and against every other year.',from:0,cards:all.slice(0,at)},{name:'Between the lines',say:'What the routes say by accident.',from:at,cards:all.slice(at)}];
 }
-async function rvBetween(acts,mine,r,held){
-  const breath=()=>new Promise(ok=>setTimeout(ok,0)),home=reviewHome(ALL_DATA),of=rvPlaces(held);
+async function rvBetween(acts,mine,r){
+  const breath=()=>new Promise(ok=>setTimeout(ok,0));
   for(let i=0;i<mine.length;i+=400){mine.slice(i,i+400).forEach(routeGist);await breath();}
-  const b={turn:reviewTurns(mine),door:reviewDoor(mine),land:reviewLand(mine),still:reviewStill(mine),tenth:reviewTenths(mine,unit),twins:reviewTwins(mine,acts),balance:reviewBalance(mine,home),hand:null};await breath();
-  if(b.balance){b.balance.home=home;
-    // Whatever is far away and has miles in it is what moved it.
-    const pull=reviewAway(mine,ALL_DATA).map(q=>({q,mi:q.acts.reduce((s,a)=>s+(a.dist_mi||0),0)})).sort((x,y)=>y.mi*y.q.mi-x.mi*x.q.mi)[0];
-    if(pull)b.balance.pull={mi:pull.mi,name:of(pull.q),far:pull.q.mi};}
+  const b={turn:reviewTurns(mine),door:reviewDoor(mine),land:reviewLand(mine),still:reviewStill(mine),tenth:reviewTenths(mine,unit),twins:reviewTwins(mine,acts),hand:null};await breath();
   if(r.all){const ys={};mine.forEach(a=>{(ys[a.date.slice(0,4)]=ys[a.date.slice(0,4)]||[]).push(a);});
-    b.years=Object.entries(ys).map(([y,l])=>({y,turn:reviewTurns(l),balance:reviewBalance(l,home)}));}
+    b.years=Object.entries(ys).map(([y,l])=>({y,turn:reviewTurns(l)}));}
   // Only the routes there had been by then, and Zwift's roads are not his own.
   if(/^\d{4}$/.test(r.year||'')){const had=acts.filter(a=>a.date<=r.to&&typeGroup(a.type)!=='Virtual');
     for(let i=0;i<had.length;i+=400){had.slice(i,i+400).forEach(routeGist);await breath();}
@@ -741,49 +737,8 @@ async function rvBetween(acts,mine,r,held){
 }
 function rvBetweenCards(add,r,b){
   if(!b)return;
-  if(b.balance)rvBalanceCard(add,r,b);if(b.door)rvDoorCard(add,r,b.door);if(b.turn)rvTurnCard(add,r,b);if(b.land)rvLandCard(add,r,b.land);
+  if(b.door)rvDoorCard(add,r,b.door);if(b.turn)rvTurnCard(add,r,b);if(b.land)rvLandCard(add,r,b.land);
   if(b.still)rvStillCard(add,r,b.still);if(b.tenth)rvTenthCard(add,r,b.tenth);if(b.twins)rvTwinsCard(add,r,b.twins);if(b.hand)rvHandCard(add,r,b.hand);
-}
-// Ireland and the near Continent, on the same grid as the UK but a kilometre a unit and rougher:
-// they are only there so that a point in the sea has something to be between.
-const RV_NEAR="1349,-261 R-GQKVHNPCXEUCJPG];GHQGcGQNNS<C0U?LNAbRZCSA^MfLR>:UEI@GHLN=U2BIUACREq2M>?DEPMN!<fIUELLJ=X>WLnDkWUHD7SFJPPNAG;5EINE1Q0Q1Q0QOXAJ7Q8VB]FMFD*Q+Q*Q+Q*Q+Q*Q+Q*Q+Q*QViVhUoToW!XTKYJGSmSlUfUee@VJW9!GJZKfKf1lOW_NLfOgOf>U2c<rO]W^LYHWX!WRfK@[4NFTOYY[GWAPOTVXMTDNISJY<TLU4[2QIa>ZUVdUUUDXLXTSgPFX9RN[TZ`ZtYjQc!cTaKh5c]lPWKX]WJrSIVK]QhPg@pL]R[eOaVYNS<XEhPgOkKf^eWSSEPFVPVVaodhZgY![]dNVQjQiVbXW[Xv[sipb]SfMYWYMXUAVEL@UGZWV_S[PdEZS=^]S?fYfYYaoXuWuYN!Xcb[erdjVjV]FaNFZReV]VUgUjT^BNHXOTRTd]HSDOgOfU]dOeVYNf<_NFU8j:UKXLnHVIMO]c[QY;kLfI`WUIm/aPgPfJaOkNkXTbMZKR`Y^ZZ[HOtGSKLI/GNIKDYP!Wa[`iYiXWYZgYfbX_aURKBQKYET;I3U<T<_HgVWIQGPJEDLPHXNNOLO)GPKLZJ;.Z9H6XRYNTNPLVD[P[GTFHDcUWIZVkHb!VFPFFCUJVP]UeMfleXhxZRQ*Q*Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*Q)Q*P)\n1350,1150 Q)Q)Q)Q*Q)Q*Q)Q*Q)Q*Q)FQRZMo;k;kaNVVDb]USYL!FSEaFX9qFhLNFkHTImHRH]KiKTLOKlJlK^Q[WSWMNX2TAeKkMQSLIHWBRFH0KSLIJNMXFZMP[FOM@AVLNJMO@6@5?<JQHH:GAQFMJVOZLPNGISNTX]NUAP<];!DfPmTVoD^bNREHD!PUU[N^hpJN;:AHGBGPNXQjUgWSTXbMVZc!8MNW[aDQH;@:M[TnOW\n67,590 FKD5EKEQ[D=JJK`=SI!MUKcO]!OX[!TQYHUC[KPEaQXTVPTMRMGQNIW=V<O:T8S8G=L;HBHKZF@KCUIKL!NH-LIFBMADKQGZIQUMPE@HFQKK/KFV=LJS[^_X<O<NUWtf/IHSOUJPPY!!fZTV0VRU^[!PXL]QMVQZNUe_oVnUD[CDBQFVBJGQnf[]MW^adUXVCW8SK!CQNTWV>UTXNZlTEXRYgWRYFTFOXjKPP]IOU!qSaN[F!YnIM]!ZaWX`<O>[lfR_Y_cTaOQXWQWBIA]XPhVT[RMXURfA?B\n1310,751 SCDFNKQHULYPUFLKDHT=T<FJF_Fm9OG]OaGaLRNYfYW`PYZTVLU>ZOShLXcfWSbNTNNCWC\n1194,708 b3S<HFFO2XOVG`Ncj``NXX\n1254,637 ^M^QVCFMIL3[Od^UXK\n1217,614 OPJ!!jS]SGK,\n1172,621 JOGSMb`KWF\n1328,661 ENHGLRV!RY_NWM\n811,221 ZHINGWKOOWbS\n1062,592 N_UbTQOIQHbRONAMPI\n464,-444 NGEbOXZNYF\n1260,584 GOHURWSS!PVH\n1188,727 QNMSLdRU[FOF\n861,375 KHLURWZ!RE\n-122,476 QMK[DTVU`LPI\n1185,894 ONHSTVYVVQLH\n1200,622 GQHXOSVQaH\n1321,732 JKNWSUTUVI\n1081,587 IMMSRTVTUQSM\n887,413 HP_W!SAJ";
-const rvNear=(()=>{let v;return()=>v||(v=RV_NEAR.split('\n').map(l=>{const[o,s]=l.split(' '),at=c=>c==='!'?11:c.charCodeAt(0)-81;let[x,y]=o.split(',').map(Number);const P=[[x,y]];for(let i=0;i<s.length;i+=2){x+=at(s[i]);y+=at(s[i+1]);P.push([x,y]);}return P;}));})();
-const rvIsIn=(P,x,y)=>{let on=false;for(let i=0;i<P.length;i++){const[x1,y1]=P[i],[x2,y2]=P[(i+1)%P.length];if((y1>y)!==(y2>y)&&x<(x2-x1)*(y-y1)/(y2-y1)+x1)on=!on;}return on;};
-function rvSea(lat,lng){
-  const[x,y]=osGrid(lat,lng);if(rvInUk(x,y)||rvNear().some(P=>rvIsIn(P,x,y)))return'';
-  return lat<51&&lng>-5.7&&lng<1.6?'the English Channel':lat>51&&lng>-2.5?'the North Sea':lat>52&&lat<55.2&&lng>-6.5&&lng<-2.7?'the Irish Sea':'the sea';
-}
-function rvBalanceCard(add,r,b){
-  const B=b.balance,ok=q=>q.at[0]>47.6&&q.at[0]<60&&q.at[1]>-9&&q.at[1]<7,pts=(b.years||[]).filter(o=>o.balance&&ok(o.balance)).map(o=>({y:o.y,p:osGrid(...o.balance.at),mi:o.balance.mi}));
-  if(!ok(B)||B.mi<15)return;
-  const sea=rvSea(...B.at),france=!sea&&B.at[0]<50&&B.at[1]>-5&&B.at[1]<3,head=sea?`Your miles balance in ${sea}`:france?'Your miles balance in France':`Your miles balance ${rvInt(rvDist(B.mi))} ${rvDistUnit()} ${B.way} of home`,land=!sea&&!france,away=`${rvInt(rvDist(B.mi))} ${rvDistUnit()} ${B.way} of home`;
-  const pull=B.pull&&B.pull.mi>=1?`Pulled there by ${rvInt(rvDist(B.pull.mi))} ${rvDistUnit()} in ${B.pull.name||`a place ${rvInt(rvDist(B.pull.far))} ${rvDistUnit()} away`}`:'';
-  // Home to the nearest ten kilometres: near enough for the picture, and no use to anyone else.
-  const at=osGrid(...B.at),home=osGrid(...B.home).map(v=>Math.round(v/10)*10),all=[at,home,...pts.map(o=>o.p)],lo=Math.min(...all.map(q=>q[1])),hi=Math.max(...all.map(q=>q[1])),S=Math.min(1.3,640/(hi-lo+120)),my=(lo+hi)/2,mx=(at[0]+home[0])/2;
-  const X=e=>RV_W/2+(e-mx)*S,Y=n=>745-(n-my)*S;
-  add({key:'balance',kicker:'Where it balances',bg:RV_SPORT.Swim,ink:RV_INK,alt:`${head}${land?'':', '+away}.${pull?` ${pull}.`:''}`,under(p){
-    const c=p.c,T=RV_SPORT.Swim,none='rgba(23,144,163,0)';c.save();c.globalAlpha*=p.at(.1,.8);
-    [[rvNear(),'#8fcbd4'],[rvUk(),'#f7f7f7']].forEach(([L,col])=>{c.fillStyle=col;c.beginPath();L.forEach(P=>{P.forEach(([e,n],i)=>i?c.lineTo(X(e),Y(n)):c.moveTo(X(e),Y(n)));c.closePath();});c.fill();});c.restore();
-    // The land fades out under the words at either end, and at the sides, where a wide screen
-    // carries on past the picture.
-    const fade=(y0,y1,a,b)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,y0,RV_W,y1-y0);};
-    [[0,1],[RV_W,-1]].forEach(([x,d])=>{const g=c.createLinearGradient(x,0,x+d*70,0);g.addColorStop(0,T);g.addColorStop(1,none);c.fillStyle=g;c.fillRect(d>0?0:RV_W-70,340,70,850);});
-    p.rect(0,-p.bleed-9,RV_W,360+p.bleed,T);fade(350,470,T,none);fade(1060,1181,none,T);p.rect(0,1180,RV_W,180+p.bleed,T);
-  },draw(p){
-    const c=p.c;
-    const y=p.lines(head,RV_P,206,{size:66,w:700,max:RV_CW,lines:2,lh:76,k:p.at(.1)});if(!land)p.text(away,RV_P,y+58,{size:38,a:.8,max:RV_CW,k:p.at(.3)});
-    // The years first, each on its own line from home, and then where all of them come out. Those
-    // that land on top of each other share a name, and one a few miles from home goes without.
-    if(pts.length>2){const near=[];pts.forEach((o,i)=>{const k=p.at(.6+i*1.8/pts.length,.4),x=X(o.p[0]),y=Y(o.p[1]);if(k<=0)return;c.save();c.strokeStyle=c.fillStyle=RV_INK;c.lineWidth=2;c.globalAlpha*=.4*k;c.beginPath();c.moveTo(X(home[0]),Y(home[1]));c.lineTo(x,y);c.stroke();c.globalAlpha=k;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.restore();
-        if(o.mi<45)return;const g=near.find(q=>Math.abs(q.x-x)<110&&Math.abs(q.y-y)<34);if(g){g.ys.push(o.y);g.r=Math.max(g.r,x);}else near.push({x,y,r:x,ys:[o.y],k});});
-      near.forEach(g=>{if(Math.abs(g.x-X(at[0]))>60||Math.abs(g.y-Y(at[1]))>44)p.text(g.ys.join(', '),g.r+18,g.y+10,{size:28,w:700,k:g.k});});}
-    const k=p.at(.9,1.1),hx=X(home[0]),hy=Y(home[1]),ax=hx+(X(at[0])-hx)*k,ay=hy+(Y(at[1])-hy)*k;
-    c.save();c.lineCap='round';c.strokeStyle=RV_INK;c.lineWidth=5;c.beginPath();c.moveTo(hx,hy);c.lineTo(ax,ay);c.stroke();c.fillStyle=RV_INK;c.beginPath();c.arc(hx,hy,11,0,7);c.fill();
-    c.fillStyle=RV_PINK;c.lineWidth=6;c.beginPath();c.arc(ax,ay,24,0,7);c.fill();c.stroke();c.restore();
-    const left=X(at[0])<hx;p.text('home',hx+(left?22:-22),hy+10,{size:32,w:700,align:left?'left':'right',k:p.at(.5)});
-    const foot=pull||'Every outdoor mile pulls from where it began';
-    p.text(foot,RV_P,1246,{size:36,w:600,max:RV_CW,k:p.at(1.8)});p.text(pull?'Each mile pulls from where it began, and this is the middle':'and this is the middle of all of them',RV_P,1292,{size:29,a:.85,max:RV_CW,k:p.at(1.9)});
-  }});
 }
 const rvWay=s=>s[0].toUpperCase()+s.slice(1);
 function rvKey(p,gs,y,cols){let x=RV_P;gs.forEach(g=>{p.rect(x,y-20,22,22,cols[g]);x+=32+p.text(g,x+32,y,{size:28,w:500})+26;});}
@@ -1072,7 +1027,7 @@ async function rvPrepare(year,type){
     // Every route ever is the one slow sum here, so the page gets a breath before each sport.
     let loop=null;for(const g of ['Run','Ride','Walk']){await new Promise(ok=>setTimeout(ok,0));const l=reviewLoop(acts,[g]);if(l&&(!loop||l.n>loop.n))loop=l;}
     r.loop=loop;r.pile=await rvPiled(acts.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date)));await rvFonts();
-    const made={r,cards:rvAllCards(r,{between:await rvBetween(acts,acts,r,held),squares:reviewSquares(acts,{from:'0000',to:'9999'},rvInUk),pace:r.pace,places:rvPlaces(held)})};
+    const made={r,cards:rvAllCards(r,{between:await rvBetween(acts,acts,r),squares:reviewSquares(acts,{from:'0000',to:'9999'},rvInUk),pace:r.pace,places:rvPlaces(held)})};
     _rvHeld.set(key,made);return made;
   }
   rvOnlyHead(r);
@@ -1080,7 +1035,7 @@ async function rvPrepare(year,type){
   r.lines=mine.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
   r.pile=await rvPiled(r.lines);
   const [photo]=await Promise.all([rvPhoto(r.gear[0]&&r.gear[0].name),rvFonts()]);
-  const made={r,cards:rvCards(r,{gap:reviewGap(mine),half:reviewHalf(mine),between:await rvBetween(acts,mine,r,held),squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
+  const made={r,cards:rvCards(r,{gap:reviewGap(mine),half:reviewHalf(mine),between:await rvBetween(acts,mine,r),squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
   if(_rvHeld.size>6)_rvHeld.clear();
   _rvHeld.set(key,made);return made;
 }

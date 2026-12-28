@@ -1854,15 +1854,6 @@ function reviewStill(acts){
   const rows=Object.entries(who).filter(([,v])=>v.length>=5).map(([name,v])=>({name,share:mid(v),n:v.length}));
   return still<10*3600?null:{still,share:still/out,by:Object.values(by).map(o=>({...o,mid:mid(o.each),each:undefined})).sort((p,q)=>q.still-p.still),alone:rows.find(r=>!r.name)||null,rows:rows.filter(r=>r.name).sort((p,q)=>q.n-p.n)};
 }
-/* Where it all balances: the middle of the outdoor miles on the globe, each outing pulling from
- * where it began by as far as it went. One trip a long way off moves it a hundred miles. */
-function reviewBalance(acts,home){
-  let x=0,y=0,z=0,mi=0;const k=Math.PI/180;
-  acts.forEach(a=>{if(!a.lat||!a.lng||!a.dist_mi||!outOfDoors(a))return;const f=a.lat*k,l=a.lng*k,m=a.dist_mi;x+=m*Math.cos(f)*Math.cos(l);y+=m*Math.cos(f)*Math.sin(l);z+=m*Math.sin(f);mi+=m;});
-  if(!mi||!home)return null;
-  const at=[Math.atan2(z,Math.hypot(x,y))/k,Math.atan2(y,x)/k];
-  return{at,mi:haversineMi(home,at),way:COMPASS[compassOf((bearingDeg(home,at)+360)%360)]};
-}
 // The longest between the end of one outing and the start of the next, in hours.
 function reviewGap(acts){
   let end=0,got=null;
@@ -2841,7 +2832,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
-    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewBalance,reviewGap,reviewHalf,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,

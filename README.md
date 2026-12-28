@@ -1713,10 +1713,6 @@ always comes last. Everything is read from the outline of a route once (`routeGi
 point and thirty-two points along the way) and Zwift is left out of all of it, since its roads are not a choice.
 Each has a floor below which there is no card.
 
-- **Where it balances** (`reviewBalance`): the middle of the outdoor miles on the globe, each
-  outing pulling from where it began by as far as it went. One trip can move it into the sea.
-  The outlines of Ireland and the near Continent (`RV_NEAR`) are rough, and only there to be beside.
-  No card within 15 miles of home, or off the map.
 - **Out of the door** (`reviewDoor`): the bearing of the furthest point of everything begun at
   home, forty or more. The one in a hundred that goes much further runs off the rim.
 - **Which way round** (`reviewTurns`): back within a tenth of its length of the start, and round enough not to
@@ -1735,9 +1731,11 @@ Each has a floor below which there is no card.
   there is no card, so some years have none. A digit that comes twice is the same route twice.
 
 *Not built, on purpose*: the hour you are likeliest to be out. It is a good statistic and it tells
-whoever sees the picture when the house is empty. *Where it balances* marks home to the nearest
-ten kilometres and no closer. *Land circled* has no map under it, but the loops do all meet at home, so somebody
+whoever sees the picture when the house is empty. *Land circled* has no map under it, but the loops do all meet at home, so somebody
 who knew the roads could place it: the same thought as the close-up below.
+
+*Taken out*: the average position of all the miles, on a map. It needed explaining, and it was a place
+nobody had been. A card here has to make sense at a glance.
 
 **The UK, square by square** (`rvSquaresCard`) fills in each one kilometre square of the Ordnance
 Survey's grid that a route went through, so a square here is a square on a paper map.

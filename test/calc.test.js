@@ -21,7 +21,7 @@ const {
   streakUpTo, careerReview, reviewSpan, reviewBars, crc32, zipParts, mp4Parts, logFresh, logMatches, logChips, logDrop, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
   setScope, highPoint, osGrid, osNear, kmSquares, reviewSquares, reviewTrips, reviewRaces, reviewTemps, sunTimes, clockAhead,
   reviewDaylight, reviewEmoji, reviewRace, reviewMilestones, reviewPassed,
-  routeGist, reviewTurns, reviewDoor, reviewLand, landLine, reviewTwins, reviewTenths, reviewStill, reviewBalance, reviewGap,
+  routeGist, reviewTurns, reviewDoor, reviewLand, landLine, reviewTwins, reviewTenths, reviewStill, reviewGap,
   reviewHalf, reviewDigits, turnedUp, routeKm,
 } = calc;
 
@@ -2256,14 +2256,6 @@ describe('the cards of a look back', () => {
     const S = reviewStill(acts); expect(S.still).toBe(5 * 72 + 4 * 1800 + 36000); expect(S.alone.share).toBeCloseTo(0.0099, 3);
     expect(S.rows).toEqual([{ name: 'Sam', share: 0.2, n: 5 }]);                         // the middle ride, so one long lunch does not decide it
     expect(reviewStill(acts.slice(0, 5))).toBeNull();
-  });
-
-  it('balances the miles on the globe', () => {
-    const at = (lat, lng, mi, type = 'Ride') => act('x', '2026-01-01', type, mi, { lat, lng });
-    const B = reviewBalance([at(53.8, -2.6, 100), at(51.8, -2.6, 100)], H); expect(B.at[0]).toBeCloseTo(52.8, 2); expect(B.at[1]).toBeCloseTo(-2.6, 3); expect(B.way).toBe('south'); expect(B.mi).toBeCloseTo(69, 0);
-    expect(reviewBalance([at(53.8, -2.6, 100), at(-11.6, 166.9, 900, 'VirtualRide')], H).mi).toBeCloseTo(0, 5);
-    // The date line is not half the world away.
-    expect(Math.abs(reviewBalance([at(10, 179, 1), at(10, -179, 1)], H).at[1])).toBeCloseTo(180, 5);
   });
 
   it('measures the longest gap from the end of one outing to the start of the next', () => {
