@@ -1924,6 +1924,109 @@ function reviewDigits(acts,want,from){
     used[d]=from&&top&&l.find(x=>x.a.date>=from&&x.rank<=top.rank+.02&&x.other>=x.s*2)||top;if(used[d])taken.add(used[d].a);}return used[d];});
   return out.every(e=>e&&e.rank<=.125&&e.other>=e.s*1.25)?out:null;
 }
+/* The country a loop looks like, with north at the top of both. `lands` are outlines to hold
+ * it against, {n, P}, points in order round the edge. Both are put on their middle and brought to
+ * the same area, and that is all: nothing is turned over, turned round or stretched, or anything
+ * would look like something. What is asked is how much of the two is shared, how far apart the lines
+ * run, and how unlike an egg the country is, since any loop can be a country with no shape of
+ * its own. */
+const LIKE_SPAN=3.2,LIKE_OWN=.6,LIKE_MIN=.64;
+function unitShape(P){
+  let A=0,x=0,y=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[i+1<P.length?i+1:0],k=p[0]*q[1]-q[0]*p[1];A+=k;x+=(p[0]+q[0])*k;y+=(p[1]+q[1])*k;}
+  if(!A)return null;const s=1/Math.sqrt(Math.abs(A/2));x/=3*A;y/=3*A;return P.map(p=>[(p[0]-x)*s,(p[1]-y)*s]);
+}
+// The inside of a shape as bits, `n` squares a side, 32 to a number.
+function shapeBits(P,n){
+  const w=n/32,out=new Uint32Array(n*w),cut=Array.from({length:n},()=>[]),at=v=>(v/LIKE_SPAN+.5)*n-.5;
+  for(let i=0;i<P.length;i++){const a=P[i],b=P[i+1<P.length?i+1:0],ya=at(a[1]),yb=at(b[1]);if(ya===yb)continue;
+    for(let r=Math.max(0,Math.ceil(Math.min(ya,yb))),e=Math.max(ya,yb);r<n&&r<e;r++)cut[r].push(at(a[0]+(b[0]-a[0])*(r-ya)/(yb-ya)));}
+  cut.forEach((c,r)=>{c.sort((p,q)=>p-q);for(let k=0;k+1<c.length;k+=2)for(let j=Math.max(0,Math.ceil(c[k]));j<n&&j<c[k+1];j++)out[r*w+(j>>5)]|=1<<(j&31);});
+  return out;
+}
+const bitsIn=v=>{v-=v>>>1&0x55555555;v=(v&0x33333333)+(v>>>2&0x33333333);return((v+(v>>>4)&0xf0f0f0f)*0x1010101)>>>24;};
+function shapeShare(A,B){let n=0,u=0;for(let i=0;i<A.length;i++){n+=bitsIn(A[i]&B[i]);u+=bitsIn(A[i]|B[i]);}return u?n/u:0;}
+// The egg with the same middle, size and lean as a shape.
+function shapeEgg(P){
+  let A=0,a=0,b=0,c=0;P.forEach((p,i)=>{const q=P[(i+1)%P.length],k=p[0]*q[1]-q[0]*p[1];A+=k/2;a+=(p[0]*p[0]+p[0]*q[0]+q[0]*q[0])*k/12;b+=(p[1]*p[1]+p[1]*q[1]+q[1]*q[1])*k/12;c+=(p[0]*q[1]+2*p[0]*p[1]+2*q[0]*q[1]+q[0]*p[1])*k/24;});
+  a/=A;b/=A;c/=A;const m=(a+b)/2,d=Math.sqrt(((a-b)/2)**2+c*c),t=Math.atan2(2*c,a-b)/2,u=2*Math.sqrt(m+d),v=2*Math.sqrt(Math.max(0,m-d));
+  return Array.from({length:48},(_,i)=>{const q=i/24*Math.PI,x=u*Math.cos(q),y=v*Math.sin(q);return[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)];});
+}
+// How far each point of one line is from the nearest of another's: the mean, and the worst.
+function lineGap(P,Q){
+  let sum=0,top=0;P.forEach(p=>{let m=9;for(let i=0;i<Q.length;i++){const a=Q[i],b=Q[i+1<Q.length?i+1:0],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))),x=p[0]-a[0]-dx*t,y=p[1]-a[1]-dy*t;m=Math.min(m,x*x+y*y);}
+    m=Math.sqrt(m);sum+=m;top=Math.max(top,m);});return[sum/P.length,top];
+}
+const _landOf=new WeakMap();
+function landOf(l){
+  let o=_landOf.get(l);if(!o){const P=unitShape(l.P),near=shapeBits(P,32),fine=shapeBits(P,96);_landOf.set(l,o={n:l.n,P,near,fine,own:1-shapeShare(fine,shapeBits(shapeEgg(P),96))});}return o;
+}
+function reviewLookalikes(acts,lands,most){
+  const L=lands.map(landOf),hits=[];
+  // Every loop against every country is a hundred thousand of these, so the first look is a
+  // rough one, from the points already kept, and only what passes it is drawn again in full.
+  acts.forEach(a=>{const g=outOfDoors(a)&&a.dist_mi>=1&&routeGist(a);if(!g||!g.loop)return;
+    if(g.bits===undefined){const U=unitShape(g.q);g.bits=U&&shapeBits(U,32);}if(!g.bits)return;
+    L.forEach(l=>{const v=shapeShare(g.bits,l.near);if(v>.68)hits.push({a,g,l,s:v+LIKE_OWN*l.own});});});
+  const good=[];hits.sort((x,y)=>y.s-x.s).slice(0,160).forEach(h=>{
+    const P=h.g.unit||(h.g.unit=unitShape(evenly(routeKm(h.a),128))),v=shapeShare(shapeBits(P,96),h.l.fine);if(v<.74)return;
+    const[d,top]=lineGap(P,h.l.P),[e]=lineGap(h.l.P,P);if(top>.36)return;
+    good.push({a:h.a,g:h.g,n:h.l.n,P,L:h.l.P,share:v,own:h.l.own,s:v-d-e-top*.6+LIKE_OWN*h.l.own});});
+  // One route a country and one country a route, and the same loop gone round again is one route.
+  const out=[];good.sort((x,y)=>y.s-x.s).forEach(h=>{if(out.length<(most||4)&&h.s>=LIKE_MIN&&!out.some(o=>o.n===h.n||o.a===h.a||Math.abs(o.g.len/h.g.len-1)<.1&&shapeShare(o.g.bits,h.g.bits)>.86))out.push(h);});
+  return out.map(({g,...o})=>o);
+}
+/* Every year's best over a distance, on the same start line at the same moment, each run at its
+ * own even pace: how far back the others are when the quickest finishes. The 5 km and the 10 km,
+ * side by side, whenever there are both to show. Without them it is one race: the distance the
+ * year asked about does best over, or with no year the one run in the most of them. */
+const VERSUS=[['pr_5km','5 km',5000],['pr_1mi','mile',1609.34],['pr_10km','10 km',10000],['pr_1km','kilometre',1000],['pr_hm','half marathon',21097.5],['pr_mar','marathon',42195]];
+function versusRace(all,[k,name,m],year){
+  const by={};(all||[]).forEach(a=>{const y=a.date.slice(0,4);if(a[k]>0&&typeGroup(a.type)==='Run'&&(!by[y]||a[k]<by[y].sec))by[y]={y,sec:a[k],act:a};});
+  const rows=Object.values(by).sort((p,q)=>p.y<q.y?-1:1);if(rows.length<3||year&&!by[year])return null;
+  const top=rows.reduce((b,o)=>o.sec<b.sec?o:b);rows.forEach(o=>{o.back=m*(1-top.sec/o.sec);o.place=1+rows.filter(x=>x.sec<o.sec).length;});
+  return{k,name,m,rows,top,me:year?by[year]:null};
+}
+function reviewVersus(all,year){
+  const runs=VERSUS.map(v=>versusRace(all,v,year)).filter(Boolean),pair=['pr_5km','pr_10km'].map(k=>runs.find(R=>R.k===k));
+  if(pair.every(Boolean))return pair;
+  let pick=null;
+  runs.forEach(R=>{
+    const s=R.me?(R.me.place-1)/(R.rows.length-1):-R.rows.length;
+    // Most years' best half was jogged on the way round something longer, so only the winner of it counts.
+    if(R.me&&R.me.place>1&&R.m>20000)return;
+    if(!pick||s<pick.s)pick={R,s};});
+  return pick&&[pick.R];
+}
+/* A stretch of days squeezed into one: the minutes of it that went on each sport. */
+function reviewInADay(sports,days){
+  const rows=(sports||[]).map(s=>({g:s.g,min:s.sec/60/days})).filter(s=>s.min>0).sort((a,b)=>b.min-a.min);
+  return{rows,min:rows.reduce((s,o)=>s+o.min,0)};
+}
+/* Christmas Days, up to the last one there has been: what was done on each, and how many in a
+ * row there was the same sport. Being out at all is often the longer run, but someone out every
+ * day of the year was always going to be out on that one. */
+function reviewChristmas(all,to){
+  const by={},last=+to.slice(0,4)-(to.slice(5)<'12-25'?1:0);
+  (all||[]).forEach(a=>{const y=+a.date.slice(0,4);if(a.date.slice(5)==='12-25'&&y<=last)(by[y]=by[y]||[]).push(a);});
+  const ys=Object.keys(by).map(Number);if(!ys.length)return null;
+  const back=f=>{let n=0;while((by[last-n]||[]).some(f))n++;return n;},from=Math.min(...ys);
+  const sport=REVIEW_SPORTS.filter(g=>g!=='Other').map(g=>({g,n:back(a=>typeGroup(a.type)===g)})).reduce((b,o)=>o.n>b.n?o:b);
+  return{last,date:last+'-12-25',any:back(()=>true),sport:{...sport,since:last-sport.n+1},n:ys.length,rows:Array.from({length:last-from+1},(_,i)=>({y:from+i,acts:by[from+i]||[]}))};
+}
+/* The most outings to go through any one spot, a hundred metres square, that is not on the
+ * doorstep. How many and nothing else: where it is does not leave this function. */
+function reviewSpot(acts,home,far=1.6){
+  if(!home)return null;
+  const k=Math.cos(home[0]*Math.PI/180)*1113.2,seen=new Map();let of=0,top=0;
+  acts.forEach(a=>{if(!outOfDoors(a)||!(a.polylines||[]).length)return;of++;const own=new Set();
+    a.polylines.forEach(s=>{let x0,y0,was=false;decodePolylinePts(s).forEach(([la,lo])=>{const x=(lo-home[1])*k,y=(la-home[0])*1105.7;
+      if(was){const m=Math.max(1,Math.ceil(Math.max(Math.abs(x-x0),Math.abs(y-y0))/.7));
+        // Four kilometres with no point between them were not travelled.
+        if(m<60)for(let i=1;i<=m;i++){const u=x0+(x-x0)*i/m,v=y0+(y-y0)*i/m;if(u*u+v*v>=far*far*100)own.add(Math.floor(u)*65536+Math.floor(v));}}
+      x0=x;y0=y;was=true;});});
+    own.forEach(q=>{const n=(seen.get(q)||0)+1;seen.set(q,n);if(n>top)top=n;});});
+  return{n:top,of};
+}
 /* Race days. Strava has a tick for a race and half of them were never ticked, so a race sort
  * of name counts too, unless Data check was told it is not one. A triathlon is saved a leg at a
  * time, and is one race: from the start of the first leg to the end of the last, so with the
@@ -2832,7 +2935,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
-    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus,reviewInADay,reviewChristmas,reviewSpot,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,

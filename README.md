@@ -1657,6 +1657,8 @@ different moments, so they cannot disagree.
   of firsts and records between them has one card for both.
 - **Your usual** (`reviewLoop`) is the way round gone most, from five times up, every outing
   laid over the last. It uses the same matching as Regular routes.
+  Under it goes how many outings went through any one spot (`reviewSpot`, a hundred metres square) at
+  least a mile from home. A count is all that function gives back: it is never said where.
 - **For the same effort** is `sameHeartRate` a year at a time. "About level" means the
   difference is inside what the scatter of the runs allows.
 - **A thin year fills its space.** Twelve rides are drawn large rather than in a corner, two
@@ -1665,6 +1667,17 @@ different moments, so they cannot disagree.
 - **Hours against miles** (`rvRatesCard`) lays each sport's share of the hours beside its share
   of the distance, with what an hour of each was worth. It needs the two to differ by eight
   points for something, or there is nothing to see.
+- **In a day** (`reviewInADay`) squeezes the stretch into twenty-four hours, with every sport's share
+  drawn from midnight on one clock. It wants 28 days and five minutes a day. All time has a clock
+  for every year.
+- **You against you** (`reviewVersus`) puts every year's best 5 km on one start line, and every
+  year's best 10 km on another beside it, and stops both as the quickest finishes. Each runs at its own even
+  pace. Both tracks show the same share of their race, so dots level with each other are equally far behind.
+  A year without both has one race instead: whichever distance it does best over, the half
+  and the marathon only if it won them. Three years at least, and not for a rolling stretch, which overlaps the years.
+- **Christmas Day** (`reviewChristmas`) is a line on the Days card in a year and a card of its own on All time,
+  from four of them. Three running with the same sport is said first; being out at all is only said
+  when a streak of days on the same card has not already said it.
 - **Distance** is this year's line run against every other year's (`reviewRace`), stopped at
   today, with the last round number of lifetime miles to go by (`reviewPassed`).
 - **The UK, square by square** is below.
@@ -1728,12 +1741,19 @@ Each has a floor below which there is no card.
   the page. Only when there are 1.6 times as many, or it is chance.
 - **Déjà vu** (`reviewTwins`): the same way round a fortnight or more apart, within three seconds.
   Anything stopped on a multiple of five minutes is left out: that is a watch being read.
+- **Lookalikes** (`reviewLookalikes`): the country a loop looks like. Both are put on the same middle and
+  brought to the same area, and nothing is turned, stretched or flipped, so north is up on both. It asks how much
+  of the two overlaps, how far apart the lines run at their worst, and how unlike an egg the country is,
+  since any loop can be a country with no shape of its own. Fifty or so outlines (`RV_LANDS`)
+  come from [Natural Earth](https://www.naturalearthdata.com), in the public domain, and ones nobody would know by
+  sight were left out. The first has to be plain to anyone (.71), or there is no card.
 - **Signed** (`reviewDigits`): the year written in routes, turned but never bent, stretched or
   flipped, out of everything up to then. Every digit has to be legible and to look less like the other nine, or
   there is no card, so some years have none. A digit that comes twice is the same route twice.
 
 *Not built, on purpose*: the hour you are likeliest to be out. It is a good statistic and it tells
-whoever sees the picture when the house is empty. *Land circled* has no map under it, but the loops do all meet at home, so somebody
+whoever sees the picture when the house is empty. Nor a card of what did not make the highlights, nor
+the years as tree rings: both were mocked up and turned down. *Land circled* has no map under it, but the loops do all meet at home, so somebody
 who knew the roads could place it: the same thought as the close-up below.
 
 *Taken out*: the average position of all the miles, on a map. It needed explaining, and it was a place

@@ -23,6 +23,7 @@ const {
   reviewDaylight, reviewEmoji, reviewRace, reviewMilestones, reviewPassed,
   routeGist, reviewTurns, reviewDoor, reviewLand, landLine, reviewTwins, reviewTenths, reviewStill, reviewGap,
   reviewHalf, reviewDigits, turnedUp, routeKm,
+  unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus, reviewInADay, reviewChristmas, reviewSpot,
 } = calc;
 
 const miles = () => setScope({ unit: 'mi' });
@@ -2404,6 +2405,81 @@ describe('the log filters', () => {
     const f = on({ sports: ['Run'], from: '2026-01-01', start: ['', '12:00'], days: [6], gear: 'Red shoes', only: ['race', 'group'], r: { dist: [5, null] } });
     const keys = logChips(f).map((c) => c.k); expect(keys).toHaveLength(8);
     keys.forEach((k, i) => { logDrop(f, k); expect(logChips(f)).toHaveLength(7 - i); }); expect(f).toEqual(logFresh());
+  });
+});
+
+describe('the later cards of a look back', () => {
+  const enc = (pts) => { let p = [0, 0], out = ''; pts.forEach((q) => { const c = q.map((v) => Math.round(v * 1e5)); c.forEach((v, i) => { let d = v - p[i]; d = d < 0 ? ~(d << 1) : d << 1; while (d >= 32) { out += String.fromCharCode((32 | (d & 31)) + 63); d >>= 5; } out += String.fromCharCode(d + 63); }); p = c; }); return out; };
+  const act = (id, date, type, dist_mi, o = {}) => ({ id, date, time: '08:00', name: id, type, dist_mi, mt: dist_mi * 300, elv: 0, ...o });
+  const HOME = [53.8, -2.6], turn = (P, a) => P.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
+  // Two countries nobody has been to: an L and an arrowhead, x to the east and y to the north, with points all the way round.
+  const round = (c, n = 12) => c.flatMap((a, i) => { const b = c[(i + 1) % c.length]; return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
+  const ELL = round([[0, 0], [3, 0], [3, 1], [1, 1], [1, 4], [0, 4]]), ARROW = round([[0, 0], [2, 1], [4, 0], [2, 5]]), LANDS = [{ n: 'Ell', P: ELL }, { n: 'Arrow', P: ARROW }];
+  const loop = (id, date, P, km = 1, o = {}) => { const pts = [...P, P[0]].map(([x, y]) => [HOME[0] + y * km / 111.2, HOME[1] + x * km / (111.2 * Math.cos(HOME[0] * Math.PI / 180))]); return act(id, date, 'Ride', 14 * km / 1.609, { lat: pts[0][0], lng: pts[0][1], polylines: [enc(pts)], ...o }); };
+
+  it('knows a country by its shape, at any size, and not one that was turned round', () => {
+    const hit = reviewLookalikes([loop('a', '2026-03-01', ELL)], LANDS)[0];
+    expect([hit.n, hit.a.id]).toEqual(['Ell', 'a']); expect(hit.share).toBeGreaterThan(0.93);
+    expect(reviewLookalikes([loop('b', '2026-03-01', ELL, 3)], LANDS)[0].n).toBe('Ell');
+    expect(reviewLookalikes([loop('c', '2026-03-01', turn(ELL, Math.PI))], LANDS)).toEqual([]);
+    expect(reviewLookalikes([loop('d', '2026-03-01', ELL.map(([x, y]) => [-x, y]))], LANDS)).toEqual([]);
+  });
+  it('gives a country one route and a route one country, and the same loop is one route', () => {
+    const acts = [loop('a', '2026-03-01', ELL), loop('again', '2026-04-01', ELL), loop('b', '2026-05-01', ARROW), loop('zwift', '2026-06-01', ARROW, 1, { type: 'VirtualRide' })];
+    const hits = reviewLookalikes(acts, LANDS); expect(hits.map((h) => h.n).sort()).toEqual(['Arrow', 'Ell']); expect(hits.find((h) => h.n === 'Arrow').a.id).toBe('b');
+    expect(reviewLookalikes(acts, LANDS, 1)).toHaveLength(1);
+    // There and back along one road has no inside to be a country.
+    expect(reviewLookalikes([loop('line', '2026-03-01', [[0, 0], [2, 0.01], [4, 0], [2, 0.02]])], LANDS)).toEqual([]);
+  });
+  it('measures a shape by what is inside it', () => {
+    const area = (P) => Math.abs(P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0));
+    expect(area(unitShape(ELL))).toBeCloseTo(1, 6); expect(unitShape([[0, 0], [1, 1], [2, 2]])).toBe(null);
+    const bits = shapeBits(unitShape(ELL), 96); expect(shapeShare(bits, bits)).toBe(1);
+    // An egg is all egg; an L is a good way from being one.
+    const egg = unitShape(Array.from({ length: 60 }, (_, i) => [2 * Math.cos(i / 30 * Math.PI), Math.sin(i / 30 * Math.PI)]));
+    expect(shapeShare(shapeBits(egg, 96), shapeBits(shapeEgg(egg), 96))).toBeGreaterThan(0.97);
+    expect(shapeShare(bits, shapeBits(shapeEgg(unitShape(ELL)), 96))).toBeLessThan(0.75);
+  });
+
+  const best = (y, o) => act('r' + y + Object.keys(o)[0], y + '-05-01', 'Run', 7, o);
+  it('lines every year up over 5 km and 10 km, by how far back they are', () => {
+    const all = [best(2023, { pr_5km: 1500, pr_10km: 3000 }), best(2024, { pr_5km: 1250, pr_10km: 3200 }), best(2024, { pr_5km: 1300 }), best(2025, { pr_5km: 1200, pr_10km: 2880 }), best(2026, { pr_5km: 1000 })];
+    const V = reviewVersus(all, '2025'); expect(V.map((R) => [R.name, R.top.y, R.me.place])).toEqual([['5 km', '2026', 2], ['10 km', '2025', 1]]);
+    // The quickest is home in 1,000 seconds, when somebody on for 1,250 has done four fifths of it.
+    expect(V[0].rows.map((o) => [o.y, Math.round(o.back)])).toEqual([['2023', 1667], ['2024', 1000], ['2025', 833], ['2026', 0]]);
+    expect(reviewVersus(all, null).map((R) => [R.k, R.me])).toEqual([['pr_5km', null], ['pr_10km', null]]);
+    // A year with no 10 km has its one race, the one it does best over.
+    expect(reviewVersus(all, '2026').map((R) => R.name)).toEqual(['5 km']); expect(reviewVersus(all, '2019')).toBe(null);
+  });
+  it('needs three years, runs only, and a long race only for the year that won it', () => {
+    expect(reviewVersus([best(2025, { pr_5km: 1200 }), best(2026, { pr_5km: 1100 })], '2026')).toBe(null);
+    expect(reviewVersus([2024, 2025, 2026].map((y) => ({ ...best(y, { pr_5km: 1200 }), type: 'Ride' })), '2026')).toBe(null);
+    const half = [best(2024, { pr_hm: 6000 }), best(2025, { pr_hm: 5400 }), best(2026, { pr_hm: 5700 })];
+    expect(reviewVersus(half, '2025')[0].name).toBe('half marathon'); expect(reviewVersus(half, '2026')).toBe(null);
+  });
+
+  it('squeezes a stretch of days into one', () => {
+    const D = reviewInADay([{ g: 'Run', sec: 36000 }, { g: 'Walk', sec: 72000 }, { g: 'Swim', sec: 0 }], 10);
+    expect(D.rows).toEqual([{ g: 'Walk', min: 120 }, { g: 'Run', min: 60 }]); expect(D.min).toBe(180);
+    expect(reviewInADay([], 10)).toEqual({ rows: [], min: 0 });
+  });
+
+  it('counts Christmas Days back from the last one there has been', () => {
+    const x = (y, type) => act(type + y, y + '-12-25', type, 4), all = [x(2019, 'Ride'), x(2021, 'Ride'), x(2022, 'Run'), x(2023, 'Run'), x(2023, 'Walk'), x(2024, 'Run'), act('eve', '2025-12-24', 'Run', 4)];
+    const X = reviewChristmas(all, '2025-12-24'); expect([X.last, X.date, X.any, X.n]).toEqual([2024, '2024-12-25', 4, 5]); expect(X.sport).toEqual({ g: 'Run', n: 3, since: 2022 });
+    expect(X.rows.map((o) => [o.y, o.acts.length])).toEqual([[2019, 1], [2020, 0], [2021, 1], [2022, 1], [2023, 2], [2024, 1]]);
+    // On the day itself this year's counts, and nothing done breaks the run.
+    expect(reviewChristmas(all, '2025-12-25').any).toBe(0); expect(reviewChristmas([x(2025, 'Run'), ...all], '2025-12-25').sport.n).toBe(4);
+    expect(reviewChristmas([act('a', '2026-05-01', 'Run', 3)], '2026-12-30')).toBe(null);
+  });
+
+  it('finds the spot most outings went past, away from the doorstep, once an outing', () => {
+    const k = 111.2 * Math.cos(HOME[0] * Math.PI / 180), way = (id, pts, o) => act(id, '2026-05-01', 'Run', 5, { lat: HOME[0], lng: HOME[1], polylines: [enc(pts.map(([x, y]) => [HOME[0] + y / 111.2, HOME[1] + x / k]))], ...o });
+    // Three go east past the same gate, one of them twice; one goes north; all five leave by the same door.
+    const acts = [way('a', [[0, 0], [3, 0.05]]), way('b', [[0, 0], [3, 0.05], [0, 0], [3, 0.05]]), way('c', [[0, 0], [3, 0.05]]), way('d', [[0, 0], [0, 3]]), way('short', [[0, 0], [0.5, 0]]), way('zwift', [[0, 0], [3, 0.05]], { type: 'VirtualRide' })];
+    expect(reviewSpot(acts, HOME)).toEqual({ n: 3, of: 5 }); expect(reviewSpot(acts, null)).toBe(null);
+    // Only a count comes out: a picture made from it cannot say where.
+    expect(Object.keys(reviewSpot(acts, HOME))).toEqual(['n', 'of']);
   });
 });
 
