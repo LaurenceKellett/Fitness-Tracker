@@ -399,7 +399,7 @@ function rvCards(r,env){
 
   if(rvEmojiWorth(r.emoji))add(rvEmojiCard(r));
 
-  {const b=rvBodyCard(r);if(b)add(b);}
+  {const b=rvBodyCard(r);if(b)add(b);const s=rvSleepCard(r);if(s)add(s);}
 
   rvBetweenCards(add,r,env.between);
   add(rvFinaleCard(r));
@@ -648,7 +648,7 @@ function rvInADayCard(r,D){
   const rows=D.rows.filter(o=>o.min>=.5),long=r.longSec/D.days,five=r.five<Infinity&&Math.round(r.five/D.days)>=1?r.five/D.days:0;
   return{key:'oneday',kicker:'In a day',bg:RV_INK,alt:rows.length<2?head+'.':`${head}: ${rows.map(o=>`${RV_NAME[o.g].toLowerCase()} ${rvPlural(Math.round(o.min),'minute','minutes')}`).join(', ')}.`,draw(p){
     const sleep=p.own&&r.body&&r.body.sleep?r.body.sleep/60:0,y0=p.lines(head,RV_P,206,{size:66,w:700,max:RV_CW,lines:3,lh:76,k:p.at(.1)}),one=rows.length<2&&!sleep,x=one?RV_W/2:RV_P+300,R=sleep?270:292,y=Math.max(760,y0+92+R);
-    const key=rows.slice(0,6).map(o=>({c:RV_LINE[o.g],n:`${Math.round(o.min)} min`,s:RV_NAME[o.g].toLowerCase()}));if(sleep)key.push({c:RV_SLEEP,n:rvHm(sleep*60),s:'asleep, not saved'});
+    const key=rows.slice(0,6).map(o=>({c:RV_LINE[o.g],n:`${Math.round(o.min)} min`,s:RV_NAME[o.g].toLowerCase()}));if(sleep)key.push({c:RV_SLEEP,n:rvHm(sleep*60),s:'sleep (from your average)'});
     const gap=key.length>5?84:98;
     rvDial(p,x,y,R,D.rows,p.at(.6,1.6),false,sleep);
     p.text('midnight',x,y-R-18,{size:30,w:600,align:'center',k:p.at(.4)});p.text('noon',x,y+R+44,{size:30,w:600,align:'center',k:p.at(.4)});
@@ -759,6 +759,19 @@ function rvBodyCard(r){const b=r.body,rows=[],so=r.partial&&!r.all?' so far':'';
   return{key:'body',kicker:'Only you can see this one',priv:true,bg:RV_INK,alt:`Private: ${rvInt(b.steps)} steps.`,draw(p){
     if(b.steps){p.fig(rvInt(b.steps),RV_P-8,360,{size:250,max:RV_CW,k:p.raw(.1,1)});p.text('steps'+so,RV_P,470,{size:52,w:600,k:p.at(.6)});}
     rows.forEach(([l,v,s],i)=>{const y=560+i*200,k=p.at(.7+i*.16);p.line(RV_P,y,RV_P+RV_CW*k,y,.4);p.text(l,RV_P,y+66,{size:40,w:600,k});p.text(s,RV_P,y+112,{size:30,a:.75,k});p.fig(v,RV_W-RV_P,y+104,{size:86,w:400,align:'right',max:470,k:p.raw(.8+i*.16,.8)});});
+    p.text('From Garmin, so it stays on this screen.',RV_P,1262,{size:32,a:.75,k:p.at(1.4)});
+  }};
+}
+
+// Sleep score and resting heart rate, from Garmin, so as private as the body card: it is drawn on
+// the owner's own screen and never into a saved picture, a video or a zip.
+function rvSleepCard(r){
+  const b=r.body;if(!b||(!b.score&&!b.rhrFrom))return null;
+  const rows=[];if(b.rhrFrom)rows.push(['Resting heart rate',`${Math.round(b.rhrFrom)} to ${Math.round(b.rhrTo)}`,'first 30 days against the last 30']);
+  const so=r.partial&&!r.all?' so far':'';
+  return{key:'sleep',kicker:'Only you can see this one',priv:true,bg:'#2b2f42',ink:RV_PAPER,alt:`Private: average sleep score ${b.score?Math.round(b.score):'not known'}.`,draw(p){
+    if(b.score){p.fig(rvInt(Math.round(b.score)),RV_P-8,360,{size:250,max:RV_CW,k:p.raw(.1,1)});p.text(`average sleep score${so}`,RV_P,470,{size:52,w:600,k:p.at(.6)});p.text(`over ${rvInt(b.scoreNights)} nights`,RV_P,530,{size:34,a:.75,k:p.at(.7)});}
+    rows.forEach(([l,v,s],i)=>{const y=640+i*200,k=p.at(.8+i*.16);p.line(RV_P,y,RV_P+RV_CW*k,y,.4);p.text(l,RV_P,y+66,{size:40,w:600,k});p.text(s,RV_P,y+112,{size:30,a:.75,k});p.fig(v,RV_W-RV_P,y+104,{size:86,w:400,align:'right',max:470,k:p.raw(.9+i*.16,.8)});});
     p.text('From Garmin, so it stays on this screen.',RV_P,1262,{size:32,a:.75,k:p.at(1.4)});
   }};
 }
@@ -1163,6 +1176,7 @@ function rvAllCards(r,env){
   if(rvEmojiWorth(r.emoji))add(rvEmojiCard(r));
 
   add(rvBodyCard(r));
+  {const s=rvSleepCard(r);if(s)add(s);}
 
   const facts=rvFacts(r);
   rvBetweenCards(add,r,env.between);
