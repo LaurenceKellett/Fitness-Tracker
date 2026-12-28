@@ -399,7 +399,6 @@ function rvCards(r,env){
 
   if(rvEmojiWorth(r.emoji))add(rvEmojiCard(r));
 
-  {const b=rvBodyCard(r);if(b)add(b);}
 
   rvBetweenCards(add,r,env.between);
   add(rvFinaleCard(r));
@@ -749,17 +748,6 @@ function rvPeopleCard(r){const top=r.people.slice(0,5);
       p.text(rvTogether(q),RV_P,y+size*.2+32,{size:28,a:.75,k});y+=size*.2+50;});
     if(r.kudos)p.text(`${rvInt(r.kudos)} kudos`,RV_P,1210,{size:44,w:700,k:p.at(1.3)});
     if(r.liked&&r.liked.kudos>2)p.text(`Most for ${r.liked.name} (${r.liked.kudos})`,RV_P,1262,{size:34,max:RV_CW,k:p.at(1.45)});
-  }};
-}
-function rvBodyCard(r){const b=r.body,rows=[],so=r.partial&&!r.all?' so far':'';if(!b)return null;
-  if(b.sleep)rows.push(['An average night',rvHm(b.sleep),`over ${rvInt(b.nights)} nights`]);
-  if(b.rhrFrom)rows.push(['Resting heart rate',`${Math.round(b.rhrFrom)} to ${Math.round(b.rhrTo)}`,'first 30 days against the last 30']);
-  if(b.topSteps)rows.push(['Most steps in a day',rvInt(b.topSteps.n),rvDay(b.topSteps.d,r.all)]);
-  if(!b.steps&&!rows.length)return null;
-  return{key:'body',kicker:'Only you can see this one',priv:true,bg:RV_INK,alt:`Private: ${rvInt(b.steps)} steps.`,draw(p){
-    if(b.steps){p.fig(rvInt(b.steps),RV_P-8,360,{size:250,max:RV_CW,k:p.raw(.1,1)});p.text('steps'+so,RV_P,470,{size:52,w:600,k:p.at(.6)});}
-    rows.forEach(([l,v,s],i)=>{const y=560+i*200,k=p.at(.7+i*.16);p.line(RV_P,y,RV_P+RV_CW*k,y,.4);p.text(l,RV_P,y+66,{size:40,w:600,k});p.text(s,RV_P,y+112,{size:30,a:.75,k});p.fig(v,RV_W-RV_P,y+104,{size:86,w:400,align:'right',max:470,k:p.raw(.8+i*.16,.8)});});
-    p.text('From Garmin, so it stays on this screen.',RV_P,1262,{size:32,a:.75,k:p.at(1.4)});
   }};
 }
 
@@ -1162,7 +1150,6 @@ function rvAllCards(r,env){
 
   if(rvEmojiWorth(r.emoji))add(rvEmojiCard(r));
 
-  add(rvBodyCard(r));
 
   const facts=rvFacts(r);
   rvBetweenCards(add,r,env.between);
