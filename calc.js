@@ -1498,7 +1498,7 @@ function careerReview(acts,opts){
     const hours=new Array(24).fill(0);
     mine.forEach(a=>{const g=group(a);by[g]=(by[g]||0)+(a.mt||0);const d=day[dayOfYear(a.date)-1];d[g]=(d[g]||0)+(a.mt||0);if(/^\d\d:/.test(a.time||''))hours[+a.time.slice(0,2)]++;});
     const main=o=>{const x=Object.entries(o).sort((a,b)=>b[1]-a[1])[0];return x?x[0]:null;};
-    years.push({y:k,...reviewTotals(mine),by,main:main(by),len,dayG:day.map(main),hours,topHour:mine.length?hours.indexOf(Math.max(...hours)):null,
+    years.push({y:k,...reviewTotals(mine),by,main:main(by),len,dayG:day.map(daySport),hours,topHour:mine.length?hours.indexOf(Math.max(...hours)):null,
       epic:reviewEpic(mine.filter(a=>(a.polylines||[]).length))||best(mine,a=>a.mt)});
   }
   const tot=reviewTotals(all),sports={};
@@ -1523,7 +1523,7 @@ function careerReview(acts,opts){
   const used=years.filter(o=>o.n);
   return{all:true,year:'All',from,to,span:years.length,first:all[0],...tot,activeDays:tot.days,years,used:used.length,partial:today.slice(0,4)===to&&today.slice(5)<'12-31',
     sports:Object.values(sports).sort((a,b)=>b.sec-a.sec).map(s=>({...s,share:tot.sec?s.sec/tot.sec:0})),months,monthFt,pbs,edd,
-    streak,streakDays:Object.keys(day).sort().map(d=>Object.entries(day[d]).sort((a,b)=>b[1]-a[1])[0][0]),
+    streak,streakDays:Object.keys(day).sort().map(d=>daySport(day[d])),
     away:reviewAway(all,all),firsts:reviewFirsts(all,[],u),people:Object.values(people).sort((a,b)=>b.n-a.n),social:all.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
     milestones:reviewMilestones(all,u),emoji:reviewEmoji(all),longest:REVIEW_SPORTS.filter(g=>g!=='Other').map(g=>({g,act:best(all.filter(a=>group(a)===g),a=>a.dist_mi)})).filter(x=>x.act),
     temps:reviewTemps(all),
@@ -1563,6 +1563,12 @@ function reviewBars(span,mine){
 }
 /* One calendar year, or the last 30 or 90 days or twelve months: `year` is the header's own
  * token (reviewSpan). A window is held against the same days of every other year. */
+/* The sport a day is coloured by: the most moving time, except that a walk gives way to anything
+ * else of ten minutes or more, or walking the dog would paint over most of the training. */
+function daySport(by){
+  const l=Object.entries(by).sort((a,b)=>b[1]-a[1]),x=l.find(([g,sec])=>g!=='Walk'&&sec>=600&&by.Walk!=null)||l[0];
+  return x?x[0]:null;
+}
 function yearReview(acts,year,opts){
   opts=opts||{};
   const today=opts.today||todayISO(),y=String(year),span=reviewSpan(y,today),{from,to,roll}=span;
@@ -1592,7 +1598,7 @@ function yearReview(acts,year,opts){
     const s=by[g]||(by[g]={g,n:0,mi:0,sec:0,ft:0});
     s.n++;s.mi+=a.dist_mi||0;s.sec+=a.mt||0;s.ft+=a.elv||0;
   });
-  days.forEach(d=>{const k=Object.entries(d.by).sort((a,b)=>b[1]-a[1])[0];d.g=k?k[0]:null;delete d.by;});
+  days.forEach(d=>{d.g=daySport(d.by);delete d.by;});
   const sports=Object.values(by).sort((a,b)=>b.sec-a.sec);
   sports.forEach(s=>{s.share=tot.sec?s.sec/tot.sec:0;});
 
@@ -2924,7 +2930,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
-    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus,reviewInADay,reviewSpot,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,reviewHome,routeGist,reviewTurns,reviewDoor,COMPASS,reviewLand,landLine,reviewTwins,reviewTenths,reviewStill,reviewGap,reviewHalf,daySport,unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus,reviewInADay,reviewSpot,reviewDigits,evenly,turnedUp,routeKm,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,

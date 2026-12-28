@@ -256,7 +256,7 @@ function rvCards(r,env){
     rows.forEach((q,m)=>{const y=430+m*ch;p.text(q.l,RV_P,y+(ch-gy)/2+10,{size:28,w:600,a:.7});
       q.at.forEach(([d,v,i])=>{const k=p.at(.5+i*1.5/r.len,.4),x=RV_P+lx+d*cw;
         p.rect(x,y,cw-gx,ch-gy,'#e4e4e6',i<r.through?1:.45);if(v.g&&k>0)p.rect(x,y+(ch-gy)*(1-k),cw-gx,(ch-gy)*k,RV_SPORT[v.g]);});});
-    let x=RV_P;const row=1160;r.sports.slice(0,6).forEach(s=>{p.rect(x,row-20,22,22,RV_SPORT[s.g]);x+=32+p.text(s.g,x+32,row,{size:28,w:500})+26;});
+    let x=RV_P;const row=1160;r.sports.slice(0,6).forEach(s=>{p.rect(x,row-20,22,22,RV_SPORT[s.g]);x+=32+p.text(rvDayKey(s.g,r.sports.length),x+32,row,{size:28,w:500})+26;});
     if(run)p.text(r.activeDays===r.through?`Every day of ${name}${r.partial?' so far':''}`:`${r.activeDays} active days out of ${r.through}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
     else if(st&&st.len>2)p.text(`Longest streak: ${st.len} days, ${rvDay(st.from)} to ${rvDay(st.to)}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
     // The longest wait, where it says something: a week off is only a week off.
@@ -626,6 +626,8 @@ function rvRows(p,rows){
 /* What the whole stretch comes to if it is squeezed into one day. Under five minutes of it is
  * a sliver too thin to see, and then there is no card. */
 const rvInADay=r=>{const d=reviewInADay(r.sports,r.through);return d.min>=5&&r.through>=28?{...d,days:r.through}:null;};
+// The key to a grid of days: beside other sports, yellow is only the days that were nothing but a walk.
+const rvDayKey=(g,n)=>g==='Walk'&&n>1?'Only a walk':g;
 const rvDoing=r=>r.only&&r.type!=='Other'?r.only:'moving';
 const rvBlink=sec=>sec<90?rvPlural(Math.max(1,Math.round(sec)),'second','seconds'):rvHm(sec).replace(/m$/,' minutes');
 // A day as a dial, midnight at the top and noon at the bottom, with what was done as one slice of it.
@@ -1043,7 +1045,7 @@ function rvAllCards(r,env){
       // A square a day, in the order they came.
       const h=730;let cols=10;while(Math.ceil(ds.length/cols)*RV_CW/cols>h)cols++;const s=RV_CW/cols,gap=Math.min(6,s*.18),rows=Math.ceil(ds.length/cols);
       ds.forEach((g,i)=>{const k=p.at(.6+(i/cols|0)*(1.6/rows)+(i%cols)*.004,.3);if(k>0)p.rect(RV_P+(i%cols)*s,480+Math.floor(i/cols)*s,(s-gap),(s-gap),RV_SPORT[g],k);});
-      let x=RV_P;[...new Set(ds)].slice(0,6).forEach(g=>{p.rect(x,1242,22,22,RV_SPORT[g]);x+=32+p.text(g,x+32,1262,{size:28,w:500})+26;});
+      let x=RV_P;[...new Set(ds)].slice(0,6).forEach(g=>{p.rect(x,1242,22,22,RV_SPORT[g]);x+=32+p.text(rvDayKey(g,new Set(ds).size),x+32,1262,{size:28,w:500})+26;});
     }});}
 
   if(r.sec>3600)add({key:'hours',kicker:'Time',bg:RV_INK,alt:`${rvInt(r.sec/3600)} hours: ${r.sports.slice(0,4).map(s=>`${RV_NAME[s.g].toLowerCase()} ${Math.round(s.share*100)}%`).join(', ')}.`,draw(p){

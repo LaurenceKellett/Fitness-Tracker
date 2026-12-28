@@ -1651,6 +1651,8 @@ different moments, so they cannot disagree.
 - **A run of days counts from where it began** (`streakUpTo`), not from 1 January. One that
   was already going when the year started takes the Days card, because a year's own longest
   streak can never be more than the year.
+- **A day has one colour** (`daySport`): the sport with the most moving time. A walk gives way to anything
+  else of ten minutes or more, and the key says *Only a walk*. Outdoor and indoor rides count separately.
 - **A first is not a record.** `reviewFirsts` lists the first time for anything: a sport, a
   distance (100 km, 100 miles, 5 km up to the marathon) or a climb. One outing takes the
   longest it earned, and is not then also listed as the longest ride. A year with a handful

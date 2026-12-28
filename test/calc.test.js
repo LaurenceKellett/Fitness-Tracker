@@ -23,7 +23,7 @@ const {
   reviewDaylight, reviewEmoji, reviewRace, reviewMilestones, reviewPassed,
   routeGist, reviewTurns, reviewDoor, reviewLand, landLine, reviewTwins, reviewTenths, reviewStill, reviewGap,
   reviewHalf, reviewDigits, turnedUp, routeKm,
-  unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus, reviewInADay, reviewSpot,
+  unitShape, shapeBits, shapeShare, shapeEgg, reviewLookalikes, reviewVersus, reviewInADay, daySport, reviewSpot,
 } = calc;
 
 const miles = () => setScope({ unit: 'mi' });
@@ -2456,6 +2456,14 @@ describe('the later cards of a look back', () => {
     expect(reviewVersus([2024, 2025, 2026].map((y) => ({ ...best(y, { pr_5km: 1200 }), type: 'Ride' })), '2026')).toBe(null);
     const half = [best(2024, { pr_hm: 6000 }), best(2025, { pr_hm: 5400 }), best(2026, { pr_hm: 5700 })];
     expect(reviewVersus(half, '2025')[0].name).toBe('half marathon'); expect(reviewVersus(half, '2026')).toBe(null);
+  });
+
+  it('colours a day by its longest sport, but lets a walk give way', () => {
+    expect(daySport({ Run: 1800, Ride: 5400 })).toBe('Ride');
+    expect(daySport({ Walk: 7200, Run: 600, Ride: 900 })).toBe('Ride');
+    expect(daySport({ Walk: 7200, Run: 599 })).toBe('Walk');
+    expect(daySport({ Walk: 0, Run: 0 })).toBe('Walk');
+    expect([daySport({ Run: 120 }), daySport({})]).toEqual(['Run', null]);
   });
 
   it('squeezes a stretch of days into one', () => {
