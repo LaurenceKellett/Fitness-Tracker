@@ -2133,11 +2133,10 @@ function reviewBody(days,span){
   const enough=span&&span.len<45?20:30;
   if(list.length<enough)return null;
   const mean=(xs)=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
-  const steps=list.filter(v=>v.steps>0),slept=list.filter(v=>v.sleepSec>0),scored=list.filter(v=>v.sleepScore>0),rhr=list.filter(v=>v.rhr>0);
+  const steps=list.filter(v=>v.steps>0),slept=list.filter(v=>v.sleepSec>0),rhr=list.filter(v=>v.rhr>0);
   const top=steps.reduce((b,v)=>!b||v.steps>b.steps?v:b,null);
   return{steps:steps.reduce((s,v)=>s+v.steps,0),stepDays:steps.length,topSteps:top?{d:top.d,n:top.steps}:null,
     sleep:slept.length>=enough?mean(slept.map(v=>v.sleepSec)):null,nights:slept.length,
-    score:scored.length>=enough?mean(scored.map(v=>v.sleepScore)):null,scoreNights:scored.length,
     rhrFrom:rhr.length>=60?mean(rhr.slice(0,30).map(v=>v.rhr)):null,rhrTo:rhr.length>=60?mean(rhr.slice(-30).map(v=>v.rhr)):null};
 }
 /* One line for the year, and it has to be true. A sport counts as the story when it beat
