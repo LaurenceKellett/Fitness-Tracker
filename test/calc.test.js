@@ -19,7 +19,8 @@ const {
   healthNight, restingHrTrend, hrvRecent, recoveryVerdict, respTrend, healthRange, healthAutoUnit,
   healthBuckets, nightMinutes, nightClock, sdOf, garminMatch, teLabel,
   streakUpTo, careerReview, reviewSpan, reviewBars, crc32, zipParts, mp4Parts, logFresh, logMatches, logChips, logDrop, reviewFirsts, reviewLoop, effortOf, leastSquares, sameHeartRate, rideRunLink, shoeLimit, regularRoutes, routeCells, yearReview, reviewYears, reviewPrompt, reviewDistanceLine, reviewClimbLine,
-  setScope,
+  setScope, highPoint, osGrid, osNear, kmSquares, reviewSquares, reviewTrips, reviewRaces, reviewTemps, sunTimes, clockAhead,
+  reviewDaylight, reviewEmoji, reviewRace, reviewMilestones, reviewPassed,
 } = calc;
 
 const miles = () => setScope({ unit: 'mi' });
@@ -1852,7 +1853,6 @@ describe('yearReview', () => {
   it('reads the small hours as the night before, not as an early start', () => {
     const r = at('2026');
     expect([r.early.time, r.late.time]).toEqual(['06:05', '20:40']);
-    expect([r.cold.temp, r.hot.temp]).toEqual([-2, 24]);
   });
 
   it('says who you were out with and what you wore', () => {
@@ -2155,6 +2155,121 @@ describe('one file for many', () => {
       expect(Buffer.compare(Buffer.from(all.subarray(from, from + size)), Buffer.from(f.data))).toBe(0);
       at += 46 + n;
     });
+  });
+});
+
+describe('the cards of a look back', () => {
+  // Google's polyline encoding, so the squares can be asked about lines made up here.
+  const enc = (pts) => { let p = [0, 0], out = ''; pts.forEach((q) => { const c = q.map((v) => Math.round(v * 1e5)); c.forEach((v, i) => { let d = v - p[i]; d = d < 0 ? ~(d << 1) : d << 1; while (d >= 32) { out += String.fromCharCode((32 | (d & 31)) + 63); d >>= 5; } out += String.fromCharCode(d + 63); }); p = c; }); return out; };
+  const act = (id, date, type, dist_mi, o = {}) => ({ id, date, time: '08:00', name: id, type, dist_mi, mt: dist_mi * 300, elv: 0, ...o });
+  const home = { near_home: true, lat: 53.8, lng: -2.6 }, days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10));
+
+  it('puts the Ordnance Survey\'s own worked example where they do', () => {
+    const [e, n] = osGrid(52 + 39 / 60 + 28.723 / 3600, 1 + 42 / 60 + 57.787 / 3600);
+    expect(Math.hypot(e - 651.4099, n - 313.1773)).toBeLessThan(0.005);
+    // The quick reading between corners stays within three metres of it, end to end.
+    [[50.1, -5.5], [53.77, -2.63], [58.6, -3.1], [54.6, -7.9], [60.3, -1.2]].forEach(([a, b]) => {
+      const x = osGrid(a, b), y = osNear(a, b); expect(Math.hypot(x[0] - y[0], x[1] - y[1])).toBeLessThan(0.003);
+    });
+  });
+
+  it('fills every square a line goes through, and none under a gap or on Zwift', () => {
+    const line = (pts, o) => ({ ...act('l', '2026-05-01', 'Ride', 5), lat: pts[0][0], lng: pts[0][1], polylines: [enc(pts)], ...o });
+    // Two points three kilometres apart, north: the squares between them count too.
+    const up = kmSquares(line([[53.8, -2.6], [53.827, -2.6]]));
+    expect(up.size).toBeGreaterThanOrEqual(3); expect(up.size).toBeLessThanOrEqual(5);
+    // Thirty kilometres with nothing in between is a train.
+    expect(kmSquares(line([[53.8, -2.6], [54.07, -2.6]])).size).toBe(2);
+    expect(kmSquares(line([[53.8, -2.6], [53.827, -2.6]], { type: 'VirtualRide' })).size).toBe(0);
+    expect(kmSquares(line([[41.38, 2.17], [41.4, 2.17]])).size).toBe(0);
+  });
+
+  it('tells new squares from old ones, and finds the busiest block', () => {
+    const at = (id, date, lat) => act(id, date, 'Run', 3, { lat, lng: -2.6, polylines: [enc([[lat, -2.6], [lat + 0.018, -2.6]])] });
+    const acts = [at('a', '2025-03-01', 53.8), at('b', '2025-04-01', 54.6), at('c', '2026-03-01', 53.8), at('d', '2026-04-01', 53.9)];
+    const q = reviewSquares(acts, { from: '2026-01-01', to: '2026-12-31' }, () => true);
+    expect(q.n).toBe(q.fresh * 2);                       // one way round again, one for the first time
+    expect(q.before.length).toBeGreaterThan(1);
+    expect(q.busy).toMatchObject({ n: q.n, side: 40 });
+    // With room to spare the squares sit in the middle of the block, not in a corner.
+    const e = q.list.map((s) => s[0] - q.busy.e); expect(Math.min(...e)).toBeGreaterThan(10); expect(Math.max(...e)).toBeLessThan(30);
+    expect(reviewSquares(acts, { from: '2024-01-01', to: '2024-12-31' }, () => true)).toBeNull();
+    expect(reviewSquares(acts, { from: '2026-01-01', to: '2026-12-31' }, () => false)).toBeNull();
+  });
+
+  it('does not believe a summit higher than the climbing', () => {
+    expect(highPoint({ elev_hi: 16000, elev_lo: -90, elv: 2400 })).toBe(0);
+    expect(highPoint({ elev_hi: 2800, elev_lo: 300, elv: 2700 })).toBe(2800);
+    expect(highPoint({ elev_hi: 500 })).toBe(500);
+    expect(highPoint({})).toBe(0);
+  });
+
+  it('takes the temperature from rides, never from a watch on a wrist', () => {
+    const t = [act('ride', '2026-01-05', 'Ride', 20, { temp: 4 }), act('walk', '2026-01-05', 'Walk', 3, { temp: 26 }), act('run', '2026-01-06', 'Run', 6, { temp: 12 }), act('fault', '2026-08-27', 'Ride', 0, { temp: 0 })];
+    expect(reviewTemps(t).map((x) => x.t)).toEqual([4]);
+  });
+
+  it('makes one race of a triathlon, changes and all', () => {
+    const leg = (word, time, et, mi, type) => act('Lake Triathlon - ' + word, '2026-09-01', type, mi, { id: word, time, et });
+    const [r, ...rest] = reviewRaces([leg('Run', '11:00', 3600, 6, 'Run'), leg('Swim', '08:30', 1800, 1, 'Swim'), leg('Bike', '09:05', 6600, 25, 'Ride')]);
+    expect(rest).toEqual([]);
+    expect(r).toMatchObject({ name: 'Lake Triathlon', legs: ['swim', 'ride', 'run'], mi: 32, sec: 3.5 * 3600 });
+    // Clocks that overlap cannot say when it ended, so the legs are added up.
+    expect(reviewRaces([leg('Swim', '09:30', 1800, 1, 'Swim'), leg('Bike', '09:05', 6600, 25, 'Ride')])[0].sec).toBe(8400);
+    const one = act('Town Half Marathon', '2026-05-01', 'Run', 6.2, { et: 2400 });
+    expect(reviewRaces([one])[0]).toMatchObject({ name: 'Town Half Marathon', legs: [], sec: 2400 });
+    expect(reviewRaces([one], { ['race:' + one.id]: 1 })).toEqual([]);
+    expect(reviewRaces([{ ...one, name: 'Lunch Run' }])).toEqual([]);
+  });
+
+  it('keeps a trip whole until there is an outing at home', () => {
+    const base = days('2026-01-01', 10).map((d) => act('h' + d, d, 'Walk', 2, home)), away = (id, date, type = 'Walk') => act(id, date, type, 3, { near_home: false, lat: 41.4, lng: 2.2 });
+    const all = [...base, away('a', '2026-05-01'), away('b', '2026-05-04', 'Run'), act('back', '2026-05-06', 'Walk', 2, home), away('c', '2026-05-07'), away('d', '2026-05-20')];
+    expect(reviewTrips(all, all).map((t) => [t.from, t.to, t.n, t.days])).toEqual([['2026-05-01', '2026-05-04', 2, 4], ['2026-05-07', '2026-05-07', 1, 1], ['2026-05-20', '2026-05-20', 1, 1]]);
+    // Only the runs asked for: still the same trip, with the one run in it.
+    const runs = all.filter((a) => a.type === 'Run');
+    expect(reviewTrips(runs, all, all).map((t) => [t.from, t.to, t.n, t.dist])).toEqual([['2026-05-01', '2026-05-04', 1, 3]]);
+  });
+
+  it('knows when the sun was up, and when the clocks were ahead', () => {
+    const near = (got, want) => expect(Math.abs(got - want)).toBeLessThan(4), min = (h, m) => h * 60 + m;
+    // London: 04:43 and 21:21 by the clock in midsummer, 08:04 and 15:53 in midwinter.
+    const j = sunTimes('2026-06-21', 51.5, -0.12), d = sunTimes('2026-12-21', 51.5, -0.12);
+    near(j[0], min(3, 43)); near(j[1], min(20, 21)); near(d[0], min(8, 4)); near(d[1], min(15, 53));
+    expect([clockAhead('2026-06-21', 'Europe/London'), clockAhead('2026-12-21', 'Europe/London')]).toEqual([60, 0]);
+  });
+
+  it('counts what began in the dark, at home only', () => {
+    const span = { from: '2026-01-01', to: '2026-01-31', len: 31 };
+    const acts = days('2026-01-01', 24).map((d, i) => act('w' + i, d, 'Walk', 2, { ...home, mt: 1800, time: i < 6 ? '06:30' : '12:00' }));
+    const r = reviewDaylight(acts, acts, span);
+    expect([r.n, r.began, r.dark, r.sun.length]).toEqual([24, 6, 180, 31]);
+    const abroad = [...acts, act('far', '2026-01-30', 'Run', 3, { lat: 41.4, lng: 2.2, time: '05:00' })];
+    expect(reviewDaylight(abroad, abroad, span)).toMatchObject({ n: 24, began: 6 });
+    expect(reviewDaylight(acts.slice(0, 19), acts, span)).toBeNull();
+  });
+
+  it('reads an emoji whole, once an outing', () => {
+    const e = reviewEmoji([act('🐾 walk 🐾', '2026-02-01', 'Walk', 1), act('Dogs 🐾', '2026-01-01', 'Walk', 1), act('Best man 🤵🏼‍♂️', '2026-03-01', 'Run', 1), act('No. 7', '2026-03-02', 'Run', 1)]);
+    expect(e).toEqual([{ e: '🐾', n: 2, from: '2026-01-01' }, { e: '🤵🏼‍♂️', n: 1, from: '2026-03-01' }]);
+  });
+
+  it('runs this year against the others and stops it at today', () => {
+    const acts = [act('a', '2024-01-01', 'Ride', 50), act('b', '2024-12-01', 'Ride', 500), act('c', '2025-01-02', 'Ride', 30), act('d', '2026-01-03', 'Ride', 40)];
+    const spans = ['2024', '2025', '2026'].map((y) => ({ y, from: `${y}-01-01`, to: `${y}-12-31` })), r = reviewRace(acts, spans, '2026', 10), me = r.rows.find((o) => o.y === '2026');
+    expect(me.at).toHaveLength(10); expect(me.at.slice(1, 4)).toEqual([0, 40, 40]);
+    expect([r.place, r.n]).toEqual([2, 3]);
+    expect(reviewRace(acts, spans.slice(1), '2026', 10)).toBeNull();
+  });
+
+  it('times each round number of miles, and finds the last one to go by', () => {
+    const acts = days('2026-01-01', 60).map((d, i) => act('r' + i, d, 'Ride', i < 30 ? 10 : 40));   // 300, then 1,200
+    const m = reviewMilestones(acts, 'mi');
+    expect([m.step, m.rows.length, m.rows[0].goal, m.over]).toEqual([250, 6, 250, 0]);
+    expect(m.rows[0].days).toBeGreaterThan(m.rows[2].days);
+    expect(reviewMilestones(acts.slice(0, 5), 'mi')).toBeNull();
+    expect(reviewPassed(acts, { from: '2026-01-01', to: '2026-12-31' }, 'mi')).toMatchObject({ goal: 1000 });
+    expect(reviewPassed(acts, { from: '2026-02-28', to: '2026-12-31' }, 'mi')).toBeNull();
   });
 });
 

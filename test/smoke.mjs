@@ -752,10 +752,19 @@ async function main() {
         const m = document.getElementById('tab-review')._made;
         return { keys: m.cards.map((c) => c.key), alts: m.cards.every((c) => !!c.alt), acts: m.r.n, real: ALL_DATA.filter((a) => a.date.startsWith(m.r.year)).length };
       });
-      assert(['cover', 'distance', 'days', 'finale'].every((k) => made.keys.includes(k)), `cards are ${made.keys}`);
+      assert(['cover', 'distance', 'days', 'sports', 'squares', 'finale'].every((k) => made.keys.includes(k)), `cards are ${made.keys}`);
+      // Hours against miles is there only when the two tell different stories.
+      const rates = await page.evaluate(() => {
+        const s = (g, h, mi) => ({ g, sec: h * 3600, mi }), was = document.getElementById('tab-review')._made.r.sports, far = { sports: [s('Walk', 50, 125), s('Ride', 50, 875)] };
+        const say = (g) => { const t = was.reduce((a, o) => [a[0] + o.sec, a[1] + o.mi], [0, 0]), o = was.find((x) => x.g === g); return Math.abs(o.sec / t[0] - o.mi / t[1]); };
+        return { far: rvRatesWorth(far), alt: rvRatesCard(far).alt, near: rvRatesWorth({ sports: [s('Ride', 76, 1368), s('Virtual', 24, 506)] }), one: rvRatesWorth({ sports: [s('Run', 9, 60)] }), gap: Math.max(...was.map((o) => say(o.g))) };
+      });
+      assert(rates.far && !rates.near && !rates.one, `hours against miles: ${JSON.stringify(rates)}`);
+      assert(/^Walking was 50% of the hours and 13% of the /.test(rates.alt), `the card says: ${rates.alt}`);
+      assert(made.keys.includes('rates') === rates.gap >= 0.08, `a gap of ${rates.gap} and the cards are ${made.keys}`);
       assert(made.alts, 'a card has no words for a screen reader');
       assert(made.acts === made.real, `the review counted ${made.acts} of ${made.real}`);
-      assert(!made.keys.includes('reach'), 'a finished year offers something still to reach');
+      assert(new Set(made.keys).size === made.keys.length, `a card is there twice: ${made.keys}`);
       await page.click('#tab-review .rv-main');
       await page.waitForSelector('#rvPlay');
       await page.keyboard.press('ArrowRight');

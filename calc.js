@@ -114,6 +114,16 @@ function isFootSport(g){return g==='Run'||g==='Walk';}
 // Strava's workout_type: 1 is a race for runs, 11 is a race for rides.
 function isRace(a){return a.wtype===1||a.wtype===11;}
 
+// The highest point an activity reached, or 0 when the barometer made it up. Nobody stands
+// further above the lowest point of a ride than the ride climbed, give or take what the
+// climbing figure smooths away: a 16,000 ft summit with 2,000 ft of climbing is a fault.
+// The price is a one-way descent, which starts at its top and is turned away with them.
+function highPoint(a){
+  const hi=a.elev_hi||0;
+  if(!hi||a.elev_lo==null)return hi;
+  return hi-a.elev_lo<=(a.elv||0)*1.15+150?hi:0;
+}
+
 // ── DAY OF YEAR ──
 // The unit that makes a part-finished year comparable with a finished one. A
 // year-to-date total held up against a full previous year is not a comparison,
@@ -1469,7 +1479,8 @@ function reviewFirsts(mine,earlier,u){
 }
 // The way round you went most, out of anything with a line. Null until it is five times.
 function reviewLoop(acts,groups){
-  return (groups||['Run','Ride','Walk']).map(g=>{const x=regularRoutes(acts.filter(a=>typeGroup(a.type)===g)).routes[0];return x&&{...x,g,mi:x.acts.reduce((s,a)=>s+a.dist_mi,0)};})
+  // Round the block with the dog is a mile and a half, so a walk may be shorter than the rest.
+  return (groups||['Run','Ride','Walk']).map(g=>{const x=regularRoutes(acts.filter(a=>typeGroup(a.type)===g),{least:g==='Walk'?.5:2}).routes[0];return x&&{...x,g,mi:x.acts.reduce((s,a)=>s+a.dist_mi,0)};})
     .filter(Boolean).sort((a,b)=>b.n-a.n)[0]||null;
 }
 /* Every year at once. The same activities, but the story is what changed, so most of it is
@@ -1503,7 +1514,7 @@ function careerReview(acts,opts){
   const edd=[['ride',a=>['Ride','Virtual'].includes(group(a))],['run',a=>group(a)==='Run']].map(([word,f])=>({word,by:eddBy(f)})).filter(e=>e.by[e.by.length-1].e>=5).sort((a,b)=>b.by[b.by.length-1].e-a.by[a.by.length-1].e);
   const people={},gear={};
   all.forEach(a=>{
-    extractPartners(a.name).forEach(p=>{const k=socCanon(p),x=people[k]=people[k]||{name:p,n:0,from:a.date};x.n++;x.to=a.date;});
+    extractPartners(a.name).forEach(p=>{const k=socCanon(p),x=people[k]=people[k]||{name:p,n:0,mi:0,sec:0,from:a.date};x.n++;x.mi+=a.dist_mi||0;x.sec+=a.mt||0;x.to=a.date;});
     if(a.gear){const x=gear[a.gear]=gear[a.gear]||{name:a.gear,n:0,mi:0,sec:0,from:a.date,types:{}};x.n++;x.mi+=a.dist_mi||0;x.sec+=a.mt||0;x.to=a.date;const g=group(a);x.types[g]=(x.types[g]||0)+1;}
   });
   const sk=recLongestStreak(all),live=streakUpTo(all,today);
@@ -1514,6 +1525,8 @@ function careerReview(acts,opts){
     sports:Object.values(sports).sort((a,b)=>b.sec-a.sec).map(s=>({...s,share:tot.sec?s.sec/tot.sec:0})),months,monthFt,pbs,edd,
     streak,streakDays:Object.keys(day).sort().map(d=>Object.entries(day[d]).sort((a,b)=>b[1]-a[1])[0][0]),
     away:reviewAway(all,all),firsts:reviewFirsts(all,[],u),people:Object.values(people).sort((a,b)=>b.n-a.n),social:all.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
+    milestones:reviewMilestones(all,u),emoji:reviewEmoji(all),longest:REVIEW_SPORTS.filter(g=>g!=='Other').map(g=>({g,act:best(all.filter(a=>group(a)===g),a=>a.dist_mi)})).filter(x=>x.act),
+    temps:reviewTemps(all),
     gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),kudos:tot.kudos,liked:best(all,a=>a.kudos||0),body:reviewBody(opts.days,null)};
 }
 /* The stretch a look back covers: a calendar year, or one of the header's rolling windows,
@@ -1568,13 +1581,14 @@ function yearReview(acts,year,opts){
   const {bars,word:barWord}=reviewBars(span,mine);
   // The ridge of the climbing card: a point a week, or a day when there are only thirty.
   const each=len>45?7:1,pad=roll?(each-len%each)%each:0;
-  const weekFt=new Array(Math.ceil(len/each)).fill(0),hours=new Array(24).fill(0),dow=new Array(7).fill(0),by={};
+  const weekFt=new Array(Math.ceil(len/each)).fill(0),weekBy=weekFt.map(()=>({})),dowSec=new Array(7).fill(0),mon={},hours=new Array(24).fill(0),dow=new Array(7).fill(0),by={};
   mine.forEach(a=>{
     const g=typeGroup(a.type),i=daysBetween(from,a.date)-1,d=days[i];
     d.sec+=a.mt||0;d.mi+=a.dist_mi||0;d.by[g]=(d.by[g]||0)+(a.mt||0);
     weekFt[Math.floor((i+pad)/each)]+=a.elv||0;
     if(/^\d\d:/.test(a.time||''))hours[+a.time.slice(0,2)]++;
-    dow[(new Date(a.date+'T12:00:00Z').getUTCDay()+6)%7]++;
+    const wb=weekBy[Math.floor((i+pad)/each)],wd=(new Date(a.date+'T12:00:00Z').getUTCDay()+6)%7;wb[g]=(wb[g]||0)+(a.mt||0);
+    dow[wd]++;dowSec[wd]+=a.mt||0;const mk=dayOn(a.date,-wd),mw=mon[mk]=mon[mk]||{from:mk,sec:0,mi:0,n:0};mw.sec+=a.mt||0;mw.mi+=a.dist_mi||0;mw.n++;
     const s=by[g]||(by[g]={g,n:0,mi:0,sec:0,ft:0});
     s.n++;s.mi+=a.dist_mi||0;s.sec+=a.mt||0;s.ft+=a.elv||0;
   });
@@ -1591,16 +1605,15 @@ function yearReview(acts,year,opts){
   const place=k=>1+years.filter(o=>o.y!==label&&o[k]>tot[k]).length;
   const before=String(+y-1),prevActs=roll?(spans[1]?inSpan(spans[1]):[]):all.filter(a=>a.date.slice(0,4)===before&&(!partial||dayOfYear(a.date)<=span.through));
   const prev=prevActs.length?reviewTotals(prevActs):null;
+  if(prev){prev.by={};prevActs.forEach(a=>{const g=typeGroup(a.type);prev.by[g]=(prev.by[g]||0)+(a.mt||0);});}
 
   // Outdoors with a line to draw first: the day you will remember is the one on a map.
   const lines=mine.filter(a=>(a.polylines||[]).length);
   const epic=reviewEpic(lines)||best(mine,a=>a.mt);
   const longest=REVIEW_SPORTS.map(g=>({g,act:best(mine.filter(a=>typeGroup(a.type)===g),a=>a.dist_mi)})).filter(x=>x.act&&x.g!=='Other');
-  const climb=best(mine,a=>a.elv),high=best(mine.filter(a=>typeGroup(a.type)!=='Virtual'),a=>a.elev_hi);
+  const climb=best(mine,a=>a.elv),high=best(mine.filter(a=>typeGroup(a.type)!=='Virtual'),highPoint);
 
-  // Temperature is only weather outdoors. Clock times come from the watch, not the sun.
-  const out=mine.filter(a=>a.temp!=null&&!['Virtual','Swim','Other'].includes(typeGroup(a.type)));
-  const cold=out.reduce((b,a)=>!b||a.temp<b.temp?a:b,null),hot=out.reduce((b,a)=>!b||a.temp>b.temp?a:b,null);
+  // Clock times come from the watch, not the sun.
   // Before 3am belongs to the night before, so it is neither early nor late.
   const timed=mine.filter(a=>/^\d\d:\d\d/.test(a.time||'')&&a.time>='03:00');
   const early=timed.reduce((b,a)=>!b||a.time<b.time?a:b,null),late=timed.reduce((b,a)=>!b||a.time>b.time?a:b,null);
@@ -1622,7 +1635,7 @@ function yearReview(acts,year,opts){
   const edd=[['riding',rides],['running',runs]].map(([word,f])=>({word,was:eOf(earlier.filter(f)),now:eOf(earlier.concat(mine).filter(f))})).filter(e=>e.now>e.was&&e.was>0);
 
   const people={};
-  mine.forEach(a=>extractPartners(a.name).forEach(p=>{const k=socCanon(p);(people[k]=people[k]||{name:p,n:0}).n++;}));
+  mine.forEach(a=>extractPartners(a.name).forEach(p=>{const k=socCanon(p);const x=people[k]=people[k]||{name:p,n:0,mi:0,sec:0};x.n++;x.mi+=a.dist_mi||0;x.sec+=a.mt||0;}));
   const gear={};
   mine.forEach(a=>{if(!a.gear)return;const x=gear[a.gear]=gear[a.gear]||{name:a.gear,n:0,mi:0,sec:0,types:{}};x.n++;x.mi+=a.dist_mi||0;x.sec+=a.mt||0;const g=typeGroup(a.type);x.types[g]=(x.types[g]||0)+1;});
 
@@ -1635,9 +1648,15 @@ function yearReview(acts,year,opts){
   const r={year:y,label,roll,from,to,barWord,bars,partial,through,daysLeft:partial?len-span.through:0,len,...tot,days,activeDays:tot.days,sports,years,
     prev,rank:{n:years.length,mi:place('mi'),sec:place('sec'),ft:place('ft'),days:place('days')},
     streak:recLongestStreak(mine),run:streakUpTo(all,to),away:reviewAway(mine,all),weekFt,hours,dow,topHour:hours.indexOf(Math.max(...hours)),topDow:dow.indexOf(Math.max(...dow)),
-    epic,longest,climb,high,cold:cold&&hot&&cold!==hot?cold:null,hot:cold&&hot&&cold!==hot?hot:null,early,late,
+    epic,longest,climb,high,early,late,
     pbs,furthest,edd,firsts:reviewFirsts(mine,earlier,opts.unit||unit),loop:reviewLoop(mine),people:Object.values(people).sort((a,b)=>b.n-a.n),social:mine.filter(a=>extractPartners(a.name).length||(a.athletes||1)>1).length,
-    liked:best(mine,a=>a.kudos),gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),zwift,body:reviewBody(opts.days,span)};
+    liked:best(mine,a=>a.kudos),gear:Object.values(gear).sort((a,b)=>b.mi-a.mi),zwift,body:reviewBody(opts.days,span),
+    // Weekdays by the average of that weekday, over the weeks there have been.
+    weekBy,dowAvg:dowSec.map((v,i)=>{let c=0;for(let d=0;d<through;d++)if((new Date(dayOn(from,d)+'T12:00:00Z').getUTCDay()+6)%7===i)c++;return c?v/c:0;}),
+    bigWeek:len>45?Object.values(mon).reduce((b,w)=>!b||w.sec>b.sec?w:b,null):null,
+    race:len>180?reviewRace(all,roll?spans:known.map(k=>({y:k,from:`${k}-01-01`,to:`${k}-12-31`})),label,through):null,
+    races:reviewRaces(mine,opts.seen),trips:reviewTrips(mine,opts.every||all,opts.every&&opts.every.filter(within)),daylight:reviewDaylight(mine,all,span),emoji:reviewEmoji(mine),passed:reviewPassed(all,span,opts.unit||unit),
+    temps:reviewTemps(mine)};
   r.headline=reviewHeadline(r,all);
   r.reach=partial?reviewReach(r,mine,today,opts.unit||unit):[];
   return r;
@@ -1656,20 +1675,185 @@ function streakUpTo(all,date){
 // miles across, furthest first. Home is the middle of everything that starts near it. Zwift
 // has coordinates too, and they are not somewhere anyone has been.
 const bearingDeg=(a,b)=>{const r=Math.PI/180,k=(b[1]-a[1])*r,y=Math.sin(k)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos(k);return(Math.atan2(y,x)/r+360)%360;};
-function reviewAway(mine,all){
+function reviewHome(all){
   const mid=v=>{const s=v.slice().sort((a,b)=>a-b);return s[Math.floor(s.length/2)];};
   const home=all.filter(a=>a.near_home===true&&a.lat&&a.lng&&typeGroup(a.type)!=='Virtual');
-  if(!home.length)return[];
-  const la=mid(home.map(a=>a.lat)),lo=mid(home.map(a=>a.lng)),out=[];
+  return home.length?[mid(home.map(a=>a.lat)),mid(home.map(a=>a.lng))]:null;
+}
+const AWAY_MI=60;
+function reviewAway(mine,all){
+  const at=reviewHome(all),out=[];if(!at)return[];const[la,lo]=at;
   mine.forEach(a=>{
     if(!a.lat||!a.lng||a.near_home||typeGroup(a.type)==='Virtual')return;
-    const mi=haversineMi([la,lo],[a.lat,a.lng]);if(mi<60)return;
+    const mi=haversineMi([la,lo],[a.lat,a.lng]);if(mi<AWAY_MI)return;
     let p=out.find(q=>haversineMi([q.lat,q.lng],[a.lat,a.lng])<=25);
     if(!p)out.push(p={lat:a.lat,lng:a.lng,mi:0,n:0,from:a.date,to:a.date,at:[],acts:[],deg:bearingDeg([la,lo],[a.lat,a.lng])});
     p.n++;p.acts.push(a);p.mi=Math.max(p.mi,mi);p.at.push([a.lat,a.lng]);
     if(a.date<p.from)p.from=a.date;if(a.date>p.to)p.to=a.date;
   });
   return out.sort((a,b)=>b.mi-a.mi);
+}
+/* ── ONE KILOMETRE SQUARES ──
+ * The Ordnance Survey's own grid, so a square here is a square on a paper map. Latitude and
+ * longitude to the grid in kilometres east and north, by way of the 1936 datum it is drawn on;
+ * good to a few metres, which the published worked example in the tests holds it to. */
+function osGrid(lat,lng){
+  const k=Math.PI/180,f0=lat*k,l0=lng*k,A=6378137,E2=.00669437999014,v0=A/Math.sqrt(1-E2*Math.sin(f0)**2);
+  const x=v0*Math.cos(f0)*Math.cos(l0),y=v0*Math.cos(f0)*Math.sin(l0),z=v0*(1-E2)*Math.sin(f0),s=1+20.4894e-6,q=k/3600,rx=-.1502*q,ry=-.2470*q,rz=-.8421*q;
+  const X=-446.448+x*s-y*rz+z*ry,Y=125.157+x*rz+y*s-z*rx,Z=-542.060-x*ry+y*rx+z*s;
+  const a=6377563.396,b=6356256.909,e2=1-b*b/a/a,p=Math.hypot(X,Y),l=Math.atan2(Y,X);let f=Math.atan2(Z,p*(1-e2));
+  for(let i=0;i<4;i++)f=Math.atan2(Z+e2*a/Math.sqrt(1-e2*Math.sin(f)**2)*Math.sin(f),p);
+  const F=.9996012717,o=49*k,n=(a-b)/(a+b),S=Math.sin(f),C=Math.cos(f),T=Math.tan(f)**2,v=a*F/Math.sqrt(1-e2*S*S),r=a*F*(1-e2)/(1-e2*S*S)**1.5,h=v/r-1,d=l+2*k;
+  const M=b*F*((1+n+1.25*n*n+1.25*n**3)*(f-o)-(3*n+3*n*n+2.625*n**3)*Math.sin(f-o)*Math.cos(f+o)+(1.875*n*n+1.875*n**3)*Math.sin(2*(f-o))*Math.cos(2*(f+o))-35/24*n**3*Math.sin(3*(f-o))*Math.cos(3*(f+o)));
+  return[(400000+v*C*d+v/6*C**3*(v/r-T)*d**3+v/120*C**5*(5-18*T+T*T+14*h-58*T*h)*d**5)/1000,
+    (M-100000+v/2*S*C*d*d+v/24*S*C**3*(5-T+9*h)*d**4+v/720*S*C**5*(61-58*T+T*T)*d**6)/1000];
+}
+// All of that for each of a million points is seconds on a phone. The grid hardly bends inside
+// a tenth of a degree, so between the corners of one it is read off straight, to within 2 m.
+const _osNode=new Map();
+function osNear(lat,lng){
+  const i=Math.floor(lat*10),j=Math.floor(lng*10),at=(a,b)=>{const k=a*1e5+b;let v=_osNode.get(k);if(!v)_osNode.set(k,v=osGrid(a/10,b/10));return v;};
+  const p=at(i,j),q=at(i+1,j),r=at(i,j+1),s=at(i+1,j+1),u=lat*10-i,w=lng*10-j,mix=n=>(p[n]*(1-u)+q[n]*u)*(1-w)+(r[n]*(1-u)+s[n]*u)*w;
+  return[mix(0),mix(1)];
+}
+const inBritain=(lat,lng)=>lat>49.8&&lat<61&&lng>-8.7&&lng<1.9,_kmOf=new WeakMap(),squareKey=(e,n)=>Math.floor(e)*10000+Math.floor(n);
+// Every square an outing passed through, corners clipped included. A gap of five kilometres
+// between two points is the watch asleep on a train, and the squares under it were not visited.
+function kmSquares(a){
+  let out=_kmOf.get(a);if(out)return out;_kmOf.set(a,out=new Set());
+  if(!a.lat||!a.lng||!inBritain(a.lat,a.lng)||typeGroup(a.type)==='Virtual')return out;
+  out.add(squareKey(...osNear(a.lat,a.lng)));
+  (a.polylines||[]).forEach(seg=>{let x0,y0,was=false;decodePolylinePts(seg).forEach(([la,lo])=>{
+    const[x,y]=osNear(la,lo);
+    if(was&&Math.floor(x)===Math.floor(x0)&&Math.floor(y)===Math.floor(y0)){x0=x;y0=y;return;}
+    if(was&&Math.hypot(x-x0,y-y0)<=5){
+      const cuts=[];for(let g=Math.ceil(Math.min(x0,x));g<Math.max(x0,x);g++)cuts.push((g-x0)/(x-x0));for(let g=Math.ceil(Math.min(y0,y));g<Math.max(y0,y);g++)cuts.push((g-y0)/(y-y0));
+      cuts.sort((p,q)=>p-q);cuts.push(1);let p=0;cuts.forEach(q=>{if(q>p){const m=(p+q)/2;out.add(squareKey(x0+(x-x0)*m,y0+(y-y0)*m));p=q;}});}
+    out.add(squareKey(x,y));x0=x;y0=y;was=true;});});
+  return out;
+}
+/* Which squares a stretch went through, in the order it got to them, which of those were new,
+ * and the ones from before it that it did not go back to. `here` says whether a point on the
+ * grid is in the country being drawn: asked of where an outing began, and of every square west of
+ * 200, since a ride in Fermanagh can be in Donegal by lunch. `busy` is the block of side `side`
+ * with most of them in it, and the middle one of those that tie. */
+const UK_KM2=244000;
+function reviewSquares(acts,span,here,side=40){
+  const seen=new Set(),now=new Map(),by={};
+  acts.filter(a=>a.date<=span.to&&a.lat&&a.lng&&inBritain(a.lat,a.lng)&&here(...osNear(a.lat,a.lng))).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).forEach(a=>{
+    const mine=a.date>=span.from;kmSquares(a).forEach(k=>{const fresh=!seen.has(k);if(k<2e6&&!here(Math.floor(k/10000)+.5,k%10000+.5))return;seen.add(k);if(mine&&!now.has(k))now.set(k,fresh);if(fresh)by[a.date.slice(0,4)]=(by[a.date.slice(0,4)]||0)+1;});});
+  if(!now.size)return null;
+  const list=[...now].map(([k,fresh])=>[Math.floor(k/10000),k%10000,fresh]),W=701,H=1301,sum=new Int32Array(W*H);
+  list.forEach(([e,n])=>{if(e>=0&&e<W-1&&n>=0&&n<H-1)sum[(n+1)*W+e+1]=1;});
+  for(let n=1;n<H;n++)for(let e=1;e<W;e++)sum[n*W+e]+=sum[(n-1)*W+e]+sum[n*W+e-1]-sum[(n-1)*W+e-1];
+  let top=0,ties=[];for(let n=0;n+side<H;n++)for(let e=0;e+side<W;e++){const v=sum[(n+side)*W+e+side]-sum[n*W+e+side]-sum[(n+side)*W+e]+sum[n*W+e];if(v>top){top=v;ties=[];}if(v===top&&v)ties.push([e,n]);}
+  const mid=i=>ties.reduce((s,t)=>s+t[i],0)/ties.length,me=mid(0),mn=mid(1),off=t=>Math.hypot(t[0]-me,t[1]-mn),pick=ties.reduce((b,t)=>off(t)<off(b)?t:b),busy={e:pick[0],north:pick[1],side,n:top};
+  return{list,n:list.length,fresh:list.filter(q=>q[2]).length,before:[...seen].filter(k=>!now.has(k)).map(k=>[Math.floor(k/10000),k%10000]),by,busy,share:list.length/UK_KM2};
+}
+/* Race days. Strava has a tick for a race and half of them were never ticked, so a race sort
+ * of name counts too, unless Data check was told it is not one. A triathlon is saved a leg at a
+ * time, and is one race: from the start of the first leg to the end of the last, so with the
+ * changes in it, or the legs added up where their clocks overlap. */
+const RACE_LEG=/^(.+?)\s+[-–—]\s+(swim|bike|cycle|ride|run)$/i,LEG_ORDER=['swim','ride','run'];
+function reviewRaces(mine,seen){
+  const out=[],done=new Set(),leg=a=>{const m=RACE_LEG.exec((a.name||'').trim());return m&&{event:m[1],word:/^(bike|cycle)$/i.test(m[2])?'ride':m[2].toLowerCase()};};
+  mine.filter(a=>isRace(a)||likelyRaces([a]).length&&!(seen||{})['race:'+a.id]).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).forEach(a=>{
+    if(done.has(a))return;
+    const l=leg(a),same=l?mine.filter(x=>{const k=x.date===a.date&&leg(x);return k&&k.event.toLowerCase()===l.event.toLowerCase();}):[a];same.forEach(x=>done.add(x));
+    const acts=same.sort((x,y)=>l?LEG_ORDER.indexOf(leg(x).word)-LEG_ORDER.indexOf(leg(y).word):0),took=x=>x.et||x.mt||0,at=x=>/^\d\d:\d\d/.test(x.time||'')?(+x.time.slice(0,2)*60+ +x.time.slice(3,5))*60:NaN;
+    const end=acts[acts.length-1],whole=at(end)+took(end)-at(acts[0]),inOrder=acts.every((x,i)=>!i||at(x)>=at(acts[i-1])+took(acts[i-1])-120);
+    out.push({name:acts.length>1?l.event:a.name,date:a.date,acts,act:acts.reduce((b,x)=>took(x)>took(b)?x:b),legs:acts.length>1?acts.map(x=>leg(x).word):[],
+      mi:acts.reduce((s,x)=>s+(x.dist_mi||0),0),sec:acts.length>1&&inOrder?whole:acts.reduce((s,x)=>s+took(x),0)});
+  });
+  return out;
+}
+/* How warm it was, from rides alone. A watch reads the wrist it is on: walks here come out at
+ * 25 degrees in January, and runs a good five over. A bike computer sits in the wind. Rides of a
+ * mile or two are the computer still warm from the house. */
+function reviewTemps(acts){
+  return acts.filter(a=>a.temp!=null&&typeGroup(a.type)==='Ride'&&a.dist_mi>=5).map(a=>({d:a.date,t:a.temp,act:a}));
+}
+/* The same outings as journeys: a trip lasts until there is an outing at home again, or until
+ * five days go by with nothing anywhere. Most outings first, since that is the holiday. */
+function reviewTrips(mine,all,every){
+  // One sport picked: the trip is still the whole trip, holding only the outings asked for.
+  if(every){const got=new Set(mine);
+    return reviewTrips(every,all).map(t=>{const acts=t.acts.filter(a=>got.has(a));
+      return{...t,acts,n:acts.length,dist:acts.reduce((s,a)=>s+(a.dist_mi||0),0),sec:acts.reduce((s,a)=>s+(a.mt||0),0)};}).filter(t=>t.n).sort((a,b)=>b.n-a.n||b.mi-a.mi);}
+  const at=reviewHome(all),out=[];if(!at)return out;let open=null;
+  mine.filter(a=>a.lat&&a.lng&&typeGroup(a.type)!=='Virtual').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).forEach(a=>{
+    const mi=a.near_home?0:haversineMi(at,[a.lat,a.lng]);
+    if(mi<AWAY_MI){open=null;return;}
+    if(!open||gapDays(open.to,a.date)>5)out.push(open={from:a.date,to:a.date,n:0,mi:0,dist:0,sec:0,acts:[]});
+    open.to=a.date;open.n++;open.mi=Math.max(open.mi,mi);open.dist+=a.dist_mi||0;open.sec+=a.mt||0;open.acts.push(a);
+  });
+  return out.map(t=>({...t,days:daysBetween(t.from,t.to)})).sort((a,b)=>b.n-a.n||b.mi-a.mi);
+}
+/* Sunrise and sunset in minutes after midnight, UTC, good to a couple of minutes. Where the
+ * sun does not set (or rise) the two are a whole day apart (or together). */
+function sunTimes(iso,lat,lng){
+  const rad=Math.PI/180,n=(Date.parse(iso+'T12:00:00Z')-Date.UTC(2000,0,1,12))/864e5,L=(280.46+.9856474*n)%360,G=(357.528+.9856003*n)*rad;
+  const l=(L+1.915*Math.sin(G)+.02*Math.sin(2*G))*rad,e=23.439*rad,dec=Math.asin(Math.sin(e)*Math.sin(l)),ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))/rad;
+  const eq=((L-ra+180)%360+360)%360-180,c=(Math.sin(-.833*rad)-Math.sin(lat*rad)*Math.sin(dec))/(Math.cos(lat*rad)*Math.cos(dec));
+  const half=Math.acos(Math.max(-1,Math.min(1,c)))/rad*4,noon=720-4*lng-4*eq;
+  return[noon-half,noon+half];
+}
+// How far a place's clocks are ahead of UTC, in minutes, at noon on a day.
+const _clocks={};
+function clockAhead(iso,tz){
+  const f=_clocks[tz]||(_clocks[tz]=new Intl.DateTimeFormat('en-GB',{timeZone:tz||undefined,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+  const t=Date.parse(iso+'T12:00:00Z'),p=Object.fromEntries(f.formatToParts(new Date(t)).map(x=>[x.type,x.value]));
+  return Math.round((Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute)-t)/60000);
+}
+/* When each outing was, against the sun at home. The clocks are Britain's when home is there,
+ * whatever the phone says, or a review opened on holiday would move the dawn. Only outings
+ * within reach of home are held against it: a walk on the other side of the world had a sun of
+ * its own, and one on the turbo had none. */
+function reviewDaylight(mine,all,span){
+  const at=reviewHome(all),timed=mine.filter(a=>/^\d\d:\d\d/.test(a.time||''));if(!at||timed.length<20)return null;
+  const tz=at[0]>49.8&&at[0]<61&&at[1]>-8.3&&at[1]<1.8?'Europe/London':undefined,sun=[];
+  for(let i=0;i<span.len;i++){const d=dayOn(span.from,i),o=clockAhead(d,tz);sun.push(sunTimes(d,...at).map(m=>m+o));}
+  let n=0,began=0,dark=0;
+  const bars=timed.map(a=>{
+    const i=gapDays(span.from,a.date),t=+a.time.slice(0,2)*60+ +a.time.slice(3,5),e=t+Math.max(1,(a.mt||0)/60),g=typeGroup(a.type),[r,s]=sun[i]||[0,1440];
+    if(g!=='Virtual'&&(a.near_home||a.lat&&a.lng&&haversineMi(at,[a.lat,a.lng])<AWAY_MI)){n++;if(t<r||t>s)began++;dark+=e-t-Math.max(0,Math.min(e,s)-Math.max(t,r));}
+    return{i,t,e:Math.min(1440,e),g};});
+  return{sun,bars,n,began,dark:Math.round(dark)};
+}
+/* The emoji in the titles, most used first: a year in the words its owner chose. Counted once
+ * an outing, and as whole characters, so a groom is not also a man and a skin tone. */
+function reviewEmoji(acts){
+  const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('en',{granularity:'grapheme'}):null,got={};
+  (acts||[]).forEach(a=>{const s=a.name||'',all=seg?[...seg.segment(s)].map(x=>x.segment):s.match(/\p{Extended_Pictographic}\ufe0f?/gu)||[];
+    new Set(all.filter(x=>/\p{Extended_Pictographic}/u.test(x))).forEach(e=>{const o=got[e]=got[e]||{e,n:0,from:a.date};o.n++;if(a.date<o.from)o.from=a.date;});});
+  return Object.values(got).sort((a,b)=>b.n-a.n||a.from.localeCompare(b.from));
+}
+/* How the miles built up, day by day, in this stretch and in the same days of every other
+ * year. An unfinished one stops at today; the rest go on, so where they went can be seen. */
+function reviewRace(all,spans,label,through){
+  const rows=spans.map(w=>{const len=daysBetween(w.from,w.to),day=new Array(len).fill(0);all.forEach(a=>{if(a.date>=w.from&&a.date<=w.to)day[gapDays(w.from,a.date)]+=a.dist_mi||0;});
+    let s=0;const at=day.map(v=>s+=v);return{y:w.y,at,mi:s};}).filter(o=>o.mi>0);
+  const me=rows.find(o=>o.y===label);if(!me||rows.length<3)return null;
+  const now=o=>o.at[Math.min(through,o.at.length)-1]||0;
+  me.at=me.at.slice(0,through);
+  return{rows,place:1+rows.filter(o=>o!==me&&now(o)>now(me)).length,n:rows.length};
+}
+/* Each so many miles of a lifetime and how long it took, in the units of the page. The step is
+ * whatever leaves between five and a dozen of them. */
+function reviewMilestones(all,u){
+  const k=u==='km'?1.60934:1,acts=all.filter(a=>a.dist_mi>0).slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))),sum=acts.reduce((s,a)=>s+a.dist_mi,0)*k;
+  const step=[100,250,500,1000,2500,5000,10000,25000,50000].find(s=>sum/s<13);if(!step||sum/step<4)return null;
+  const rows=[];let s=0,from=acts[0].date;
+  acts.forEach(a=>{s+=a.dist_mi*k;while(s>=step*(rows.length+1)){rows.push({goal:step*(rows.length+1),from,to:a.date,days:Math.max(1,gapDays(from,a.date)),act:a});from=a.date;}});
+  return{step,rows,over:s-step*rows.length};
+}
+// The last round thousand of a lifetime's miles to go by in a stretch: every 5,000, or 1,000 early on.
+function reviewPassed(all,span,u){
+  const k=u==='km'?1.60934:1;let s=0,got=null;
+  all.slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).forEach(a=>{
+    const was=s;s+=(a.dist_mi||0)*k;if(a.date<span.from||a.date>span.to)return;
+    const step=s>=10000?5000:1000,v=Math.floor(s/step)*step;if(v>was&&v>0)got={goal:v,act:a};});
+  return got;
 }
 // Garmin's year: health data, so the card built on it is never offered as a picture.
 function reviewBody(days,span){
@@ -2458,7 +2642,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     fmtDist,distUnit,fmtElv,fmtElevUnit,fmtElevVal,fmtTime,fmtSpeed,fmtPace,fmtDate,fmtNum,
     fmtCal,fmtPRTime,fmtHours,chipNum,artFor,escapeAttr,escapeHtml,typeGroup,mapTypeGroup,
-    typeMatches,isFootSport,isRace,dayOfYear,daysBetween,monthsBetween,fmtServiceSpan,monthLabel,haversineMi,
+    typeMatches,isFootSport,isRace,highPoint,dayOfYear,daysBetween,monthsBetween,fmtServiceSpan,monthLabel,haversineMi,
     decodePolylinePts,gearKey,gearSlug,socCanon,socInitials,extractPartners,formatUpdatedAt,
     recLongestStreak,recCurrentStreak,mexBuckets,mexOf,eddDistances,eddingtonOf,eddingtonNeed,eddingtonCurve,actDistIn,distIn,
     zwiftFitRows,zwiftFit,zwiftPredictSec,fmtEstTime,ZW_MIN_FIT,
@@ -2474,7 +2658,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NEED_FACTORS,needAdjusted,needReasons,clockToNight,STRESS_LEVELS,bestSplits,runDays,readingFaults,runForm,oddReadings,FEEL_WORDS,feelWord,rpeWord,
     effortOf,EFFORT_REST,leastSquares,clusteredSe,medianOf,sameHeartRate,rideRunLink,shoeLimit,SHOE_LIFE_MI,routeCells,regularRoutes,
     reviewSpan,reviewBars,crc32,zipParts,mp4Parts,LOG_RANGES,LOG_SPORTS,LOG_ONLY,LOG_DAYS,logFresh,logMatches,logChips,logDrop,
-    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
+    localISO,streakUpTo,careerReview,reviewFirsts,reviewLoop,reviewEpic,reviewAway,yearReview,reviewYears,reviewTrips,osGrid,osNear,kmSquares,reviewSquares,UK_KM2,reviewRaces,reviewTemps,sunTimes,clockAhead,reviewDaylight,reviewEmoji,reviewRace,reviewMilestones,reviewPassed,reviewPrompt,reviewDistanceLine,reviewClimbLine,REVIEW_PB,
     dayOn,loadModel,loadDays,likelyRaces,savedTwice,tooQuick,thresholdCheck,dataChecks,shoeForm,tiredLegs,easyRuns,recoveryTime,RECOVER_DAYS,
     marathonsIn,buildBlock,BUILD_WEEKS,stepsParts,stepsSplit,GOAL_SPORTS,GOAL_START,yearMiles,targetState,
     EVENT_KINDS,cleanNotes,bucketEnd,eventsIn,trainingDips,trainingShifts,newKit,eventIdeas,tidyTitle,diaryGuesses,eventKindOf,plainActivity,activitiesCsv,

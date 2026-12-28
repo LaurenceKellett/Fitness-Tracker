@@ -2308,7 +2308,7 @@ body.is-loading .stats-grid *{visibility:hidden}
 <!-- calc.js carries a stamp of its own content (npm run stamp; the unit tests check it
      is current), so a freshly deployed page can never be paired with a cached older copy
      of the script — which is exactly how one deploy died on "daysInYear is not defined". -->
-<script src="calc.js?v=d0d6bc22"></script>
+<script src="calc.js?v=75ef0b22"></script>
 <div id="dashTooltip" class="dash-tooltip"></div>
 <div class="main">
 
@@ -8943,7 +8943,7 @@ function recMeasure(k){
     time :{get:a=>a.mt||0,        fmt:v=>fmtTime(v)},
     // The highest point the activity reached, not the height climbed on it —
     // elev_hi is an altitude, elv is a sum of ascents.
-    high :{get:a=>a.elev_hi||0,   fmt:v=>fmtElv(v)},
+    high :{get:highPoint,         fmt:v=>fmtElv(v)},
     // Lower is better, and fmtPace refuses anything over an hour per mile — a swim
     // pace per mile is technically a number and tells you nothing.
     pace :{get:a=>a.pace_mi||0,   lower:true, fmt:v=>fmtPace(v)},
@@ -12283,7 +12283,7 @@ function scopeFor(tab){
  * review.js holds the drawing and the story player and is only fetched when the tab, or
  * the December and January card, first needs it. The figures are yearReview() in calc.js.
  */
-const REVIEW_SRC='review.js?v=d03600ec';
+const REVIEW_SRC='review.js?v=d2b4bb01';
 let _reviewZwiftAsked=false;
 function ensureReview(){return loadScriptOnce(REVIEW_SRC);}
 // The Zwift card needs the route list, which otherwise loads with its own tab. The copy

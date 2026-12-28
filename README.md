@@ -1660,16 +1660,33 @@ different moments, so they cannot disagree.
 - **A thin year fills its space.** Twelve rides are drawn large rather than in a corner, two
   records have their routes drawn under them, a sport that was 97% of the year is not given a
   card about the mix.
-- **New ground** leaves Zwift out: it draws lines too, and they are not ground.
+- **Hours against miles** (`rvRatesCard`) lays each sport's share of the hours beside its share
+  of the distance, with what an hour of each was worth. It needs the two to differ by eight
+  points for something, or there is nothing to see.
+- **Distance** is this year's line run against every other year's (`reviewRace`), stopped at
+  today, with the last round number of lifetime miles to go by (`reviewPassed`).
+- **The UK, square by square** is below.
 - **The big one** is the longest day out by moving time, with a walk counting for half: a
   day's sightseeing with the watch left running should not beat a hundred-mile ride.
-- **Away from home** gathers activities more than 60 miles from home into places
-  (`reviewAway`). Names come from the lookup the page already does for its location pills;
+- **Away from home** is a trip at a time (`reviewTrips`): everything more than 60 miles from home
+  until there is an outing at home again, whole even when only one sport is picked. Every year
+  at once uses places instead (`reviewAway`). Names come from the lookup the page already does for its location pills;
   a place without one yet goes by its date. Zwift's coordinates are left out.
+- **Day and night** (`reviewDaylight`) draws each outing against sunrise and sunset at home,
+  worked out from the date (`sunTimes`) with Britain's clocks, whatever the phone's are set to.
+  Only outings near home count as begun in the dark, and Zwift never does.
 - **Small hours belong to the night before**, so a 1 am finish is neither early nor late.
-- **Still in reach** (unfinished years only) offers the next round number in each total, kept
-  only if the last 28 days' pace gets there with a quarter to spare. Stop training and it
-  offers nothing.
+- **Temperature comes from rides alone** (`reviewTemps`), five miles or more. A watch reads the
+  wrist it is on: walks come out at 25° in January. A bike computer sits in the wind.
+- **The highest you stood** ignores a barometer that made it up (`highPoint`): nobody stands
+  further above the lowest point of a ride than the ride climbed. The Records tab uses it too.
+- **Race days** (`reviewRaces`) are the ones Strava has marked and the ones whose title says so,
+  less any the Data check tab was told are not. A triathlon saved as three activities is one
+  race, timed from the first start to the last finish.
+- **In your own emoji** (`reviewEmoji`) counts the ones in the titles, once an outing. Six
+  different ones, or one used twenty times, earns the card.
+- **Nothing here suggests doing more.** The targets are minimums, so there is no card of what is
+  still in reach. `reviewReach` is left for the Summary's December prompt.
 - **The headline** is the first of a short list that is true: a sport's best year by a
   quarter or more, then the biggest year, a first hundred miles or marathon, a marathon best,
   records, days, then how it compared with the year before (`reviewHeadline`).
@@ -1687,6 +1704,20 @@ different moments, so they cannot disagree.
 - **Garmin's card is not a picture.** It needs the admin key, has no save button, `rvBlob`
   refuses it whatever asks, and it is left out of every zip. The effort card uses Strava's own
   heart rates only, never one filled in from Garmin.
+
+**The UK, square by square** (`rvSquaresCard`) fills in each one kilometre square of the Ordnance
+Survey's grid that a route went through, so a square here is a square on a paper map.
+`osGrid()` turns latitude and longitude into it, and the tests hold it to the Ordnance Survey's own
+worked example; `osNear()` reads it off between the corners of a tenth of a degree, within three metres,
+because a million points the long way is seconds on a phone. `kmSquares()` follows the line
+between points, so a square clipped at a corner counts, but not across a gap of more than five
+kilometres. Zwift's London is left out, and so is anything over the border. A square is under a
+pixel wide with the whole country on the card, so the map draws them a little large and the
+busiest 40 km is drawn again beside it at a size where a square is a square. Black is for the first time ever,
+pink has been before, grey is from before and not this time. The outline (`RV_UK`) is
+[Natural Earth](https://www.naturalearthdata.com)'s, which is in the public domain; Shetland is
+in a box, as it usually is. *The close-up is centred on where you live, near enough*: worth a
+thought before posting it.
 
 **Every route** (`rvPileCard`) is every route of the stretch drawn on top of the others, in the
 order they were done, and sits above the other cards because it is the one with a choice to make
@@ -1714,7 +1745,8 @@ the speed, colour, size or year is changed, and one being made is stopped (`rvPi
 come from `careerReview()` and are mostly a row or a column a year, because what fourteen
 years have to say that one does not is what changed: each year as a barcode, the streak as a
 square a day, the big one of every year, how the sports and the hour of day shifted, where
-each record started and stands, and everywhere away from home by true bearing and distance.
+each record started and stands, how long each round number of miles took (`reviewMilestones`),
+every square of the UK, and everywhere away from home by true bearing and distance.
 Below them is **one picture a year**, the closing card of each, oldest first: they save
 together, and Instagram takes twenty in a post. A year with nothing in it keeps its place in
 the columns and is not counted in "14 years".

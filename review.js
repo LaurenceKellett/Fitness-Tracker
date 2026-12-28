@@ -28,6 +28,7 @@ const rvClamp=v=>v<0?0:v>1?1:v;
 const rvOut=v=>1-Math.pow(1-rvClamp(v),3);
 const rvInt=n=>Math.round(n).toLocaleString('en-GB');
 const rvDay=(iso,withYear)=>{const[y,m,d]=iso.split('-');return `${+d} ${RV_MONTHS[+m-1]}${withYear?' '+y:''}`;};
+const rvShortDay=iso=>`${+iso.slice(8)} ${RV_MONTHS[+iso.slice(5,7)-1].slice(0,3)}`;
 const rvDist=mi=>unit==='km'?mi*1.60934:mi;
 const rvDistUnit=()=>unit==='km'?'km':'miles';
 const rvElv=ft=>unit==='km'?ft*.3048:ft;
@@ -230,6 +231,7 @@ function rvCards(r,env){
 
   {const d=against(r.mi,r.prev&&r.prev.mi),bars=r.bars,N=bars.length,peak=Math.max(...bars.map(m=>m.mi)),bi=bars.findIndex(m=>m.mi===peak);
   if(r.mi>=1)add({key:'distance',kicker:'Distance',bg:RV_PINK,ink:RV_INK,alt:`${rvInt(rvDist(r.mi))} ${rvDistUnit()}${so}. ${reviewDistanceLine(r.mi)}.`,draw(p){
+    if(r.race)return rvRace(p,r,so,[bi>=0&&`${bars[bi].label} was the longest month: ${rvInt(rvDist(peak))} ${rvDistUnit()}`,d]);
     p.fig(rvInt(rvDist(r.mi)),RV_P-10,390,{size:290,max:RV_CW+16,k:p.raw(.1,1.1)});
     p.text(rvDistUnit()+so,RV_P,514,{size:58,w:600,k:p.at(.7)});
     p.lines(reviewDistanceLine(r.mi),RV_P,582,{size:40,w:500,max:RV_CW,lines:2,k:p.at(.95)});
@@ -259,51 +261,44 @@ function rvCards(r,env){
     else if(st&&st.len>2)p.text(`Longest streak: ${st.len} days, ${rvDay(st.from)} to ${rvDay(st.to)}`,RV_P,1256,{size:36,w:600,max:RV_CW,k:p.at(2)});
   }});}
 
-  // Ninety-nine per cent of one thing is not a mix.
-  if(r.sports.length>1&&r.sports[0].share<.97&&r.sec>3600)add({key:'sports',kicker:'Time',bg:RV_INK,alt:`${rvInt(r.sec/3600)} hours${so}: ${r.sports.slice(0,4).map(s=>`${RV_NAME[s.g].toLowerCase()} ${Math.round(s.share*100)}%`).join(', ')}.`,draw(p){
-    const f=p.fig(rvInt(r.sec/3600),RV_P-8,310,{size:200,k:p.raw(.1,1)});
-    p.text('hours'+so,RV_P+f.w+18,250,{size:46,w:600,k:p.at(.6)});
-    const dd=r.sec/86400;p.text(dd>=1.5?`${dd.toFixed(1)} days without stopping`:'',RV_P+f.w+18,304,{size:34,a:.75,max:RV_CW-f.w-18,k:p.at(.7)});
-    const tiles=squarify(r.sports.map(s=>({...s,v:s.sec})),0,0,RV_CW,860);
-    tiles.forEach((q,i)=>{const k=p.at(.5+i*.12,.8),x=RV_P+q.x,y=390+q.y,w=q.w-4,h=(q.h-4),fill=RV_SPORT[q.g],ink=onFill(fill);if(k<=0)return;
+  // Ninety-nine per cent of one thing is not a mix, but it still has a week.
+  {const mix=r.sports.length>1&&r.sports[0].share<.97,wk=r.dowAvg,top=Math.max(...wk),ti=wk.indexOf(top),a=wk.reduce((s,v)=>s+v,0),B=r.bigWeek,week=r.n>=20&&r.len>=28;
+  if(r.sec>3600&&(mix||week))add({key:'sports',kicker:'Time',bg:RV_INK,alt:`${rvInt(r.sec/3600)} hours${so}: ${r.sports.slice(0,4).map(s=>`${RV_NAME[s.g].toLowerCase()} ${Math.round(s.share*100)}%`).join(', ')}.${week?` ${rvHm(a)} a week, most of it on a ${RV_DOW[ti]}.`:''}`,draw(p){
+    const f=p.fig(rvInt(r.sec/3600),RV_P-8,290,{size:190,k:p.raw(.1,1)});
+    p.text('hours'+so,RV_P+f.w+18,232,{size:46,w:600,k:p.at(.6)});
+    const dd=r.sec/86400;p.text(dd>=1.5?`${dd.toFixed(1)} days without stopping`:'',RV_P+f.w+18,286,{size:34,a:.75,max:RV_CW-f.w-18,k:p.at(.7)});
+    if(mix)squarify(r.sports.map(s=>({...s,v:s.sec})),0,0,RV_CW,week?590:860).forEach((q,i)=>{const k=p.at(.5+i*.12,.8),x=RV_P+q.x,y=350+q.y,w=q.w-4,h=(q.h-4),fill=RV_SPORT[q.g],ink=onFill(fill);if(k<=0)return;
       p.c.save();p.c.beginPath();p.c.rect(x,y,w*k,h);p.c.clip();p.rect(x,y,w,h,fill);
-      const big=Math.min(118,w*.3,h*.42);
-      if(w>120&&h>70){p.text(RV_NAME[q.g],x+22,y+46,{size:w>260?34:26,w:600,c:ink,max:w-40});
-        if(h>150)p.fig(Math.round(q.share*100)+'%',x+20,y+h-(h>240?66:26),{size:Math.max(40,big),w:400,c:ink,max:w-40});
-        if(h>240&&w>300)p.text(`${rvHm(q.sec)} · ${rvPlural(q.n,'time','times')}`,x+22,y+h-24,{size:28,c:ink,max:w-40});}
+      const was=r.prev&&r.prev.by&&r.prev.by[q.g]||0,df=Math.round((q.sec-was)/3600),up=`${rvInt(Math.abs(df))}h ${df>0?'up':'down'}`,note=was>=3600&&df?r.roll&&w<430?up:`${up} on ${lastYear}`:'',roomy=h>200&&w>300;
+      if(w>120&&h>60){p.text(w>230?RV_NAME[q.g]:q.g,x+(w>230?22:14),y+44,{size:w>260?34:28,w:600,c:ink,max:w-24});
+        if(h>116)p.fig(Math.round(q.share*100)+'%',x+20,y+h-(roomy?note?92:58:24),{size:Math.max(40,Math.min(112,w*.3,h*(roomy?.32:.42))),w:400,c:ink,max:w-40});
+        if(roomy){p.text(`${rvHm(q.sec)} · ${rvPlural(q.n,'time','times')}`,x+22,y+h-(note?54:22),{size:27,c:ink,max:w-40});p.text(note,x+22,y+h-20,{size:27,c:ink,a:.85,max:w-40});}}
       p.c.restore();});
-  }});
+    if(!week)return;
+    // The same hours by the day of the week, an average of each.
+    const began=B&&(B.from<r.from?r.from:B.from),base=1186,h=mix?120:700,w=RV_CW/7;wk.forEach((v,i)=>{const k=p.at(1.1+i*.07,.7),x=RV_P+i*w,hh=top?v/top*h*k:0,hot=i===ti;p.rect(x,base-hh,w-12,Math.max(3,hh),hot?RV_PINK:'#f7f7f7',hot?1:.85);
+      p.text(rvHm(v),x+(w-12)/2,base-h*(top?v/top:0)-14,{size:24,w:600,align:'center',a:hot?1:.8,max:w-8,k:p.at(1.4+i*.07)});p.text(RV_DOW[i].slice(0,3),x+(w-12)/2,base+36,{size:26,w:600,align:'center',a:hot?1:.75});});
+    p.text(`${rvHm(a)} a week${B&&B.sec>a*1.1?`. The biggest: ${rvHm(B.sec)}, from ${rvDay(began,began.slice(0,4)!==r.to.slice(0,4))}`:''}`,RV_P,1284,{size:34,w:600,max:RV_CW,k:p.at(2)});
+  }});}
 
-  if(r.epic){const a=r.epic,g=typeGroup(a.type),bg=RV_SPORT[g];
-    add({key:'epic',kicker:'The big one',bg,alt:`Biggest day out: ${a.name}, ${rvDay(a.date)}, ${rvShort(a.dist_mi||0)} ${rvDistUnit()}.`,draw(p){
-      const y=p.lines(a.name||RV_NAME[g],RV_P,210,{size:72,w:700,max:RV_CW,lines:2,lh:82,k:p.at(.1)});
+  if(rvRatesWorth(r))add(rvRatesCard(r));
+
+  if(r.epic){const a=r.epic,g=typeGroup(a.type),bg=RV_SPORT[g],one=({Ride:'ride',Virtual:'indoor ride',Run:'run',Walk:'walk',Swim:'swim'})[g],title=rvTitled(a)?a.name:one&&a.dist_mi>=1?`${rvShort(a.dist_mi)} ${rvDistUnit()} in one ${one}`:a.name||RV_NAME[g];
+    add({key:'epic',kicker:'The big one',bg,alt:`Biggest day out: ${title}, ${rvDay(a.date)}, ${rvShort(a.dist_mi||0)} ${rvDistUnit()}.`,draw(p){
+      const y=p.lines(title,RV_P,210,{size:72,w:700,max:RV_CW,lines:2,lh:82,k:p.at(.1)});
       p.text(`${RV_DOW[(new Date(a.date+'T12:00:00Z').getUTCDay()+6)%7]} ${rvDay(a.date)}`,RV_P,y+62,{size:38,w:500,a:.85,k:p.at(.35)});
       const top=y+110,h=1050-top,shape=rvShape(a,RV_CW/h),k=p.at(.5,2.4),end=shape.length&&p.route(shape,RV_P,top,RV_CW,h,k,{w:9});
       if(end)p.rect(end[0]-15,end[1]-15,30,30,bg===RV_SPORT.Run?RV_INK:RV_PINK);
       if(!shape.length){p.fig(rvHm(a.mt||0),RV_P-10,860,{size:300,max:RV_CW+14,k:p.raw(.5,1.1)});p.text('moving',RV_P,940,{size:52,w:600,k:p.at(1.1)});}
-      const cells=[[rvShort(a.dist_mi||0),rvDistUnit()],[rvInt(rvElv(a.elv||0)),rvElvUnit()+' climbed'],...(shape.length?[[rvHm(a.mt||0),'moving']]:[])];
+      const cells=[[rvShort(a.dist_mi||0),rvDistUnit()],g==='Swim'&&a.dist_mi>0?[fmtPRTime(Math.round(a.mt/(a.dist_mi*16.09344))),'per 100 m']:[rvInt(rvElv(a.elv||0)),rvElvUnit()+' climbed'],...(shape.length?[[rvHm(a.mt||0),'moving']]:[])];
       cells.forEach(([v,l],i)=>{const x=RV_P+i*RV_CW/3,k=p.at(1.6+i*.12);p.fig(v,x-3,1186,{size:78,w:400,max:RV_CW/3-24,k:p.raw(1.6+i*.12,.8)});p.text(l,x,1244,{size:32,w:500,a:.85,k});});
     }});}
 
-  if(r.away.length){const got=[];
-    // Two ends of one island, or of one city, are one place once they have a name.
-    r.away.forEach(q=>{const name=env.places?env.places(q):'',o=name&&got.find(x=>x.name===name);if(o){o.n+=q.n;if(q.from<o.from)o.from=q.from;}else got.push({name,n:q.n,from:q.from,mi:q.mi,acts:q.acts||[]});});
-    const list=got.slice(0,5),top=list[0],named=q=>q.name||rvDay(q.from);
-    add({key:'away',kicker:'Away from home',bg:RV_PAPER,ink:RV_INK,alt:`As far as ${rvInt(rvDist(top.mi))} ${rvDistUnit()} from home: ${list.map(named).join(', ')}.`,draw(p){
-      p.fig(rvInt(rvDist(top.mi)),RV_P-8,350,{size:240,max:RV_CW+10,k:p.raw(.1,1.1)});
-      p.text(`${rvDistUnit()} from home, at the furthest`,RV_P,456,{size:44,w:600,max:RV_CW,k:p.at(.6)});
-      // Each line is as long as the journey, on a square root so Cornwall is not lost beside Japan.
-      const step=Math.min(152,760/list.length);
-      list.forEach((q,i)=>{const y=540+i*step,k=p.at(.7+i*.16,1);p.rect(RV_P,y,Math.max(8,RV_CW*Math.sqrt(q.mi/top.mi))*k,8,RV_PINK);
-        p.text(named(q),RV_P,y+62,{size:44,w:700,max:RV_CW-250,k});p.text(rvPlural(q.n,'outing','outings')+(q.name?`, from ${rvDay(q.from)}`:''),RV_P,y+104,{size:30,a:.65,max:RV_CW-250,k});
-        p.fig(rvInt(rvDist(q.mi)),RV_W-RV_P,y+88,{size:70,w:400,align:'right',max:230,k:p.raw(.8+i*.16,.8)});});
-      // One or two places leave room for what was done there.
-      const went=list.length<3?list.flatMap(q=>q.acts).filter(a=>(a.polylines||[]).length).slice(0,8):[],y0=540+list.length*step+20,h=1290-y0;
-      if(went.length){let cols=1;while(cols<4&&Math.ceil(went.length/cols)*Math.min(RV_CW/cols,h)>h)cols++;const rows=Math.ceil(went.length/cols),w=RV_CW/cols,hh=h/rows;
-        went.forEach((a,i)=>p.route(rvShape(a,(w-40)/(hh-40)),RV_P+(i%cols)*w+20,y0+Math.floor(i/cols)*hh+20,w-40,hh-40,p.at(1+i*.12,1.4),{w:5,c:RV_INK}));}
-    }});}
+  if(r.trips.length)add(rvTripsCard(r,env));
+  if(rvSquaresWorth(env.squares))add(rvSquaresCard(r,env.squares));
 
-  if(r.loop)add(rvLoopCard(r));
+  // Ten times in a year is a habit. Six is a coincidence.
+  if(r.loop&&(r.len<180||r.loop.n>=10))add(rvLoopCard(r));
 
   if(r.ft>=1000){const wk=r.weekFt,M=wk.length-1,peak=Math.max(...wk),pi=wk.indexOf(peak),d=against(r.ft,r.prev&&r.prev.ft);
     add({key:'climbing',kicker:'Climbing',bg:RV_SPORT.Ride,alt:`${rvInt(rvElv(r.ft))} ${rvElvUnit()} climbed${so}. ${reviewClimbLine(r.ft)}.`,draw(p){
@@ -316,12 +311,15 @@ function rvCards(r,env){
       p.text((unit==='km'?'metres':'feet')+' climbed'+so,RV_P,458,{size:52,w:600,k:p.at(.7)});
       p.text(reviewClimbLine(r.ft),RV_P,520,{size:38,max:RV_CW,k:p.at(.9)});
       p.text(d,RV_P,574,{size:38,a:.85,max:RV_CW,k:p.at(1.05)});
-      if(r.climb&&r.climb.elv>500)p.lines(`Most in one go: ${rvInt(rvElv(r.climb.elv))} ${rvElvUnit()}, ${r.climb.name}`,RV_P,1262,{size:32,w:600,c:RV_SPORT.Ride,max:RV_CW,lines:2,k:p.at(2)});
+      const o={size:32,w:600,c:RV_SPORT.Ride,max:RV_CW,min:.85,k:p.at(2)},up=r.high&&highPoint(r.high)>1000,most=r.climb&&r.climb.elv>500;
+      if(most)p.text(`Most in one go: ${rvInt(rvElv(r.climb.elv))} ${rvElvUnit()}, ${rvTitled(r.climb)}${rvDay(r.climb.date)}`,RV_P,up?1240:1270,o);
+      if(up)p.text(`Highest you stood: ${rvInt(rvElv(r.high.elev_hi))} ${rvElvUnit()}, ${rvDay(r.high.date)}`,RV_P,most?1286:1270,o);
     }});}
 
-  if(r.n>=20&&r.hours.some(Boolean)){const peak=Math.max(...r.hours);
-    add({key:'clock',kicker:'When',bg:RV_INK,alt:`Most often out at ${rvHour(r.topHour)}, and most often on a ${RV_DOW[r.topDow]}.`,draw(p){
-      p.lines(`Most often out at ${rvHour(r.topHour)}`,RV_P,230,{size:80,w:700,max:RV_CW,lines:2,lh:90,k:p.at(.1)});
+  if(r.daylight)add(rvDaylightCard(r));
+  else if(r.n>=20&&r.hours.some(Boolean)){const peak=Math.max(...r.hours);
+    add({key:'clock',kicker:'When',bg:RV_INK,alt:`Most often ${r.type==='Virtual'?'riding':'out'} at ${rvHour(r.topHour)}, and most often on a ${RV_DOW[r.topDow]}.`,draw(p){
+      p.lines(`Most often ${r.type==='Virtual'?'riding':'out'} at ${rvHour(r.topHour)}`,RV_P,230,{size:80,w:700,max:RV_CW,lines:2,lh:90,k:p.at(.1)});
       const cx=RV_W/2,cy=800,r0=150,r1=410,c=p.c;
       r.hours.forEach((v,h)=>{const k=p.at(.4+h*.04,.7),a0=(h/24)*Math.PI*2-Math.PI/2,a1=((h+1)/24)*Math.PI*2-Math.PI/2-.03,rr=r0+Math.max(3,(r1-r0)*v/peak*k);
         c.save();c.fillStyle=h===r.topHour?RV_PINK:'#f7f7f7';c.globalAlpha=h===r.topHour?1:v?.8:.2;c.beginPath();c.arc(cx,cy,rr,a0,a1);c.arc(cx,cy,r0,a1,a0,true);c.fill();c.restore();});
@@ -329,18 +327,25 @@ function rvCards(r,env){
       p.text(`${RV_DOW[r.topDow]} was your day: ${rvInt(r.dow[r.topDow])} of ${rvInt(r.n)}`,RV_P,1290,{size:36,w:600,max:RV_CW,k:p.at(1.6)});
     }});}
 
-  {const rows=r.pbs.slice().reverse().map(b=>({l:b.label,v:fmtPRTime(b.now),w:`from ${fmtPRTime(b.was)}, ${rvDay(b.act.date)}`,act:b.act}))
+  {const rows=r.pbs.slice().reverse().map(b=>({l:b.label,v:fmtPRTime(b.now),w:`${rvTitled(b.act)}${rvDay(b.act.date)}, from ${fmtPRTime(b.was)}`,act:b.act}))
      .concat(r.furthest.filter(f=>!(r.firsts||[]).some(x=>x.act===f.act)).map(f=>({l:`Longest ${({Ride:'ride',Virtual:'indoor ride',Run:'run',Walk:'walk',Swim:'swim'})[f.g]}`,v:`${rvShort(f.now)} ${unit}`,w:`from ${rvShort(f.was)}, ${rvDay(f.act.date)}`,act:f.act})))
      .concat(r.edd.map(e=>({l:`Eddington, ${e.word}`,v:String(e.now),w:`from ${e.was}`,e:e.now,word:e.word==='riding'?'rides':'runs'})));
   // A first is not a record, and a year with a handful of each has one card for both.
-  const news=(r.firsts||[]).map(f=>({l:f.label,act:f.act,w:`${f.act.name||RV_NAME[f.g]}, ${rvDay(f.act.date)}`,v:/in one go/.test(f.label)?`${rvInt(rvElv(f.act.elv))} ${rvElvUnit()}`:`${rvShort(f.act.dist_mi||0)} ${unit}`}));
+  const news=(r.firsts||[]).map(f=>({l:f.label,act:f.act,w:rvTitled(f.act)+rvDay(f.act.date),v:/in one go/.test(f.label)?`${rvInt(rvElv(f.act.elv))} ${rvElvUnit()}`:`${rvShort(f.act.dist_mi||0)} ${unit}`}));
   const apart=news.length>1&&news.length+rows.length>4,both=apart?rows:news.concat(rows),n=both.length;
+  // Race days, but not the ones already there for what was run in them.
+  const race=o=>({l:o.name,v:o.legs.length?rvHm(o.sec):fmtPRTime(o.sec),w:`${o.legs.length?`${o.legs.length>2?`${o.legs[0]}, ${o.legs[1]} and ${o.legs[2]}`:o.legs.join(' and ')}, `:''}${rvShort(o.mi)} ${rvDistUnit()}, ${rvDay(o.date)}`,act:o.act}),others=r.races.filter(o=>!both.some(x=>o.acts.includes(x.act))),joined=n&&others.length&&n+others.length<=6?others.map(race):[];
+  const races=joined.length||!others.length||n&&others.length<2?[]:r.races.slice(-6).map(race);
   const what=!news.length||apart?rvPlural(n,'record','records'):!rows.length?rvPlural(n,'first','firsts'):`${n} firsts and records`;
   if(env.pace&&!r.roll&&env.pace.rows.some(x=>x.key===r.year))add(rvPaceCard(r,env.pace));
-  if(n)add({key:'records',kicker:!news.length||apart?'Records':rows.length?'Firsts and records':'Firsts',bg:RV_SPORT.Run,alt:`${what}: ${both.map(x=>`${x.l} ${x.v}`).join(', ')}.`,draw(p){
+  if(r.temps.length>=20)add(rvTempCard(r));
+  if(n)add({key:'records',kicker:(!news.length||apart?'Records':rows.length?'Firsts and records':'Firsts')+(joined.length?', and race days':''),bg:RV_SPORT.Run,alt:`${what}: ${both.concat(joined).map(x=>`${x.l} ${x.v}`).join(', ')}.`,draw(p){
     const f=p.fig(String(n),RV_P-6,300,{size:210,k:p.raw(.1,.8)});
     p.text(what.replace(/^\d+ /,''),RV_P+f.w+20,240,{size:50,w:600,k:p.at(.4)});p.text(!rows.length?'never done before':r.roll?(n>6?'better than ever before. Six of them:':'better than ever before'):n>6?'better than any year before. Six of them:':'better than any year before it',RV_P+f.w+20,294,{size:36,a:.9,max:RV_CW-f.w-20,k:p.at(.5)});
-    rvRows(p,both.slice(0,6));
+    rvRows(p,both.slice(0,6).concat(joined));
+  }});
+  if(races.length)add({key:'races',kicker:'Race days',bg:RV_SPORT.Run,alt:`${rvPlural(r.races.length,'race','races')}: ${races.map(x=>`${x.l} ${x.v}`).join(', ')}.`,draw(p){
+    const N=r.races.length,f=p.fig(String(N),RV_P-6,300,{size:210,k:p.raw(.1,.8)});p.text(N===1?'race':'races',RV_P+f.w+20,240,{size:50,w:600,k:p.at(.4)});p.text(N>races.length?`the last ${races.length} of them:`:'against the clock',RV_P+f.w+20,294,{size:36,a:.9,k:p.at(.5)});rvRows(p,races);
   }});
   if(apart)add({key:'firsts',kicker:'Firsts',bg:RV_SPORT.Virtual,ink:RV_INK,alt:`${rvPlural(news.length,'first','firsts')}: ${news.map(x=>`${x.l}, ${x.w}`).join('. ')}.`,draw(p){
     const f=p.fig(String(news.length),RV_P-6,300,{size:210,k:p.raw(.1,.8)});
@@ -352,7 +357,7 @@ function rvCards(r,env){
   {const of=r.only?r.only:r.rank.n,place=r.roll?(r.rank.sec===1?`More than in any of the ${rvInt(r.rank.n-1)} years before`:r.year==='12m'?'Each twelve months to this date':`The same ${rvBig(r)}, every year`)
     :r.rank.sec===1?`Your biggest year of ${of}`:r.rank.sec<=3?`Your ${rvTh(r.rank.sec)} biggest year of ${of}`:`${r.year} against the rest`;
   const ys=(r.years.slice(0,16).some(o=>o.y===r.label)?r.years.slice(0,16):r.years.slice(-16)).reverse(),peak=Math.max(...ys.map(o=>o.sec));
-  if(ys.length>=3)add({key:'years',kicker:'Against the others',bg:RV_PAPER,ink:RV_INK,alt:`${place}, by hours${so}.`,draw(p){
+  if(ys.length>=3&&!r.race)add({key:'years',kicker:'Against the others',bg:RV_PAPER,ink:RV_INK,alt:`${place}, by hours${so}.`,draw(p){
     p.lines(place,RV_P,220,{size:80,w:700,max:RV_CW,lines:2,lh:92,k:p.at(.1)});
     p.text(`Hours moving${so}`,RV_P,380,{size:36,a:.7,k:p.at(.3)});
     const step=Math.min(100,860/ys.length);
@@ -371,13 +376,6 @@ function rvCards(r,env){
       if(z.hardest)p.lines(`Toughest: ${z.hardest.route}, ${rvInt(rvElv(z.hardest.elevation_ft||0))} ${rvElvUnit()} of climbing`,RV_P,1222,{size:36,w:600,max:RV_CW,lines:2,k:p.at(1.5)});
     }});}
 
-  if(env.ground&&env.ground.total>50){const pct=Math.round(env.ground.fresh/env.ground.total*100);
-    if(pct>=1)add({key:'ground',kicker:'New ground',bg:RV_SPORT.Swim,ink:RV_INK,alt:`${pct}% of the ground covered was new.`,draw(p){
-      const f=p.fig(pct+'%',RV_P-8,370,{size:240,k:p.raw(.1,1)});p.lines('of the ground you covered was new to you',RV_P,448,{size:42,w:600,max:RV_CW,lines:2,k:p.at(.6)});
-      const s=66,g=8,n=10,ox=RV_P;for(let i=0;i<100;i++){const x=ox+(i%n)*(s+g),y=560+Math.floor(i/n)*(s-6+g),on=i<pct,k=p.at(.5+i*.012,.4);p.rect(x,y,s,s-6,RV_INK,on?.16+.84*k:.16);}
-      if(env.ground.best)p.lines(`Most of it on ${env.ground.best.name}`,RV_P+760,600,{size:30,w:600,max:RV_CW-760+20,lines:7,k:p.at(1.8)});
-    }});}
-
   if(r.gear.length){const g=r.gear[0],img=env.photo;
     add({key:'gear',kicker:'Gear',bg:RV_PAPER,ink:RV_INK,alt:`Most used: ${gearLabel(g.name)}, ${rvInt(rvDist(g.mi))} ${rvDistUnit()}.`,draw(p){
       let y=560;const k=p.at(.1,1.2),c=p.c;
@@ -392,37 +390,213 @@ function rvCards(r,env){
       r.gear.slice(1,3).forEach((q,i)=>{const ly=1190+i*58;p.text(gearLabel(q.name),RV_P,ly,{size:32,w:600,max:600,a:.8,k:p.at(1+i*.1)});p.text(`${rvInt(rvDist(q.mi))} ${rvDistUnit()}`,RV_W-RV_P,ly,{size:32,a:.8,align:'right',k:p.at(1+i*.1)});});
     }});}
 
-  {const deg=v=>`${Math.round(v)}°`;
-  const q=[r.cold&&['Coldest',deg(r.cold.temp),r.cold,RV_SPORT.Ride],r.hot&&['Hottest',deg(r.hot.temp),r.hot,RV_SPORT.Run],r.early&&['Earliest',r.early.time,r.early,RV_SPORT.Walk],r.late&&['Latest',r.late.time,r.late,RV_SPORT.Virtual]].filter(Boolean);
-  if(q.length===4&&r.n>=20)add({key:'extremes',kicker:r.roll?'The edges':'The edges of the year',bg:RV_INK,alt:q.map(([l,v,a])=>`${l} ${v}, ${a.name}`).join('. ')+'.',draw(p){
-    q.forEach(([l,v,a,col],i)=>{const w=RV_CW/2-5,h=555,x=RV_P+(i%2)*(w+10),y=150+Math.floor(i/2)*(h+10),k=p.at(.15+i*.16,.8),ink=onFill(col);if(k<=0)return;
-      p.c.save();p.c.beginPath();p.c.rect(x,y+h*(1-k),w,h*k);p.c.clip();p.rect(x,y,w,h,col);p.text(l,x+30,y+62,{size:36,w:600,c:ink});p.fig(v,x+26,y+270,{size:150,w:400,c:ink,max:w-52,k:p.raw(.5+i*.16,.8)});
-      p.lines(a.name||'',x+30,y+h-124,{size:32,w:600,c:ink,max:w-60,lines:2,lh:40});p.text(rvDay(a.date),x+30,y+h-36,{size:30,c:ink,a:.85});p.c.restore();});
-  }});}
+  if(rvEmojiWorth(r.emoji))add(rvEmojiCard(r));
 
   {const b=rvBodyCard(r);if(b)add(b);}
-
-  if(r.partial&&r.reach.length)add({key:'reach',kicker:'Still in reach',bg:RV_PINK,ink:RV_INK,alt:`${r.daysLeft} days left. In reach: ${r.reach.map(x=>`${rvInt(x.left)} more for ${rvInt(x.goal)} ${x.unit}`).join(', ')}.`,draw(p){
-    const f=p.fig(String(r.daysLeft),RV_P-8,350,{size:250,k:p.raw(.1,.9)});p.text(r.daysLeft===1?'day left':'days left',RV_P+f.w+20,344,{size:56,w:600,k:p.at(.5)});
-    r.reach.forEach((x,i)=>{const y=470+i*220,k=p.at(.5+i*.18);p.line(RV_P,y,RV_P+RV_CW*k,y,.5);p.fig(rvInt(x.goal),RV_P-4,y+112,{size:104,w:500,k:p.raw(.6+i*.18,.8)});p.text(x.unit,RV_P,y+176,{size:36,w:500,k});
-      p.text(`${rvInt(x.left)} to go`,RV_W-RV_P,y+110,{size:44,w:700,align:'right',k});});
-    p.text('Come back on 1 January for the whole thing.',RV_P,1262,{size:36,w:600,max:RV_CW,k:p.at(1.4)});
-  }});
 
   add(rvFinaleCard(r));
   return cards;
 }
 function rvFinaleCard(r){
-  return{key:'finale',kicker:r.roll?'All of it':r.partial?'So far':'The whole year',bg:RV_INK,alt:`${rvBig(r)}: ${rvInt(rvDist(r.mi))} ${rvDistUnit()}, ${rvInt(r.sec/3600)} hours, ${rvInt(rvElv(r.ft))} ${rvElvUnit()}, ${rvInt(r.n)} activities.`,draw(p){
-    p.fig(rvBig(r),RV_P-10,380,{size:290,max:RV_CW+16,k:p.raw(.1,1)});
-    p.lines(r.headline,RV_P,466,{size:46,w:600,max:RV_CW,lines:2,lh:56,k:p.at(.6)});
-    // The year as a barcode: a line a day, in the colour of whatever filled it.
-    const w=RV_CW/r.len,top=Math.max(...r.days.map(d=>d.sec),1);r.days.forEach((d,i)=>{const k=p.at(.5+i*.0035,.5);p.rect(RV_P+i*w,560,Math.max(1.4,w-(w>8?3:.5)),190,d.g?RV_SPORT[d.g]:'#2b2b2f',d.g?k*(.72+.28*Math.sqrt(d.sec/top)):1);});
-    const cells=[[rvInt(rvDist(r.mi)),rvDistUnit()],[rvInt(r.sec/3600),'hours'],[rvInt(rvElv(r.ft)),rvElvUnit()+' climbed'],[rvInt(r.n),'activities'],r.run&&r.run.from<r.from?[rvInt(r.run.len),'days in a row']:[rvInt(r.activeDays),'active days'],r.pbs.length?[String(r.pbs.length),r.pbs.length===1?'personal best':'personal bests']:r.streak&&r.streak.len>6&&!(r.run&&r.run.from<r.from)||!r.longest.length?[String(r.streak?r.streak.len:0),'day streak']:[rvShort(Math.max(...r.longest.map(x=>x.act.dist_mi))),rvDistUnit()+' in one go']];
-    cells.forEach(([v,l],i)=>{const x=RV_P+(i%2)*(RV_CW/2+10),y=885+Math.floor(i/2)*162;p.fig(v,x-3,y,{size:92,w:400,max:RV_CW/2-20,k:p.raw(.9+i*.1,.8)});p.text(l,x,y+54,{size:32,w:500,a:.8,k:p.at(1+i*.1)});});
+  const facts=rvFacts(r),left=r.partial&&r.daysLeft>0?` ${rvPlural(r.daysLeft,'day','days')} to go.`:'';
+  return{key:'finale',kicker:r.roll?'All of it':r.partial?'So far':'The whole year',bg:RV_INK,alt:`${rvBig(r)}: ${rvInt(rvDist(r.mi))} ${rvDistUnit()}, ${rvInt(r.sec/3600)} hours, ${rvInt(rvElv(r.ft))} ${rvElvUnit()}, ${rvInt(r.n)} activities.${left}${facts.length?' '+facts.map(([l,v])=>`${l}: ${v}`).join('. ')+'.':''}`,draw(p){
+    p.fig(rvBig(r),RV_P-10,340,{size:260,max:RV_CW+16,k:p.raw(.1,1)});
+    p.text(r.headline,RV_P,416,{size:44,w:600,max:RV_CW,k:p.at(.6)});
+    // A column a week, as tall as the hours in it, either side of a line.
+    const W=r.weekBy,w=RV_CW/W.length,sum=W.map(o=>Object.values(o).reduce((s,v)=>s+v,0)),top=Math.max(...sum,1),mid=552,h=210;
+    W.forEach((o,i)=>{const k=p.at(.5+i/W.length*1.1,.6);let y=mid-sum[i]/top*h/2*k;if(!sum[i])p.rect(RV_P+i*w,mid-1.5,w-Math.min(5,w*.25),3,'#55555c');
+      r.sports.forEach(s=>{const v=(o[s.g]||0)/top*h*k;if(v>0)p.rect(RV_P+i*w,y,w-Math.min(5,w*.25),v,RV_LINE[s.g]);y+=v;});});
+    const cells=[[rvInt(rvDist(r.mi)),rvDistUnit()],[rvInt(r.sec/3600),'hours'],[rvInt(rvElv(r.ft)),rvElvUnit()+' climbed'],[rvInt(r.n),'activities'],r.run&&r.run.from<r.from?[rvInt(r.run.len),'days in a row']:[rvInt(r.activeDays),'active days'],
+      r.trips.length>1?[rvInt(r.trips.length),'trips away']:r.streak&&r.streak.len>6?[rvInt(r.streak.len),'day streak']:r.sports.length===1?[rvHm(r.dowAvg.reduce((s,v)=>s+v,0)),'a week']:[rvInt(r.sports.length),'sports']];
+    if(r.sports.length===1&&r.sports[0].g==='Swim')cells[2]=[rvInt(r.mi*1609.344/r.n),'metres a time'];
+    rvCells(p,cells,facts.length>3?752:facts.length?800:860,facts.length?136:200);rvFactRows(p,facts,facts.length>3?968:1010);
   }};
 }
+/* Six figures, three to a row. */
+function rvCells(p,cells,y0,step){
+  cells.forEach(([v,l],i)=>{const w=RV_CW/3,x=RV_P+(i%3)*w,y=y0+Math.floor(i/3)*step;p.fig(v,x-3,y,{size:76,w:400,max:w-26,k:p.raw(.9+i*.08,.8)});p.text(l,x,y+42,{size:28,w:500,a:.8,max:w-26,k:p.at(1+i*.08)});});
+}
+/* What anyone would want to know next, with a name on it. */
+function rvFacts(r){
+  const by=g=>(r.longest.find(x=>x.g===g)||{}).act,ride=by('Ride')||by('Virtual'),run=by('Run'),walk=by('Walk'),d=a=>`${rvShort(a.dist_mi)} ${unit}`,out=[],when=a=>rvDay(a.date,!!r.all),named=a=>rvTitled(a)+when(a);
+  const quick=r.pbs.length?(r.pbs.find(b=>b.k==='pr_mar')||r.pbs.find(b=>b.k==='pr_hm')||r.pbs[r.pbs.length-1]):null;
+  if(ride&&ride.dist_mi>=5)out.push(['Longest ride',d(ride),named(ride)]);
+  if(run&&run.dist_mi>=2)out.push(['Longest run',d(run),named(run)]);
+  if(quick)out.push([`Fastest ${quick.label==='1 mile'?'mile':quick.label.toLowerCase()}`,fmtPRTime(quick.now),r.all?rvTitled(quick.act)+rvDay(quick.act.date,true):'a personal best, '+rvDay(quick.act.date)]);
+  const pal=r.people.length&&r.people[0].n>2?r.people[0]:null;
+  if(out.length<(pal?3:4)&&walk&&walk.dist_mi>=2)out.push(['Longest walk',d(walk),named(walk)]);
+  if(out.length<(pal?3:4)&&r.gear.length&&r.gear[0].n>4)out.push(['Most used',gearLabel(r.gear[0].name),`${rvInt(rvDist(r.gear[0].mi))} ${rvDistUnit()}`]);
+  if(pal)out.push(['Most often with',pal.name,rvPlural(pal.n,'time','times')]);
+  return out.slice(0,4);
+}
+function rvFactRows(p,facts,y0){
+  facts.forEach(([l,v,s],i)=>{const y=y0+i*82,k=p.at(1.3+i*.12);p.line(RV_P,y,RV_P+RV_CW*k,y,.28);const w=p.text(v,RV_W-RV_P,y+54,{size:38,w:700,align:'right',max:400,k});
+    const lw=p.text(l,RV_P,y+52,{size:32,w:600,k});p.text(s,RV_P+lw+18,y+52,{size:26,a:.7,max:RV_CW-w-lw-44,min:.85,k});});
+}
 /* ── CARDS BOTH EDITIONS USE ── */
+// A title somebody wrote, ready to go in front of a date. "Morning Run" is Strava's, and says nothing.
+const RV_STOCK=/^\W*(early |late )?(morning|lunch|midday|afternoon|evening|night)\b.{0,24}\b(run|ride|walk|swim|hike|workout|activity)\b/i;
+const rvTitled=a=>a.name&&!RV_STOCK.test(a.name)?a.name.replace(/\s*w\/.*$/,'').replace(/ 20\d\d$/,'')+', ':'';
+/* This year against every other, a day at a time: they all set off together, and the ones
+ * that finished go on to where they finished. */
+function rvRace(p,r,so,foot){
+  const R=r.race,c=p.c,N=r.len,top=650,h=440,base=top+h,peak=Math.max(...R.rows.map(o=>o.mi)),me=R.rows.find(o=>o.y===r.label),others=R.rows.filter(o=>o!==me),best=others.reduce((b,o)=>o.mi>b.mi?o:b);
+  p.fig(rvInt(rvDist(r.mi)),RV_P-10,370,{size:270,max:RV_CW+16,k:p.raw(.1,1.1)});p.text(rvDistUnit()+so,RV_P,474,{size:54,w:600,k:p.at(.7)});
+  p.text(reviewDistanceLine(r.mi),RV_P,532,{size:38,w:500,max:RV_CW,k:p.at(.9)});
+  const X=i=>RV_P+i/(N-1)*RV_CW,Y=v=>base-v/peak*h,day=p.raw(.7,2.2)*N;
+  const path=(o,w,col,a)=>{const n=Math.min(o.at.length,day);if(n<1)return null;let last;c.save();c.globalAlpha*=a;c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.beginPath();c.moveTo(X(0),base);
+    for(let i=0;i<n;i+=2)c.lineTo(...(last=[X(i),Y(o.at[i])]));const e=Math.floor(n)-1;if(e>0)c.lineTo(...(last=[X(e),Y(o.at[e])]));c.stroke();c.restore();return last;};
+  p.line(RV_P,base,RV_W-RV_P,base,.35);others.forEach(o=>path(o,o===best?4:3,RV_INK,o===best?.85:.3));
+  const end=path(me,10,'#ffffff',1);if(end)p.rect(end[0]-13,end[1]-13,26,26,'#ffffff');
+  const k=p.at(2.7),far=me.at.length/N,led=me.mi>best.mi,my=Y(me.mi),ty=led?Math.max(Y(best.mi),my+30)+44:Y(best.mi)-14;
+  const was=`${rvInt(rvDist(best.mi))} in ${best.y}`;if(led){p.font(30,600);const w=c.measureText(was).width;p.rect(RV_W-RV_P-w-8,ty-27,w+16,36,RV_PINK,k);}
+  p.text(was,RV_W-RV_P,ty,{size:30,w:600,align:'right',k});
+  // Under the line, where nothing it has passed can be in the way, unless it is out in front.
+  const lx=Math.min(RV_W-RV_P,X(me.at.length-1)+13),low=my+66>base,ly=low||led?my-34:my+54,name=r.roll?'Now':r.label;p.font(36,700);const lw=c.measureText(name).width;
+  p.rect((far>.2?lx-lw:lx)-8,ly-32,lw+16,42,RV_PINK,k);p.text(name,lx,ly,{size:36,w:700,c:'#ffffff',align:far>.2?'right':'left',k});
+  rvMonths(r).forEach(m=>p.text(m.label.slice(0,1),RV_P+(m.a+m.b)/2*RV_CW,base+42,{size:28,w:600,align:'center'}));
+  const place=R.place<=3?`Your ${R.place===1?'':rvTh(R.place)+' '}furthest year${r.partial?' at this point':''}${R.place===1&&!r.partial?' yet':''}`:'',P=r.passed;
+  const past=P&&`Your ${rvInt(P.goal)}th ${unit==='km'?'kilometre':'mile'} went by on ${rvDay(P.act.date,r.roll)}`;
+  [place,past,...foot].filter(Boolean).slice(0,2).forEach((t,i)=>p.text(t,RV_P,1210+i*54,{size:36,w:600,a:i?.85:1,max:RV_CW,k:p.at(2+i*.15)}));
+}
+// Where each month starts and ends across a stretch, as shares of it, without the slivers at
+// either end of a rolling year that have no room for a letter.
+const rvMonths=r=>r.bars.map((m,i)=>({label:m.label,a:Math.max(0,daysBetween(r.from,m.from)-1)/r.len,b:i+1<r.bars.length?(daysBetween(r.from,r.bars[i+1].from)-1)/r.len:1})).filter(m=>m.b-m.a>.4/r.bars.length);
+/* Midnight at the bottom, dawn and dusk as they were at home, and every outing where it fell. */
+function rvDaylightCard(r){
+  const D=r.daylight,share=D.n?D.began/D.n:0;
+  return{key:'daylight',kicker:'Day and night',bg:RV_INK,alt:`Most often out at ${rvHour(r.topHour)}. ${rvInt(D.began)} of ${rvInt(D.n)} outings began in the dark.`,draw(p){
+    const c=p.c,x0=RV_P+78,w=RV_W-RV_P-x0,lo=Math.min(3,Math.floor(Math.min(...D.bars.map(b=>b.t))/60)),y0=320,y1=1060,N=D.sun.length,X=i=>x0+i*w/N,Y=m=>y0+(Math.max(lo*60,Math.min(1440,m))/60-lo)/(24-lo)*(y1-y0);
+    p.text(`Most often out at ${rvHour(r.topHour)}`,RV_P,206,{size:72,w:700,max:RV_CW,k:p.at(.1)});
+    p.text(share>=.02?`${rvInt(D.began)} of ${rvInt(D.n)} outings began in the dark`:'and hardly ever in the dark',RV_P,268,{size:40,a:.8,max:RV_CW,k:p.at(.3)});
+    c.save();c.globalAlpha*=p.at(.2,1);c.fillStyle='#ececee';c.beginPath();D.sun.forEach(([a],i)=>{c.lineTo(X(i),Y(a));c.lineTo(X(i+1),Y(a));});D.sun.slice().reverse().forEach(([,b],j)=>{const i=N-1-j;c.lineTo(X(i+1),Y(b));c.lineTo(X(i),Y(b));});c.fill();c.restore();
+    [[6,'6am'],[12,'noon'],[18,'6pm']].forEach(([h,s])=>{p.text(s,RV_P,Y(h*60)+9,{size:26,w:600,a:.75});p.rect(x0,Y(h*60)-1,w,2,'#8a8a92',.35);});
+    const bw=Math.max(2.4,Math.min(20,w/N*.86));
+    D.bars.forEach(b=>{const k=p.at(.7+b.i/N*1.5,.5);if(k<=0)return;const a=Y(b.t),e=Math.max(a+3,Y(b.e));p.rect(X(b.i)+(w/N-bw)/2,a,bw,(e-a)*k,RV_LINE[b.g]);});
+    if(r.barWord==='month')rvMonths(r).forEach(m=>p.text(m.label.slice(0,r.len>300?1:3),x0+m.a*w+2,y1+38,{size:26,w:600,a:.75}));
+    else r.bars.forEach(m=>{const x=X(daysBetween(r.from,m.from)-1);if(m.tick&&x<RV_W-RV_P-90)p.text(m.tick,x+2,y1+38,{size:26,w:600,a:.75});});
+    const cells=[r.early&&[r.early.time,`earliest, ${rvShortDay(r.early.date)}`],r.late&&[r.late.time,`latest, ${rvShortDay(r.late.date)}`],D.dark>=60?[`${rvInt(D.dark/60)}h`,'in the dark in all']:[`${rvInt(r.hours[r.topHour])}`,`at ${rvHour(r.topHour)}`]].filter(Boolean);
+    cells.forEach(([v,l],i)=>{const x=RV_P+i*RV_CW/3;p.fig(v,x-3,1218,{size:80,w:400,max:RV_CW/3-20,k:p.raw(1.8+i*.12,.8)});p.text(l,x,1268,{size:27,w:500,a:.8,max:RV_CW/3-18,min:.8,k:p.at(1.9+i*.12)});});
+  }};
+}
+/* Cold is blue and hot is red, on one scale for every year, so two pictures can be compared. */
+const RV_HEAT=[[-6,10,34,120],[2,24,92,214],[8,118,176,255],[13,240,232,214],[18,255,190,110],[24,240,104,58],[32,176,20,32]];
+function rvHeat(t){const S=RV_HEAT;if(t<=S[0][0])return`rgb(${S[0].slice(1)})`;for(let i=1;i<S.length;i++)if(t<=S[i][0]){const a=S[i-1],b=S[i],f=(t-a[0])/(b[0]-a[0]);return`rgb(${[1,2,3].map(j=>Math.round(a[j]+(b[j]-a[j])*f))})`;}return`rgb(${S[S.length-1].slice(1)})`;}
+function rvTempCard(r){
+  const T=r.temps.slice().sort((a,b)=>(a.d+(a.act.time||'')).localeCompare(b.d+(b.act.time||''))),cold=T.reduce((b,x)=>x.t<b.t?x:b),hot=T.reduce((b,x)=>x.t>b.t?x:b),mean=T.reduce((s,x)=>s+x.t,0)/T.length,deg=v=>`${v<0?'−':''}${Math.abs(Math.round(v))}°`;
+  // More outings than there is room for share a stripe with their neighbours.
+  const n=Math.min(T.length,360),bins=Array.from({length:n},(_,i)=>{const a=T.slice(Math.floor(i*T.length/n),Math.max(Math.floor(i*T.length/n)+1,Math.floor((i+1)*T.length/n)));return{d:a[0].d,t:a.reduce((s,x)=>s+x.t,0)/a.length};});
+  return{key:'temps',kicker:'Temperature',bg:RV_INK,alt:`From ${deg(cold.t)} on ${rvDay(cold.d,r.all)} to ${deg(hot.t)} on ${rvDay(hot.d,r.all)}, and ${deg(mean)} on average.`,draw(p){
+    const f=p.fig(deg(cold.t),RV_P-8,330,{size:220,k:p.raw(.1,.9)}),to=p.text('to',RV_P+f.w+30,330,{size:64,w:600,a:.8,k:p.at(.4)});p.fig(deg(hot.t),RV_P+f.w+to+56,330,{size:220,max:RV_CW-f.w-to-50,k:p.raw(.35,.9)});
+    p.text('A stripe a ride, in the order they came',RV_P,412,{size:38,a:.8,max:RV_CW,k:p.at(.6)});
+    const w=RV_W/n,y=470,h=560;bins.forEach((x,i)=>{const k=p.at(.5+i/n*1.4,.5);if(k>0)p.rect(i*w,y+h*(1-k)/2,w+.6,h*k,rvHeat(x.t));});
+    let was='',lx=-99;bins.forEach((x,i)=>{const key=r.all?x.d.slice(0,4):r.barWord==='month'?x.d.slice(0,7):'';if(key!==was&&key){was=key;const at=i*w;if(at-lx>(r.all?70:40)&&at<RV_W-40){lx=at;p.text(r.all?'’'+key.slice(2):RV_MONTHS[+key.slice(5)-1].slice(0,at-lx>90?3:1),Math.max(10,at+4),y+h+38,{size:26,w:600,a:.75});}}});
+    [[cold,'Coldest'],[hot,'Hottest']].forEach(([x,l],i)=>{const X=RV_P+i*(RV_CW/2+10),k=p.at(1.7+i*.15);p.rect(X,1128,20,20,rvHeat(x.t),k);p.text(l,X+32,1148,{size:32,w:700,k});p.text(rvDay(x.d,r.all),X,1194,{size:30,max:RV_CW/2-20,k});});
+    p.text(`${deg(mean)} on average, by the bike computer`,RV_P,1272,{size:32,a:.8,max:RV_CW,k:p.at(2)});
+  }};
+}
+/* Where the year went, as journeys. The one with most in it is drawn, and the rest listed. */
+function rvTripsCard(r,env){
+  const name=t=>env.trip?env.trip(t):'',dates=t=>{const a=t.from,b=t.to;return a===b?rvDay(a):a.slice(0,7)===b.slice(0,7)?`${+a.slice(8)} to ${rvDay(b)}`:`${rvDay(a)} to ${rvDay(b)}`;};
+  const T=r.trips.map(t=>({...t,name:name(t)})),top=T[0],days=T.reduce((s,t)=>s+t.days,0),far=Math.max(...T.map(t=>t.mi)),many=T.length>1;
+  // The same city four times is one line.
+  const rest=[];T.slice(1).forEach(t=>{const o=t.name&&rest.find(x=>x.name===t.name);if(o){o.times++;o.n+=t.n;o.mi=Math.max(o.mi,t.mi);}else rest.push({...t,times:1});});
+  return{key:'away',kicker:'Away from home',bg:RV_PAPER,ink:RV_INK,alt:`${rvPlural(T.length,'trip','trips')} away, as far as ${rvInt(rvDist(far))} ${rvDistUnit()} from home. The big one: ${top.name||dates(top)}, ${rvPlural(top.n,'outing','outings')}.`,draw(p){
+    const f=p.fig(many?String(T.length):rvInt(rvDist(far)),RV_P-8,300,{size:200,max:many?400:RV_CW-280,k:p.raw(.1,.9)});
+    p.text(many?'trips away':rvDistUnit(),RV_P+f.w+20,238,{size:48,w:600,k:p.at(.4)});p.text(many?`${rvInt(days)} days, up to ${rvInt(rvDist(far))} ${rvDistUnit()} from home`:'from home',RV_P+f.w+20,292,{size:34,a:.7,max:RV_CW-f.w-20,k:p.at(.5)});
+    const shown=rest.slice(0,4),went=top.acts.filter(a=>(a.polylines||[]).length),listY=1290-shown.length*88,k=p.at(.6);
+    p.rect(RV_P,372,RV_CW*p.at(.5,1),8,RV_PINK);
+    const ny=p.lines(top.name||dates(top),RV_P,448,{size:58,w:700,max:RV_CW,lines:2,lh:66,k});
+    p.text(`${top.name?dates(top)+' · ':''}${rvPlural(top.n,'outing','outings')}${top.days>1?` in ${top.days} days`:''}${top.dist>=1?`, ${rvInt(rvDist(top.dist))} ${rvDistUnit()}`:''}`,RV_P,ny+50,{size:33,a:.75,max:RV_CW,k:p.at(.7)});
+    const y0=ny+84,h=listY-y0-26;
+    if(went.length&&h>90){const n=Math.min(28,went.length);let cols=1,s=0;for(let q=1;q<=10;q++){const e=Math.min(RV_CW/q,h/Math.ceil(n/q));if(e>s){s=e;cols=q;}}
+      const pick=Array.from({length:n},(_,i)=>went[Math.floor(i*went.length/n)]),cw=RV_CW/cols;pick.forEach((a,i)=>p.route(rvShape(a,1),RV_P+(i%cols)*cw+(cw-s)/2+s*.1,y0+Math.floor(i/cols)*s+s*.1,s*.8,s*.8,p.at(.8+i*1.1/n,1.1),{w:s>200?6:3.5,c:RV_LINE[typeGroup(a.type)]}));}
+    shown.forEach((t,i)=>{const y=listY+i*88,k=p.at(1.2+i*.12);p.line(RV_P,y,RV_P+RV_CW*k,y,.25);p.fig(rvInt(rvDist(t.mi)),RV_W-RV_P,y+62,{size:50,w:400,align:'right',max:200,k:p.raw(1.3+i*.12,.7)});
+      const w=p.text(t.name||dates(t),RV_P,y+56,{size:36,w:700,max:430,k});p.text(t.times>1?`${t.times} times, ${rvPlural(t.n,'outing','outings')}`:`${t.name?dates(t)+', ':''}${rvPlural(t.n,'outing','outings')}`,RV_P+w+18,y+56,{size:27,a:.65,max:RV_CW-w-200,min:.8,k});});
+  }};
+}
+/* The UK, square by square: the Ordnance Survey's one kilometre grid, with the ones gone through
+ * filled in. A square is under a pixel wide when the whole country is on the card, so on the map
+ * each is drawn a little larger than it is, and the busiest forty kilometres are drawn again
+ * beside it at a size where a square is a square.
+ *
+ * The outline is Natural Earth's, which is in the public domain, put on the same grid. A line to
+ * an island: where it starts in half kilometres, then two characters for each step after, with ! standing in for a backslash. */
+const RV_UK="708,382 JKKOCJEPMVKJGKIGMPSLMILSHM.U@bMPKVMaG^APLOPNTJLROONTNNJTKLMRPOOQGUPTSSPZVRTVQNSOcTTYLOKQJVDNNRMUMYYPRSLQOSPTSUPTLLMTOPPPTLLOBSGOLNLBNSNNBRFGFUNTRSOVJROURR[OQTXPbWTPNWPVSUVRQSLNGPUPQLSONLCO>UOPRMMPQTHXVQWVXSSSPbDVDOSRS!YRUU!TVURVSQOVSRXPYMXRPU[MRYYTZ[WNQWVSbPeaYRb_Y!W^S_UYQZYPXVQSMPGOH^QWSWWWRU[XINDdQUUSO^[WOSMNOUNNFRBLEPIIRPMMSKMNFXMNGQMNMRUZdf[T!YTVZVTdRQRNTVVXUSY!YUXP^W`WUQK!VPUMTSTOWJaQVRk]VQVOWJaFVKRZDhPTUUZRVUSQUMZ9YLUQRTXPVTQVSTVRIPLKKRFWJ[AvSWZ`acFQLTNVRiOWVW`VSOVUOTVVQTOOKPNYY[WUSVJaWUSYMKFIOLNOLQOSNWSTPSNTPQOCIEMPQHMXIURYOWURSdOPNISLGODeP`NRMZ=mV!VbXcVTUVQZXcWVVMWTIUVVZTUMXP^UIQQSWSSQQRNSFN(UKSNNKUOKSJOEOPBRNLHSRONPPTRTSOPTNMQNOOUMPPJNFIKQMQPSR[OSMLRJLPKULZSYLLLPGXMZOQNISGWOSLOLSMONRHLMGVLQEbB[IUOWIRHKMIX;TNQHRMEXR`LSPYMTBgOYQbSUWRRTWEPISLVOSSRTL]OZRWWdYW[!V_R!YYT[^XV[M[LRTUPVOVMTEVRTFZOUWWSVO_QgVWXS`KfMTS?UKUKZLSMVN!PQPMYAMOLSObW^Z_RUD<NQPSP^OQPOT=NLRCPOKTVIG=KRPTNaK]OPW@PKGYPYMEMLUCEVPYNSQUS[PZck^WY`^XTWJJJPLNLGAFFBMPMGIRPUOATOT@PPZCRLNLKOIINDNOQIUMPNMORMMJQIOQLGMPQOUOVHKHILNPLSKNKSPSP`RV[[Q`SWPVXaRVOTYVTZ^[W]?@OQRTJVP!_dDGPQOX`eSWPRKMPMLKNIOPQSSYajWON[X]MPHHYbPTZWNSGMQVVaSSWPWSQRFQUYUTQSTUUS^QZNVR]^X]NPLGKLMKLQCUNMOSPZJIPSW^SNWP`ZHOKMKTW^ZZNTUTVQUTYOeX<MHVRU[[UYHHLNLFHMKILPIHBAHJOUHWTXKKIS@aQVRSYRYMTNRRMUQT_YTQ[LXQWSCQFW?IJUHPHTNQLMLTNXXYdRWTUQ!IQVMTWOVTVOIWNSQT`TZWMQMLJSWYLREOLSYRNVSSV_STXTTPXHWOWRWTQSGNIUPRRWNSLPLVRTY[VPUT[I]QSSVPOTBOLWGTPTRUWZOTTUWUUQ!FVRQSKSLXYZNSLKHMGTJPPTUYWVSMSQ_WWVRWOREDHTUTOWFEHONSOYSRPUSWKTPZTWRYSQPVSQUPaARQPVYRWPTRMULRLPMOMVSTMRL!LSPTUWPTXTVMSUNUEUReUYWQWNRBTMTPOVVOQ[J!SSOSVXTNVQPKTLUNUPT[SSXMXJZMOUHYHVQUTPRSXJVRXMZJWHNZC]QSTRPWGVLWNRQUJRRUNYSSUPTKTSVPTTPYRQQROSVSSSISRRNURUNRLZQUSQ[LZUVNVUXMYPYJKXXTGSLNLUIaQSSQPVTY[KVQMTPULPSTNSXUXMD!QVRRZWTbSScKTGOITUT_VJYLPLKLKDSQYYRUXUU!TRZNWLQLNNKDXXRT[ZVSYLORUVWPSTYPWYTK]O!S^Y]TWPPOSO[S[NRUMTNVVVSPSK`TWL]SUOMEHARJSPURRMH<FC>HJKMGLL7<GMLFAHOLORRSITQLXOULNLQMJRLMDVGOIZORZDVPXSXJSRPT]JXWWMONUPYVWXSOPL83MRPSSTNUBFBPOKEHNJWSWY`[UOZO!XQNNLFDRNJONNSOFRQOXPLHWOWWURUVWSKXoRc^XROMROVSOWZOUUSXTQXS_QZK`K!RZWdQTNZR[NTQTNTTYNRRTPUTUOUV[L[WaQSKVS]AVBPMVKOPQNSOIGNIAAF,TI@3PJRHMHKLIDFIJ;QIMKDFNMJMLHNS,MHKDDLOLSTNYRtaSUWSUMVQRNPINKTQRMUN]P]GHDHOFKFUIQAALNLEPOHQEKGP=XFQHVHZOPZIVHUQSL]RfKZQUNgOVKYR[UXZTQPVWWSRfOYJOLXPTTj@fLRKWMZ@b;WDTQTSTORMNQQPZQZKPLSNPNTNPNUKP9UGPGSKUKPNTLPISLSFTOW@XIRD[.XJXNQONPUIKLROURRNRQSXVMYOWMlIn?WJQK[GU@UNPNUM]JSHUMaLVMEJMLOHZ6e5d5TIOJNNT!FWNRGLHT=fKR@KBOMUIREJVNSTXT]IWUiVTP^=]HXPXI]GYOTHWMPPVL_-T?NEJMABGAIKPK^RZK[CTSYQYIPVY]VfVVWT_SPRTRZO!QcLWTKSQR{IaIt9XHY9S=TGG,JESAK6FLPNNSOKA<H]EWMRWK[MRKHPHTGMlPTRPMGEZOTUPIBDCMMRI_OJGJOILMGRHMXNSNUUYS!WSMPMSKPOPINNURSOMKJJDI?RNNKPPONSMQHNNHJNZSTUZThOTJNOIRMLJOULcPOWQSTQWEoObW~WTOOGPOKPW:PHOJMLDKLQJJGQLNLKIDSCLO=WKODCLN,FEA;TKUHR6ZMQMOLS?J9P:IMTONRMNM@[XXJVNORTOSEQLCNQNTV!MRGOVLRJMPB!KSKX?[QOWO`@RKBOSNEMLRLGKTDSFLFSKOKKOVGROVKHWTVJXPQKTOLKQN@PGV7TLTNQLOMJPMRNUPROMJPYNW3h9ZDOKNIRGKKSDMLIGLKROSM[ORQNSPSFJHNFSCJQNKTMXQQOOMOPOJOPMTPLILNIRFNPIOITONDaFZKONNLROSSTJTPUSUHRN[VZNPNROMNPSLOMIRSMYRTOLOQPUQPOUQNNRLNRLXEUJPAI9QPONXGLRMMMRLNKPPJRBJIEO!ORNQPHTNKOPLKNYOSKJGJPMLOKJWO[J]:]GNQIKLDOLSPXSQRTOYUWj]UQWKURUZVPWTbaXVQ!`VWj[URHSS!MPTJUNTRX_QURW!RVTR[YTXZXUXQeVaQ[]PWN!QaaN]MVXQRSNX[UiShSVTeL]QbLWLbQ`U_QUTROONSPTWPePSUQU]OSTTVPbd]UTT]fUTTY^`!WQVOSQMNNIOKIIKEC\n130,1175 PMYRXMZQXWRWVXS^[LbQ`WZQWWWRYMVTTP_H[TYNXGPDNIROYOSNNC[KUFWISEXMTLOVJZSUUPWIRJPKLIBLJJLITKRPY[]WXN`SSMTPSCVKQEVJPKMJQIMLSOMMOPPSOYMWV!QXN[E!MQQKON!LKOUOPKSOQLLDJKbWUMRHOKMLLMOQPLNPOUIRANN=NI=CJROTTRFVPUMRKSPPOSMOOQNTMGJPOTMPFNNRMNORLXTXOTVXQUJYJNLUMXOXLUTTN]OROVE[MQMNJGMNLRRLPONQQNUOQNUMONQMELONSNNPQLNNOQRZLNSIFSPTORRSNQIMCUNXHY@SOSObHTL_JSEcOV_U[]`MVS_!VRQVLOIWMPOUKTRWNSXTVUZKUQ]X_OPZ_bTaVUQXSSPSXYYRWU\n211,1767 MOBhQRTQSK]!YQLX[TWNMVTRQSKQLVHRNRQTNPLVVVTPPT`VBOSTSQQSNQUUKNMYRTOTU[OT!QMTRXTT_IQPMRRNTKRITJQWNYTUYTWLRNUUMTPXNQNYSRQRNS^!YR!UUVg`[[TQSNW?MONHVMQPGJPMJKOKMQRM[OZYVROKQNHJKUKPJUUFOMINKKMSNNIPQPUPfVUFMNVPKJNPCUQOZLRMKJLSRLNPMSMXRHLUM[QXSVUUYQQSFRPMHIUHWINOTNQKCVNMVNSHKQRNIVPOTNJLSOGJ\n251,1675 OPDWNTPZLVPVYPNXUWYDUMSWMXTSVONYJUUVPXSQWKQLZJTLVRNKVX[CPYJ^UYMSO!WTUYSPRSZBVMUIR8NFLJUTUQQNNLRNUKJK[RTNMLYSUMWPSMSOTTVQUTWRSNZQOKRMLJMMJPNHKMFDHNNURUUVRXWY]VRSINGRPVLXSJNKQOKJN`OPMTRNOO@NWZHNMYVVIQLYNYZUSQXITPOUHZJPSTNSSROURTJLRVPTPNMNQH\n900,2341 SXURHBROSUTRQHFO[KJJRNVPKLOQMVRKNPQOUQOKVVMFUTRPPMTMOQQNORMNSPNLTOOORNTOOLMQTHPNLTRGNJPSSLOKSMOOOUPOPQRWPRLQOTSYURNWTQPUTXUePWOTSWNPPRU_OQLHNYLUWFQNLTPJPSOPPKKTNVRUVRMWNJOUJNOTNRM!UVWSWLPTUPPTVRTHSSOUSQPUTRVMSLSUOUSVTPPTXQHUPVNNOSRXKSP_MIOSSUMPNTNMMSSVURT[SQSJUMUPUSKSLUTXVSOSRVWQVMPWTVRMQLONRLMJSQOOSPOIUTRPOIOPMFVRQVSSYRJWTTQMVXUNPNTPQKSPOOORLMVRONUSTLU[RM\n345,1466 UIKPORQTNRRNKIUTXPNLEJLPMTUUQSORMPOMALNMLTLNERNLMRKVOYSTTSVPVJSTOSYPUSYSZWPRAKNRNVSTUSTYTRUQYTSTPWCKMYMUFSKVWUNYUQUSTOSVYUUQYMPMTPX@RM^PTNURUKWOTJVPPLLS\n521,762 VQSPIEDKMMQMAFJSNORVTWPSJJMVOQQTQUG`TdOXTSbV^OXMQJVNQMSMSKYRTTTO\n294,1311 QGNPPMPSHJFPPLILNRP[[XN[KTRUZZKSKOKFGGMPPTSXPSX]MTTST[`ZRPNHTJPXTUfaSNR4WIPLTM\n717,2019 RPRIHMLJFWJ]MMJRRMMROMOSJPNSPVU]NYOORMOROPSIMKMSNWOXTZQZTX[UZPUMVQTMOPYJPPROIONJLNSPXOVWUMVSUMSRPMTPUTVRQMKLTLSPSROWYT\n412,1256 OPRFLNDRFVMVO!SULZQ^VZVTURPTVQXMWETFONVKQLMPQNWM\n930,182 SJDJPFALLS7cJONPTWWV]WQNTQ!!oISPQNSQ\n328,1395 !ZSOQIKJ<(IKNENOLQMUOVQ!SX[Y[RUUEPPTRVZ!WS[Z\n169,1677 TLTQOMMNNINPHTQPYNSORHOKHSQOYQVJSQNLGTMONVN_RYLVZaNbZU!HLRQOZLQONPNSF!NPSKWOTMWP\n188,1748 XORNLLPQJYLRQOSOPNUPRLWRNLDNOVJMPOZPYSUOROMKMRLOITMXTSCXNNHXZ`TOYRQOMPSN!!NKZMOU]VRMNMXP\n911,2404 POSJPLKWOQVGNONSRNUOQPSNQNMOSEJSPRPOSNMRMYPjTRSJSQOZRVQWSWSQRNTTVQPJSP\n656,1980 [UUPNMKOFRNYKYQVOPNRPSSVYV]IWHONULLPML\n920,2401 JRQYSPPXSRRTPXX[RJNLTSU!WNRLNPTOLMRLOQSNLKTINPORMQ\n420,1310 SLOPNWJYN^LVO!US!GQLWHRFOM\n276,1610 YIOMTQOINMINMXHYYYUTVR\n1205,344 VKPNNP@QJXOSSXTSeI\n208,1498 ZRSMONIQQMNOKPOMRMNQJVN[_SYU\n169,1712 QNTRUNJNQOWMQPGOEXPXVV]O\n254,1526 LGMPEFKRPMNWTRUTY[[XWRRPPO\n146,1608 RKNQIIETUVTTOUZURWVNNLVN\n311,1671 PWTcVSPWRSTOPVSPROL?PJTHIMOSRS\n749,2091 UVTJIPLFOQQVOPLKRVOPORKIOQPMQWXZTRRTNU!TKIROYWVR\n681,2097 ORPSYQVWSONORNNQQO[MTJUPQNNPNMSWHYNQSLOSONORM!\n690,1990 YOQONOPNRFMMLWRTMZUPRTIQQR[T\n685,2054 JSLVPVSSXSSMYROLQKMO\n933,2386 TOQMNNHTSLNRJ^^QSMSR\n277,1396 TQQTWRQNKGQMOOJPNSZ_\n456,756 TMONMTMXKROVUTVPTOTH\n738,2052 QMTOOOJOPVNTOOQNNPORTUVSQTMVPRWRPNWPNPRMWSPO\n705,2070 TOTRP[STSQOMUQRNMKQJTNKPOVNSQV\n904,2285 SRPLNHMUQXOTQSUQSSSL\n919,2335 ROJHMPORRSSVZU\n228,1871 RQRSNTRVSOWLRLHRQR\n947,203 TKERQSTRUXTOPN\n323,1657 LVPTTRXMQMMP\n288,1477 GRNTTUTQXI\n350,1428 SORSQMNKPJMYVZ\n262,1220 YOPLOMRUNTHRWT\n351,1440 WRNKRNNOOSPUSU\n876,2269 RMNJQXNJT!PTTSQL\n203,1803 NMOPQTYWSOPLMT\n241,1610 ZUVORPNOER\n794,2283 RKONLUTVTQ\n342,1414 SLKNNQRTWV\n840,2143 TWURQOOQPNSQQPKMQT\n361,1461 XRMKKPTW";
+const rvUk=(()=>{let v;return()=>v||(v=RV_UK.split('\n').map(l=>{const[o,s]=l.split(' '),at=c=>c==='!'?11:c.charCodeAt(0)-81;let[x,y]=o.split(',').map(Number);const P=[[x/2,y/2]];for(let i=0;i<s.length;i+=2){x+=at(s[i]);y+=at(s[i+1]);P.push([x/2,y/2]);}return P;}));})();
+// In the country, or near enough to its edge: the outline is a kilometre out in places, and
+// so is anybody who swims.
+const _rvIn=new Map();
+function rvInUk(x,y){
+  const k=Math.floor(x)+','+Math.floor(y);if(_rvIn.has(k))return _rvIn.get(k);
+  let on=false,near=1e9;rvUk().forEach(P=>{let odd=false;for(let i=1;i<P.length;i++){const[x1,y1]=P[i-1],[x2,y2]=P[i];if((y1>y)!==(y2>y)&&x<(x2-x1)*(y-y1)/(y2-y1)+x1)odd=!odd;
+    const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(dx*dx+dy*dy||1)));near=Math.min(near,Math.hypot(x-x1-dx*t,y-y1-dy*t));}if(odd)on=true;});
+  on=on||near<4;_rvIn.set(k,on);return on;
+}
+const rvSquaresWorth=q=>!!q&&q.n>=25;
+function rvSquaresCard(r,q){
+  const S=.9,ox=RV_P-14,oy=1304,shet=n=>n>=1062?n-165:n,X=e=>ox+e*S,Y=n=>oy-shet(n)*S,fresh=!r.all&&q.fresh<q.n,pc=q.share*100,part=`${pc<.1?'under 0.1':pc.toFixed(1)}% of the UK`,B=q.busy;
+  const tone=x=>fresh&&x[2]?RV_INK:RV_PINK,years=Object.entries(q.by).sort((a,b)=>b[1]-a[1]);
+  return{key:'squares',kicker:'The UK, square by square',bg:RV_SPORT.Swim,ink:RV_INK,alt:`${rvInt(q.n)} one-kilometre squares of the UK, ${part}.${fresh?` ${rvInt(q.fresh)} of them for the first time.`:''} ${rvInt(B.n)} of the ${rvInt(B.side*B.side)} in the busiest ${B.side} km.`,draw(p){
+    const c=p.c,f=p.fig(rvInt(q.n),RV_P-8,296,{size:200,max:560,k:p.raw(.1,1)});p.text('squares, 1 km a side',RV_P+f.w+20,238,{size:42,w:600,max:RV_CW-f.w-20,k:p.at(.5)});p.text(part,RV_P+f.w+20,290,{size:36,a:.8,max:RV_CW-f.w-20,k:p.at(.6)});
+    c.save();c.globalAlpha*=p.at(.2,.8);c.fillStyle='#f7f7f7';c.beginPath();rvUk().forEach(P=>{P.forEach(([e,n],i)=>i?c.lineTo(X(e),Y(n)):c.moveTo(X(e),Y(n)));c.closePath();});c.fill();
+    c.strokeStyle=RV_INK;c.globalAlpha*=.35;c.lineWidth=2;c.strokeRect(X(391),Y(1226),85*S,160*S);c.restore();
+    const boxes=(list,col,x,y,w)=>{c.fillStyle=col;c.beginPath();list.forEach(o=>c.rect(x(o),y(o),w,w));c.fill();};
+    const shown=q.list.slice(0,Math.ceil(q.n*p.raw(.7,2))),w=2,mx=o=>X(o[0])-.55,my=o=>Y(o[1]+1)-.55;c.save();
+    c.globalAlpha*=p.at(.2,.8);if(fresh)boxes(q.before,'#adadb6',mx,my,w);boxes(shown.filter(o=>tone(o)===RV_PINK),RV_PINK,mx,my,w);if(fresh)boxes(shown.filter(o=>o[2]),RV_INK,mx,my,w);c.restore();
+    // The same squares again, big enough to be squares.
+    const k=p.at(.9,.8),P=436,px=RV_W-RV_P-P,py=392,g=P/B.side,ex=o=>px+(o[0]-B.e)*g+.75,ey=o=>py+P-(o[1]+1-B.north)*g+.75,inside=o=>o[0]>=B.e&&o[0]<B.e+B.side&&o[1]>=B.north&&o[1]<B.north+B.side;
+    c.save();c.globalAlpha*=k;c.strokeStyle=RV_INK;c.lineWidth=3;const bx=X(B.e),by=Y(B.north+B.side),bs=B.side*S;c.strokeRect(bx,by,bs,bs);c.lineWidth=1.5;c.beginPath();c.moveTo(bx+bs,by);c.lineTo(px,py);c.moveTo(bx+bs,by+bs);c.lineTo(px,py+P);c.stroke();
+    c.fillStyle='#ffffff';c.fillRect(px-6,py-6,P+12,P+12);const every=[];for(let e=0;e<B.side;e++)for(let n=0;n<B.side;n++)every.push([B.e+e,B.north+n]);boxes(every,'#ebebee',ex,ey,g-1.5);
+    if(fresh)boxes(q.before.filter(inside),'#adadb6',ex,ey,g-1.5);const near=shown.filter(inside);boxes(near.filter(o=>tone(o)===RV_PINK),RV_PINK,ex,ey,g-1.5);if(fresh)boxes(near.filter(o=>o[2]),RV_INK,ex,ey,g-1.5);c.restore();
+    const o={align:'right',k:p.at(1.8)};p.text(`${rvInt(B.n)} of ${rvInt(B.side*B.side)}`,RV_W-RV_P,892,{size:44,w:700,...o});p.text(`in the busiest ${B.side} km`,RV_W-RV_P,934,{size:30,a:.85,...o});
+    if(fresh)[[RV_INK,q.fresh,'first time'],[RV_PINK,q.n-q.fresh,'been before'],['#adadb6',q.before.length,'not this time']].forEach(([col,n,s],i)=>{const y=1140+i*52,kk=p.at(2+i*.1);p.rect(724,y-22,24,24,col,kk);const nw=p.text(rvInt(n),762,y,{size:32,w:700,k:kk});p.text(s,762+nw+10,y,{size:28,a:.85,max:RV_W-RV_P-772-nw,min:.8,k:kk});});
+    else if(r.all&&years.length>1){p.text(`${rvInt(years[0][1])} new`,RV_W-RV_P,1206,{size:44,w:700,...o});p.text(`in ${years[0][0]}, the most`,RV_W-RV_P,1248,{size:30,a:.85,...o});}
+  }};
+}
+/* What the hours went on against what they came to. The two never match: an hour on a bike is
+ * six on foot, so a sport can be half the year and a tenth of the distance. */
+const rvRates=r=>r.sports.filter(s=>s.sec>=3600&&s.mi>=1);
+// Worth a card once the two differ by eight points for something: 76% of one and 73% of the
+// other is one sport and a rounding.
+const rvRatesWorth=r=>{const S=rvRates(r),t=k=>S.reduce((s,o)=>s+o[k],0),sec=t('sec'),mi=t('mi');return S.length>1&&S.some(o=>Math.abs(o.sec/sec-o.mi/mi)>=.08);};
+function rvRatesCard(r){
+  const S=rvRates(r),sec=S.reduce((s,o)=>s+o.sec,0),mi=S.reduce((s,o)=>s+o.mi,0),pc=v=>`${v*100<1?'under 1':Math.round(v*100)}%`;
+  const rows=S.map(o=>({...o,a:o.sec/sec,b:o.mi/mi})),gap=o=>o.a-o.b,slow=rows.reduce((x,o)=>gap(o)>gap(x)?o:x),fast=rows.reduce((x,o)=>gap(o)<gap(x)?o:x);
+  const says=o=>`${RV_NAME[o.g]} was ${pc(o.a)} of the hours and ${pc(o.b)} of the ${rvDistUnit()==='km'?'distance':'miles'}`,rate=o=>rvDist(o.mi)/(o.sec/3600);
+  return{key:'rates',kicker:'Hours against '+(unit==='km'?'distance':'miles'),bg:RV_PAPER,ink:RV_INK,alt:`${says(slow)}. ${says(fast)}. An hour got you ${rows.map(o=>`${rate(o).toFixed(1)} ${rvDistUnit()} ${RV_NAME[o.g].toLowerCase()}`).join(', ')}.`,draw(p){
+    const y=p.lines(says(slow),RV_P,206,{size:62,w:700,max:RV_CW,lines:2,lh:74,k:p.at(.1)});p.text(says(fast),RV_P,y+60,{size:36,a:.75,max:RV_CW,k:p.at(.3)});
+    const c=p.c,top=462,h=1068-top,bw=132,x0=RV_P,x1=RV_W-RV_P-bw,pad=5;
+    p.text(`${rvInt(sec/3600)} hours`,x0,top-22,{size:32,w:700,k:p.at(.4)});p.text(`${rvInt(rvDist(mi))} ${rvDistUnit()}`,x1+bw,top-22,{size:32,w:700,align:'right',k:p.at(.9)});
+    let ya=top,yb=top;rows.forEach((o,i)=>{
+      const ha=o.a*h,hb=o.b*h,k=p.at(.4+i*.12,.8),flow=p.raw(.7+i*.12,1.1),fill=RV_SPORT[o.g],ink=onFill(fill),xa=x0+bw,xm=(xa+x1)/2;
+      p.rect(x0,ya,bw*k,Math.max(2,ha-pad),fill);
+      if(flow>0){c.save();c.beginPath();c.rect(xa,top-10,(x1-xa)*Math.min(1,flow),h+20);c.clip();c.globalAlpha*=.26;c.fillStyle=fill;c.beginPath();c.moveTo(xa,ya);c.bezierCurveTo(xm,ya,xm,yb,x1,yb);c.lineTo(x1,yb+Math.max(2,hb-pad));c.bezierCurveTo(xm,yb+Math.max(2,hb-pad),xm,ya+Math.max(2,ha-pad),xa,ya+Math.max(2,ha-pad));c.fill();c.restore();}
+      const kb=p.at(1.3+i*.12,.6);p.rect(x1,yb,bw*kb,Math.max(2,hb-pad),fill);
+      if(ha>46){p.text(pc(o.a),x0+16,ya+ha/2+10,{size:34,w:700,c:ink,max:bw-20,k});p.text(RV_NAME[o.g],xa+20,ya+ha/2+10,{size:32,w:600,max:300,k:p.at(.8+i*.12)});}
+      if(hb>46)p.text(pc(o.b),x1+bw-16,yb+hb/2+10,{size:34,w:700,c:ink,align:'right',max:bw-20,k:kb});
+      ya+=ha;yb+=hb;});
+    // And the rate itself, which is the whole reason.
+    const show=rows.slice(0,4),w=RV_CW/show.length;p.text('An hour got you',RV_P,1132,{size:30,w:700,k:p.at(1.6)});
+    show.forEach((o,i)=>{const x=RV_P+i*w,k=p.at(1.7+i*.1),f=p.fig(rate(o).toFixed(1),x-2,1212,{size:70,w:400,max:w-80,k:p.raw(1.7+i*.1,.7)});p.text(unit==='km'?'km':'mi',x+f.w+8,1212,{size:28,w:600,a:.75,k});p.rect(x,1240,18,18,RV_SPORT[o.g],k);p.text(RV_NAME[o.g].toLowerCase(),x+28,1257,{size:28,w:500,max:w-44,k});});
+  }};
+}
+/* The emoji out of the titles: the ones used most as big as their share, the rest with the
+ * day each was used. */
+const rvEmojiWorth=E=>E.length>=6||E.length&&E[0].n>=20;
+function rvEmojiCard(r){
+  const E=r.emoji;
+  return{key:'emoji',kicker:'In your own emoji',bg:RV_SPORT.Swim,ink:RV_INK,alt:`Emoji in your titles: ${E.slice(0,8).map(e=>`${e.e} ${e.n}`).join(', ')}.`,draw(p){
+    const big=E.filter(e=>e.n>=10).slice(0,2),small=E.slice(big.length),y0=150;let y=y0;
+    big.forEach((e,i)=>{const s=i?170:small.length>3?300:420,k=p.at(.15+i*.25,.7);y+=s*1.02;p.text(e.e,RV_P-6,y,{size:s,k,rise:60});p.fig(rvInt(e.n),RV_W-RV_P,y-s*.08,{size:s*.72,w:500,align:'right',max:560,k:p.raw(.3+i*.25,.9)});y+=i?34:50;});
+    if(!big.length)y=p.lines(`${E.length} different emoji`,RV_P,230,{size:72,w:700,max:RV_CW,k:p.at(.1)})+60;
+    if(!small.length)return;
+    const h=1300-y,n=Math.min(small.length,big.length?12:16);let cols=3,s=0;for(let q=2;q<=5;q++){const e=Math.min(RV_CW/q,h/Math.ceil(n/q),330)*(n%q===1&&n>1?.8:1);if(e>s+8){s=e;cols=q;}}
+    const cw=RV_CW/cols,rows=Math.ceil(n/cols),rh=Math.min(h/rows,cw*1.12),em=Math.min(cw*.62,(rh-62)/1.2);
+    small.slice(0,n).forEach((e,i)=>{const x=RV_P+(i%cols)*cw,yy=y+Math.floor(i/cols)*rh,k=p.at(.8+i*.07,.6);p.text(e.e,x,yy+em*1.05,{size:em,k,rise:40});
+      p.text(e.n>1?`${rvInt(e.n)} times`:r.all?`${RV_MONTHS[+e.from.slice(5,7)-1].slice(0,3)} ${e.from.slice(0,4)}`:rvShortDay(e.from),x+4,yy+em*1.2+40,{size:28,w:600,a:.8,max:cw-14,k});});
+  }};
+}
 // Rows of label, note and figure under a rule. When there are few, the outing itself fills
 // the room its row has over.
 function rvRows(p,rows){
@@ -445,7 +619,7 @@ function rvLoopCard(r){
   return{key:'loop',kicker:'Your usual',bg:RV_PINK,ink:RV_INK,alt:`The same ${word} ${rvInt(L.n)} times: ${rvShort(L.dist)} ${rvDistUnit()} each.`,draw(p){
     const f=p.fig(rvInt(L.n),RV_P-8,350,{size:250,k:p.raw(.1,1)});
     p.text('times',RV_P+f.w+22,284,{size:50,w:600,k:p.at(.5)});p.text(`the same ${word}`,RV_P+f.w+22,344,{size:50,w:600,k:p.at(.6)});
-    const h=690,y=430,sets=rvOver(L,RV_CW/h),k=1.7/sets.length;
+    const h=665,y=460,sets=rvOver(L,RV_CW/h),k=1.7/sets.length;
     sets.forEach((s,i)=>p.route(s,RV_P,y,RV_CW,h,p.at(.4+i*k,1),i===sets.length-1?{w:7,c:'#ffffff'}:{w:5,a:Math.max(.12,Math.min(.55,4/sets.length))}));
     p.text(`${rvShort(L.dist)} ${rvDistUnit()} a time, ${rvInt(rvDist(L.mi))} in all`,RV_P,1212,{size:42,w:700,max:RV_CW,k:p.at(1.8)});
     p.text(old?`Not since ${RV_MONTHS[+last.slice(5,7)-1]} ${last.slice(0,4)}`:`Last on ${rvDay(last)}${r.all?' '+last.slice(0,4):''}, in white`,RV_P,1266,{size:34,k:p.at(1.95)});
@@ -476,10 +650,12 @@ function rvPaceCard(r,P){
     p.lines(r.all&&best!==me?`Quickest of all in ${best.key}, at ${mm(best.v)}. Hills and distance held level.`:'Hills and distance held level. Higher is quicker.',RV_P,1262,{size:32,max:RV_CW,lines:2,lh:40,a:.8,k:p.at(1.8)});
   }};
 }
+const rvTogether=q=>{const d=Math.round(rvDist(q.mi)),h=Math.round(q.sec/3600);return[d&&(d===1?(unit==='km'?'1 kilometre':'1 mile'):`${rvInt(d)} ${rvDistUnit()}`),h<1?rvHm(q.sec):rvPlural(h,'hour','hours')].filter(Boolean).join(', ');};
 function rvPeopleCard(r){const top=r.people.slice(0,5);
   return{key:'people',kicker:'Good company',bg:RV_SPORT.Walk,alt:`Out with someone ${rvPlural(r.social,'time','times')}, most often ${top[0].name}.`,draw(p){
-    p.lines(`Out with someone ${rvPlural(r.social,'time','times')}`,RV_P,220,{size:72,w:700,max:RV_CW,lines:2,lh:84,k:p.at(.1)});
-    let y=430;top.forEach((q,i)=>{const size=[132,104,84,70,60][i],k=p.at(.4+i*.14);y+=size*.95;p.text(q.name,RV_P,y,{size,w:700,max:700,k});p.text(rvInt(q.n),RV_W-RV_P,y,{size:size*.7,w:400,fig:true,align:'right',k});y+=26;});
+    p.text(`Out with someone ${rvPlural(r.social,'time','times')}`,RV_P,214,{size:72,w:700,max:RV_CW,k:p.at(.1)});
+    let y=290;top.forEach((q,i)=>{const size=[124,98,80,66,58][i],k=p.at(.4+i*.14);y+=size*.95;p.text(q.name,RV_P,y,{size,w:700,max:700,k});p.text(rvInt(q.n),RV_W-RV_P,y,{size:size*.7,w:400,fig:true,align:'right',k});
+      p.text(rvTogether(q),RV_P,y+size*.2+32,{size:28,a:.75,k});y+=size*.2+50;});
     if(r.kudos)p.text(`${rvInt(r.kudos)} kudos`,RV_P,1210,{size:44,w:700,k:p.at(1.3)});
     if(r.liked&&r.liked.kudos>2)p.text(`Most for ${r.liked.name} (${r.liked.kudos})`,RV_P,1262,{size:34,max:RV_CW,k:p.at(1.45)});
   }};
@@ -505,21 +681,17 @@ function rvPhoto(name){
   if(!src||/^https?:/i.test(src))return Promise.resolve(null);
   return new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);im.src=src;setTimeout(()=>ok(null),4000);});
 }
-function rvGround(acts,span){
-  // Newness means new against everything before it, so the whole history is walked once.
-  const seen=new Set(),segs=a=>a.polylines||[],out={total:0,fresh:0,best:null};let most=0;
-  // Zwift draws lines too, and they are not ground.
-  [...acts].filter(a=>a.date<=span.to&&(a.polylines||[]).length&&typeGroup(a.type)!=='Virtual').sort((a,b)=>a.date.localeCompare(b.date)).forEach(a=>{
-    const cells=cellsOf(a,segs),mine=a.date>=span.from;let f=0;cells.forEach(k=>{if(!seen.has(k)){f++;seen.add(k);}});
-    if(mine){out.total+=cells.size;out.fresh+=f;if(f>most){most=f;out.best=a;}}
-  });
-  return out;
-}
 function rvPlaces(held){
   let names={};try{names=JSON.parse(held)||{};}catch(e){}
   const at=v=>(Math.round(v*100)/100).toFixed(2);
   return q=>{const n={};q.at.forEach(([a,b])=>{const k=names[at(a)+','+at(b)];if(k&&k!=='Unknown')n[k]=(n[k]||0)+1;});
     const top=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];return top?top[0].replace(/^City of |^(Greater )?(?=London)| (Prefecture|Province|County|District)$/g,''):'';};
+}
+// A trip is called after the places in it, busiest first: "Girona, Banyoles". One spot in each
+// place is looked up ahead of the rest, so a trip whose own spot is not in yet borrows it.
+function rvTripName(held,away,acts){
+  const of=rvPlaces(held);
+  return t=>{const names=[];reviewAway(t.acts,acts).sort((a,b)=>b.n-a.n).forEach(q=>{const near=away.find(x=>x.acts.includes(q.acts[0])),s=of(q)||near&&of(near);if(s&&!names.includes(s))names.push(s);});return names.slice(0,3).join(', ');};
 }
 /* A new device knows no place names, and they come one a second, so the places these cards
  * need are asked for ahead of the rest: one spot each, the busiest, is enough to name it. */
@@ -531,15 +703,6 @@ function rvUnnamed(r){
 /* ── EVERY YEAR AT ONCE ──
  * careerReview() in calc.js. The same drawing, but most cards are a row or a column a year,
  * because what thirteen years have to say that one does not is what changed. */
-function rvGroundYears(acts){
-  const seen=new Set(),segs=a=>a.polylines||[],by={};
-  [...acts].filter(a=>(a.polylines||[]).length&&typeGroup(a.type)!=='Virtual').sort((a,b)=>a.date.localeCompare(b.date)).forEach(a=>{
-    const y=a.date.slice(0,4),o=by[y]=by[y]||{total:0,fresh:0,mi:0},cells=cellsOf(a,segs);o.total+=cells.size;let f=0;cells.forEach(k=>{if(!seen.has(k)){f++;seen.add(k);}});
-    // New miles: the share of this outing's ground never covered before, of its distance.
-    o.fresh+=f;if(cells.size)o.mi+=(a.dist_mi||0)*f/cells.size;
-  });
-  return by;
-}
 function rvAllCards(r,env){
   const cards=[],add=o=>{if(o)cards.push(o);},ys=r.years,n=ys.length,used=ys.filter(o=>o.n),last=used[used.length-1],yy=o=>n>8?'’'+o.y.slice(2):o.y;
   // A column a year, with the most of them picked out and named.
@@ -564,6 +727,17 @@ function rvAllCards(r,env){
     const bi=columns(p,ys.map(o=>rvDist(o.mi)),{base:1160,h:420,c:RV_INK,hot:'#ffffff'});p.text(`${ys[bi].y} was the furthest`,RV_P,1268,{size:36,w:600,k:p.at(1.9)});
   }});
 
+  if(r.milestones){const M=r.milestones,rows=M.rows,most=Math.max(...rows.map(x=>x.days)),quick=rows.reduce((b,x)=>x.days<b.days?x:b),du=rvDistUnit();
+    const long=d=>{if(d<75)return rvPlural(d,'day','days');const m=Math.round(d/30.44),y=Math.floor(m/12);return[y&&rvPlural(y,'year','years'),m%12&&rvPlural(m%12,'month','months')].filter(Boolean).join(' ');};
+    add({key:'milestones',kicker:`Every ${rvInt(M.step)} ${du}`,bg:RV_SPORT.Walk,ink:RV_INK,alt:`The first ${rvInt(M.step)} ${du} took ${long(rows[0].days)}. The quickest took ${long(quick.days)}, up to ${rvShortDay(quick.to)} ${quick.to.slice(0,4)}.`,draw(p){
+      const y=p.lines(`The first ${rvInt(M.step)} took ${long(rows[0].days)}`,RV_P,210,{size:66,w:700,max:RV_CW,lines:2,lh:76,k:p.at(.1)});
+      p.text(`The quickest took ${long(quick.days)}`,RV_P,y+58,{size:40,w:500,max:RV_CW,k:p.at(.3)});
+      const y0=y+110,step=Math.min(104,(1230-y0)/rows.length),lx=150;
+      rows.forEach((x,i)=>{const yy=y0+i*step,k=p.at(.5+i*.1,.9),hot=x===quick,w=Math.max(6,(RV_CW-lx)*x.days/most);p.text(rvInt(x.goal),RV_P,yy+step*.58,{size:32,w:hot?700:600,k});p.rect(RV_P+lx,yy+step*.14,w*k,step*.66,hot?'#ffffff':RV_INK);
+        const t=long(x.days),inside=w>560;p.text(t,inside?RV_P+lx+w-20:RV_P+lx+w+16,yy+step*.58,{size:28,w:hot?700:500,c:inside?'#ffffff':RV_INK,align:inside?'right':'left',k});});
+      p.text(`and ${rvInt(M.over)} on the way to the next`,RV_P,1284,{size:34,w:600,k:p.at(2)});
+    }});}
+
   if(r.streak&&r.streak.len>=30){const S=r.streak,ds=r.streakDays;
     add({key:'streak',kicker:'Days in a row',bg:RV_PAPER,ink:RV_INK,alt:`${rvInt(S.len)} days in a row, from ${rvDay(S.from,true)}${S.live?' and still going':` to ${rvDay(S.to,true)}`}.`,draw(p){
       p.fig(rvInt(S.len),RV_P-8,340,{size:240,max:RV_CW+10,k:p.raw(.1,1.1)});
@@ -580,9 +754,10 @@ function rvAllCards(r,env){
     ys.forEach((o,i)=>{let y=base;const k=p.at(.6+i*.06,.9);r.sports.forEach(s=>{const v=(o.by[s.g]||0)/top*h*k;if(v>0)p.rect(RV_P+i*w+g/2,y-v,w-g,Math.max(1,v-(v>6?2:0)),RV_SPORT[s.g]);y-=v;});p.text(yy(o),RV_P+(i+.5)*w,base+42,{size:28,w:600,a:.75,align:'center'});});
     let x=RV_P,row=1152;r.sports.slice(0,6).forEach(s=>{p.font(28,500);const lw=p.c.measureText(RV_NAME[s.g]).width;if(x+lw+34>RV_W-RV_P){x=RV_P;row+=44;}p.rect(x,row-20,22,22,RV_SPORT[s.g]);p.text(RV_NAME[s.g],x+32,row,{size:28,w:500});x+=lw+62;});
     // What it was, and what it has become.
-    const a=used[0],z=last,pc=o=>Math.round((o.by[o.main]||0)/o.sec*100),name=o=>RV_NAME[o.main];
-    p.text(a.main===z.main?`${name(z)} is still most of it: ${pc(z)}% of ${z.y}`:`${name(a)} was ${pc(a)}% of ${a.y}. ${name(z)} is ${pc(z)}% of ${z.y}.`,RV_P,1268,{size:34,w:600,max:RV_CW,k:p.at(1.8)});
+    const a=used[0],z=last,most=used.reduce((b,o)=>o.sec>b.sec?o:b),pc=o=>Math.round((o.by[o.main]||0)/o.sec*100),name=o=>RV_NAME[o.main];
+    p.text(r.sports.length===1?`${most.y} had the most: ${rvInt(most.sec/3600)} hours`:a.main===z.main?`${name(z)} is still most of it: ${pc(z)}% of ${z.y}`:`${name(a)} was ${pc(a)}% of ${a.y}. ${name(z)} is ${pc(z)}% of ${z.y}.`,RV_P,1268,{size:34,w:600,max:RV_CW,k:p.at(1.8)});
   }});
+  if(rvRatesWorth(r))add(rvRatesCard(r));
 
   {const list=used.filter(o=>o.epic).slice(-16),cols=list.length>9?4:3,rows=Math.ceil(list.length/cols);
   if(list.length>2)add({key:'big',kicker:'The big one, every year',bg:RV_SPORT.Ride,alt:`The big one of each year: ${list.map(o=>`${o.y}, ${o.epic.name}`).join('. ')}.`,draw(p){
@@ -609,6 +784,7 @@ function rvAllCards(r,env){
       let was=1e9;rings.slice().reverse().forEach(([v,q])=>{if(was-q<64)return;was=q;const s=rvInt(v),x=cx+Math.sin(way*Math.PI/180)*q,y=cy-Math.cos(way*Math.PI/180)*q;p.font(24,600);const w=c.measureText(s).width;p.rect(x-w/2-8,y-16,w+16,32,RV_PAPER);p.text(s,x,y+9,{size:24,w:600,a:.65,align:'center'});});
       p.text(names.length?`Furthest: ${names.slice(0,3).join(', ')}`:`Furthest in ${RV_MONTHS[+top.from.slice(5,7)-1]} ${top.from.slice(0,4)}`,RV_P,1262,{size:36,w:600,max:RV_CW,k:p.at(1.8)});
     }});}
+  if(rvSquaresWorth(env.squares))add(rvSquaresCard(r,env.squares));
 
   if(r.loop)add(rvLoopCard(r));
 
@@ -623,14 +799,14 @@ function rvAllCards(r,env){
     }});}
 
   if(r.n>=50&&last.topHour!=null&&used.length>2){const before=new Array(24).fill(0);used.slice(0,-1).forEach(o=>o.hours.forEach((v,i)=>{before[i]+=v/Math.max(1,o.n);}));const then=before.indexOf(Math.max(...before)),now=last.topHour;
-    const head=then===now?`Out at ${rvHour(now)}, year after year`:`It used to be ${rvHour(then)}. Now it is ${rvHour(now)}.`;
+    const head=then===now?`${r.type==='Virtual'?'Riding':'Out'} at ${rvHour(now)}, year after year`:`It used to be ${rvHour(then)}. Now it is ${rvHour(now)}.`;
     add({key:'clock',kicker:'When',bg:RV_INK,alt:head,draw(p){
       p.lines(head,RV_P,220,{size:72,w:700,max:RV_CW,lines:2,lh:84,k:p.at(.1)});
       const lx=84,w=(RV_CW-lx)/24,h=Math.min(72,840/used.length),y0=410;
       [[0,'midnight','left'],[6,'6am','center'],[12,'noon','center'],[18,'6pm','center']].forEach(([i,s,al])=>p.text(s,RV_P+lx+i*w+(i?w/2:0),y0-16,{size:26,a:.7,align:al}));
       used.forEach((o,i)=>{const y=y0+i*h,top=Math.max(...o.hours);p.text(o.y,RV_P,y+h/2+8,{size:28,w:600,a:.75});
         o.hours.forEach((v,j)=>{const k=p.at(.3+i*.06+j*.015,.4),hot=j===o.topHour;p.rect(RV_P+lx+j*w,y,w-4,h-5,'#ffffff',.05);if(v&&k>0)p.rect(RV_P+lx+j*w,y,w-4,h-5,hot?RV_PINK:'#ffffff',(hot?1:.12+.7*v/top)*k);});});
-      p.text('Pink is the hour you went out most, that year',RV_P,1290,{size:30,a:.75,k:p.at(1.6)});
+      p.text(`Pink is the hour you ${r.type==='Virtual'?'rode':'went out'} most, that year`,RV_P,1290,{size:30,a:.75,k:p.at(1.6)});
     }});}
 
   if(env.pace&&env.pace.rows.length>2)add(rvPaceCard(r,env.pace));
@@ -645,7 +821,7 @@ function rvAllCards(r,env){
     const step=Math.min(150,1050/list.length);let was='';
     list.forEach((f,i)=>{const y=250+i*step,k=p.at(.3+i*.12),yr=f.act.date.slice(0,4);p.line(RV_P,y,RV_P+RV_CW*k,y,.35);
       if(yr!==was)p.fig(yr,RV_P-2,y+66,{size:52,w:500,k:p.raw(.3+i*.12,.7)});was=yr;
-      p.text(f.label.replace(/^First (.)/,(m,c)=>c.toUpperCase()),RV_P+190,y+48,{size:36,w:700,max:RV_CW-190,k});p.text(`${f.act.name||''}, ${rvDay(f.act.date)}`,RV_P+190,y+86,{size:26,a:.8,max:RV_CW-190,min:.9,k});});
+      p.text(f.label.replace(/^First (.)/,(m,c)=>c.toUpperCase()),RV_P+190,y+48,{size:36,w:700,max:RV_CW-190,k});p.text(rvTitled(f.act)+rvDay(f.act.date),RV_P+190,y+86,{size:26,a:.8,max:RV_CW-190,min:.9,k});});
   }});}
 
   if(r.edd.length){const E=r.edd[0],now=E.by[E.by.length-1].e,o2=r.edd[1],du=unit==='km'?'km':'miles';
@@ -658,6 +834,8 @@ function rvAllCards(r,env){
       ys.forEach((o,i)=>p.text(yy(o),RV_P+(i+.5)*w,base+48,{size:28,w:600,a:.7,align:'center'}));
       let x=RV_P;r.edd.forEach(s=>{const g=s.word==='ride'?'Ride':'Run';p.rect(x,1246,22,22,RV_SPORT[g]);x+=32+p.text(s.word==='ride'?'Riding':'Running',x+32,1266,{size:30,w:500})+30;});
     }});}
+
+  if(r.temps.length>=60)add(rvTempCard(r));
 
   // One name, once, is not company worth a card.
   if(r.people.length&&r.people[0].n>1&&r.social>=3)add(rvPeopleCard(r));
@@ -672,20 +850,17 @@ function rvAllCards(r,env){
       p.text(r.from,RV_P,1286,{size:28,w:600,a:.7});p.text(r.to,RV_W-RV_P,1286,{size:28,w:600,a:.7,align:'right'});
     }});}
 
-  {const g=ys.map(o=>(env.ground&&env.ground[o.y])||{total:0,fresh:0,mi:0}),sum=g.reduce((s,o)=>s+o.mi,0),line=g.reduce((s,o)=>s+o.total,0);
-  if(line>200&&sum>=10)add({key:'ground',kicker:'New ground',bg:RV_SPORT.Swim,ink:RV_INK,alt:`${rvInt(rvDist(sum))} ${rvDistUnit()} on ground you had never covered before.`,draw(p){
-    p.fig(rvInt(rvDist(sum)),RV_P-8,370,{size:270,max:RV_CW+10,k:p.raw(.1,1)});p.lines(`${rvDistUnit()} on ground you had never been over before`,RV_P,458,{size:46,w:600,max:RV_CW,lines:2,k:p.at(.6)});
-    const bi=columns(p,g.map(o=>rvDist(o.mi)),{base:1150,h:450,c:RV_INK,hot:'#ffffff'});p.text(`Most of it in ${ys[bi].y}`,RV_P,1262,{size:36,w:600,max:RV_CW,k:p.at(1.8)});
-  }});}
+  if(rvEmojiWorth(r.emoji))add(rvEmojiCard(r));
 
   add(rvBodyCard(r));
 
-  add({key:'finale',kicker:'The whole story',bg:RV_INK,alt:`${r.from} to ${r.to}: ${rvInt(rvDist(r.mi))} ${rvDistUnit()}, ${rvInt(r.sec/3600)} hours, ${rvInt(rvElv(r.ft))} ${rvElvUnit()}, ${rvInt(r.n)} activities.`,draw(p){
-    p.fig(`${r.from}–${r.to.slice(2)}`,RV_P-10,360,{size:270,max:RV_CW+16,k:p.raw(.1,1)});p.lines(r.headline,RV_P,450,{size:46,w:600,max:RV_CW,lines:2,lh:56,k:p.at(.6)});
+  const facts=rvFacts(r);
+  add({key:'finale',kicker:'The whole story',bg:RV_INK,alt:`${r.from} to ${r.to}: ${rvInt(rvDist(r.mi))} ${rvDistUnit()}, ${rvInt(r.sec/3600)} hours, ${rvInt(rvElv(r.ft))} ${rvElvUnit()}, ${rvInt(r.n)} activities.${facts.length?' '+facts.map(([l,v])=>`${l}: ${v}`).join('. ')+'.':''}`,draw(p){
+    p.fig(`${r.from}–${r.to.slice(2)}`,RV_P-10,330,{size:250,max:RV_CW+16,k:p.raw(.1,1)});p.text(r.headline,RV_P,410,{size:44,w:600,max:RV_CW,k:p.at(.6)});
     // The years as one bar, each as wide as the hours in it.
-    let x=RV_P;const k=p.at(.6,1.4);used.forEach((o,i)=>{const w=o.sec/r.sec*RV_CW;let y=560;const kk=p.at(.6+i*.08,.8);r.sports.forEach(s=>{const h=(o.by[s.g]||0)/o.sec*190*kk;if(h>0)p.rect(x,y,Math.max(1,w-3),h,RV_SPORT[s.g]);y+=h;});if(w>52)p.text('’'+o.y.slice(2),x,790,{size:26,w:600,a:.75,k});x+=w;});
+    let x=RV_P;const k=p.at(.6,1.4);used.forEach((o,i)=>{const w=o.sec/r.sec*RV_CW;let y=460;const kk=p.at(.6+i*.08,.8);r.sports.forEach(s=>{const h=(o.by[s.g]||0)/o.sec*150*kk;if(h>0)p.rect(x,y,Math.max(1,w-3),h,RV_LINE[s.g]);y+=h;});if(w>52)p.text('’'+o.y.slice(2),x,646,{size:26,w:600,a:.75,k});x+=w;});
     const cells=[[rvInt(rvDist(r.mi)),rvDistUnit()],[rvInt(r.sec/3600),'hours'],[rvInt(rvElv(r.ft)),rvElvUnit()+' climbed'],[rvInt(r.n),'activities'],[rvInt(r.activeDays),'active days'],r.streak?[rvInt(r.streak.len),'days in a row']:[String(r.used),'years']];
-    cells.forEach(([v,l],i)=>{const x=RV_P+(i%2)*(RV_CW/2+10),y=905+Math.floor(i/2)*155;p.fig(v,x-3,y,{size:90,w:400,max:RV_CW/2-20,k:p.raw(.9+i*.1,.8)});p.text(l,x,y+50,{size:32,w:500,a:.8,k:p.at(1+i*.1)});});
+    rvCells(p,cells,facts.length>3?752:800,facts.length?136:200);rvFactRows(p,facts,facts.length>3?968:1010);
   }});
   return cards;
 }
@@ -698,7 +873,7 @@ async function rvPrepare(year,type){
   if(_rvHeld.has(key))return _rvHeld.get(key);
   const acts=type==='All'?ALL_DATA:ALL_DATA.filter(a=>mapFilterMatches(a,type));
   const days=type==='All'&&hasAdminKey()&&HEALTH?HEALTH.days:null,all=year==='All';
-  const r=all?careerReview(acts,{unit,days}):yearReview(acts,year,{unit,routes:type==='All'||type==='Virtual'||type==='Ride'?ZWIFT_DATA:[],days});
+  const r=all?careerReview(acts,{unit,days}):yearReview(acts,year,{unit,routes:type==='All'||type==='Virtual'||type==='Ride'?ZWIFT_DATA:[],days,seen:NOTES&&NOTES.seen,every:type==='All'?null:ALL_DATA});
   if(!r)return null;
   // One sport picked in the header: every card has to say so, because a picture leaves
   // the page and takes no filter with it.
@@ -711,14 +886,14 @@ async function rvPrepare(year,type){
     // Every route ever is the one slow sum here, so the page gets a breath before each sport.
     let loop=null;for(const g of ['Run','Ride','Walk']){await new Promise(ok=>setTimeout(ok,0));const l=reviewLoop(acts,[g]);if(l&&(!loop||l.n>loop.n))loop=l;}
     r.loop=loop;r.pile=await rvPiled(acts.filter(a=>(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date)));await rvFonts();
-    const made={r,cards:rvAllCards(r,{ground:rvGroundYears(acts),pace:r.pace,places:rvPlaces(held)})};
+    const made={r,cards:rvAllCards(r,{squares:reviewSquares(acts,{from:'0000',to:'9999'},rvInUk),pace:r.pace,places:rvPlaces(held)})};
     _rvHeld.set(key,made);return made;
   }
   rvOnlyHead(r);
   r.lines=acts.filter(a=>a.date>=r.from&&a.date<=r.to&&(a.polylines||[]).length).sort((a,b)=>a.date.localeCompare(b.date));
   r.pile=await rvPiled(r.lines);
   const [photo]=await Promise.all([rvPhoto(r.gear[0]&&r.gear[0].name),rvFonts()]);
-  const made={r,cards:rvCards(r,{ground:rvGround(acts,r),photo,pace:r.pace,places:rvPlaces(held)})};
+  const made={r,cards:rvCards(r,{squares:reviewSquares(acts,r,rvInUk),photo,pace:r.pace,places:rvPlaces(held),trip:rvTripName(held,r.away,acts)})};
   if(_rvHeld.size>6)_rvHeld.clear();
   _rvHeld.set(key,made);return made;
 }
