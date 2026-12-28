@@ -266,7 +266,7 @@ export default {
       ctx.waitUntil(maybeSendWeekly(env, new Date(event.scheduledTime), () => weeklyData(env))
         .then(r => { if (r && !r.skipped) console.log('[weekly] ' + JSON.stringify(r)); })
         .catch(err => console.error('Weekly email failed:', err.message)));
-      // And once a year, on 30 December, the one that says the Look back is ready to post.
+      // And once a year, on 31 December, the one that says the Look back is ready to post.
       ctx.waitUntil(maybeSendYearly(env, new Date(event.scheduledTime), () => storedActs(env))
         .then(r => { if (r && !r.skipped) console.log('[yearly] ' + JSON.stringify(r)); })
         .catch(err => console.error('Look back email failed:', err.message)));
@@ -391,7 +391,7 @@ async function route(request, env, ctx) {
         return new Response(JSON.stringify({ sent: false, error: err.message }), { status: 502, headers });
       }
     }
-    // The Look back email, 30 December. The same three, with the key like the weekly one.
+    // The Look back email, 31 December. The same three, with the key like the weekly one.
     case '/yearly/preview': {
       const no = await admin(); if (no) return no;
       const { year, today } = yearFor(url.searchParams.get('year'), env);

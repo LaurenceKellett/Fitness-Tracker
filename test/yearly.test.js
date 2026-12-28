@@ -1,7 +1,7 @@
-// The 30 December email: what it says (buildYearly, pure) and when it goes (maybeSendYearly,
+// The 31 December email: what it says (buildYearly, pure) and when it goes (maybeSendYearly,
 // on the quarter-hour cron), sent through a stubbed Fastmail.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildYearly, lookBackUrl, maybeSendYearly, sendYearly, yearlyStatus, YEARLY_HEADER } from '../yearly.js';
+import { buildYearly, lookBackUrl, maybeSendYearly, sendYearly, yearFor, yearlyStatus, YEARLY_HEADER } from '../yearly.js';
 import worker from '../worker.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -33,6 +33,9 @@ describe('what it says', () => {
     const whole = buildYearly(ACTS, '2026', '2026-12-31');
     expect(whole.html + whole.text).not.toMatch(/so far|at this point/);
     expect(whole.html).toContain('-57% on 2025');
+    expect(whole.text).toContain('Still going out today?'); expect(whole.html).toContain('on 31 December');
+    // By New Year's Day there is no more of it to come.
+    expect(buildYearly(ACTS, '2026', '2027-01-01').text).not.toMatch(/so far|Still going out/);
   });
   it('never prints a broken figure, never shouts, and holds nothing from Garmin', () => {
     for (const m of [mail, buildYearly(ACTS, '2024', '2026-12-30'), buildYearly([], '2026', '2026-12-30')]) {
@@ -44,7 +47,7 @@ describe('what it says', () => {
 });
 
 describe('when it goes', () => {
-  const TEN = new Date('2026-12-30T10:00:00Z'), load = async () => ACTS;
+  const TEN = new Date('2026-12-31T10:00:00Z'), load = async () => ACTS;
   function fastmail() {
     const sent = [];
     globalThis.fetch = vi.fn(async (url, init = {}) => {
@@ -58,36 +61,39 @@ describe('when it goes', () => {
   }
   const env = (o = {}) => ({ FASTMAIL_TOKEN: 'fm', WEEKLY_FROM: 'me@example.com', WEEKLY_TO: 'me@example.com', ZWIFT_TZ: 'Europe/London', CACHE: fakeKV(), ...o });
 
-  it('goes once, on 30 December from ten, and again the year after', async () => {
+  it('goes once, on 31 December from ten, and again the year after', async () => {
     const sent = fastmail(), e = env();
-    for (const t of ['2026-12-29T12:00:00Z', '2026-12-30T09:45:00Z', '2027-01-01T10:00:00Z', '2026-11-30T10:00:00Z'])
-      expect(await maybeSendYearly(e, new Date(t), load)).toEqual({ skipped: 'not 30 December' });
+    for (const t of ['2026-12-30T12:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T09:45:00Z', '2027-01-02T10:00:00Z', '2026-10-31T10:00:00Z'])
+      expect(await maybeSendYearly(e, new Date(t), load)).toEqual({ skipped: 'not 31 December' });
     expect(await maybeSendYearly(e, TEN, load)).toMatchObject({ sent: true, year: '2026' });
     expect(sent[0].subject).toBe('Your 2026 Look back is ready to post');
     expect(sent[0]['header:' + YEARLY_HEADER + ':asText']).toBe('fitness-look-back-email');
-    expect(await maybeSendYearly(e, new Date('2026-12-30T10:15:00Z'), load)).toEqual({ skipped: 'done this year' });
-    expect(await maybeSendYearly(e, new Date('2026-12-31T00:15:00Z'), load)).toEqual({ skipped: 'done this year' });
-    expect((await yearlyStatus(e, TEN)).next).toBe('2027-12-30 from 10:00');
+    expect(await maybeSendYearly(e, new Date('2026-12-31T10:15:00Z'), load)).toEqual({ skipped: 'done this year' });
+    expect(await maybeSendYearly(e, new Date('2027-01-01T10:00:00Z'), load)).toEqual({ skipped: 'done this year' });
+    expect((await yearlyStatus(e, TEN)).next).toBe('2027-12-31 from 10:00');
     const later = [...ACTS, act('2027-02-01', 'Run', 5, 2400)];
-    expect(await maybeSendYearly(e, new Date('2027-12-30T10:00:00Z'), async () => later)).toMatchObject({ sent: true, year: '2027' });
+    expect(await maybeSendYearly(e, new Date('2027-12-31T10:00:00Z'), async () => later)).toMatchObject({ sent: true, year: '2027' });
     expect(sent).toHaveLength(2);
   });
-  it('catches up on the 31st, and stops after three tries', async () => {
-    const sent = fastmail(), e = env();
-    expect(await maybeSendYearly(e, new Date('2026-12-31T00:00:00Z'), load)).toMatchObject({ sent: true });
-    expect(sent).toHaveLength(1);
+  it('stops after three tries, and catches up on New Year\'s Day about the year before', async () => {
     globalThis.fetch = vi.fn(async () => json({}, 500));
     const bad = env();
     for (let i = 0; i < 3; i++) await expect(maybeSendYearly(bad, TEN, load)).rejects.toThrow();
-    expect(await maybeSendYearly(bad, TEN, load)).toEqual({ skipped: 'done this year' });
-    expect(JSON.parse(bad.CACHE.m.get('yearly_email_v1'))).toMatchObject({ tries: 3, error: expect.any(String) });
+    expect(await maybeSendYearly(bad, TEN, load)).toEqual({ skipped: 'no tries left today' });
+    expect(JSON.parse(bad.CACHE.m.get('yearly_email_v1'))).toMatchObject({ year: '2026', tries: 3, error: expect.any(String) });
+    const sent = fastmail(), next = new Date('2027-01-01T10:00:00Z');
+    expect((await yearlyStatus(bad, next)).next).toBe('2027-01-01 from 10:00');
+    expect(await maybeSendYearly(bad, next, load)).toMatchObject({ sent: true, year: '2026' });
+    expect(sent.map((m) => m.subject)).toEqual(['Your 2026 Look back is ready to post']);
+    expect(await maybeSendYearly(bad, new Date('2027-01-01T10:15:00Z'), load)).toEqual({ skipped: 'done this year' });
+    expect((await yearlyStatus(bad, next)).next).toBe('2027-12-31 from 10:00');
   });
   it('one sent by hand counts on the day and not before it', async () => {
     const sent = fastmail(), e = env();
-    await sendYearly(e, '2026', '2026-12-28', ACTS);
+    await sendYearly(e, '2026', '2026-12-30', ACTS);
     expect(await maybeSendYearly(e, TEN, load)).toMatchObject({ sent: true });
     const f = env();
-    await sendYearly(f, '2026', '2026-12-30', ACTS);
+    await sendYearly(f, '2026', '2026-12-31', ACTS);
     expect(await maybeSendYearly(f, TEN, load)).toEqual({ skipped: 'done this year' });
     expect(sent).toHaveLength(3);
   });
@@ -102,6 +108,13 @@ describe('when it goes', () => {
     await worker.scheduled({ cron: '*/15 * * * *', scheduledTime: TEN.getTime() }, e, { waitUntil: (p) => pending.push(p) });
     await Promise.all(pending);
     expect(sent.map((m) => m.subject)).toEqual(['Your 2026 Look back is ready to post']);
+  });
+});
+
+describe('which year it is about', () => {
+  const on = (t, param) => yearFor(param, { ZWIFT_TZ: 'Europe/London' }, new Date(t)).year;
+  it('is this one, except on the first day of the next', () => {
+    expect([on('2026-06-01T12:00:00Z'), on('2026-12-31T23:00:00Z'), on('2027-01-01T12:00:00Z'), on('2027-01-02T12:00:00Z'), on('2027-01-01T12:00:00Z', '2024')]).toEqual(['2026', '2026', '2026', '2027', '2024']);
   });
 });
 
