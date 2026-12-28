@@ -2236,11 +2236,16 @@ body.is-loading .stats-grid *{visibility:hidden}
        previewed and sent only with the key, and the preview is drawn from the Worker's
        answer, never stored on the device. -->
   <div class="sheet-sec" id="settingsWeeklySec" hidden>
-    <div class="sheet-lbl">Weekly email</div>
+    <div class="sheet-lbl">Emails</div>
     <div class="admin-key-state">Every Tuesday morning, for the Monday to Sunday before.</div>
     <div class="sheet-chips">
       <button type="button" onclick="previewWeekly()"><span class="ms">preview</span>Preview last week</button>
       <button type="button" id="weeklySendBtn" onclick="sendWeeklyNow()"><span class="ms">send</span>Send it now</button>
+    </div>
+    <div class="admin-key-state" style="margin-top:14px">And every 30 December, a link to the year's Look back, ready to post.</div>
+    <div class="sheet-chips">
+      <button type="button" onclick="previewYearly()"><span class="ms">preview</span>Preview Look back</button>
+      <button type="button" id="yearlySendBtn" onclick="sendYearlyNow()"><span class="ms">send</span>Send it now</button>
     </div>
     <div class="admin-key-msg" id="weeklyMsg" role="status" aria-live="polite"></div>
   </div>
@@ -3923,12 +3928,13 @@ function weeklyMessage(text,kind){
 }
 // Opens the email as it would arrive, in a new tab. The tab is opened before the
 // request so the browser counts it as the tap's own doing.
-async function previewWeekly(){
+const previewWeekly=()=>previewEmail('/weekly/preview'),previewYearly=()=>previewEmail('/yearly/preview');
+async function previewEmail(path){
   if(!hasAdminKey())return;
   const w=window.open('','_blank');
   weeklyMessage('Building the preview…');
   try{
-    const res=await fetch(API_BASE+'/weekly/preview',{headers:adminHeaders(),cache:'no-store'});
+    const res=await fetch(API_BASE+path,{headers:adminHeaders(),cache:'no-store'});
     if(!res.ok)throw new Error(res.status===401?'The Worker did not accept this device\'s key.':'The Worker answered '+res.status+'.');
     const html=await res.text();
     if(w){w.document.open();w.document.write(html);w.document.close();}
@@ -3936,13 +3942,15 @@ async function previewWeekly(){
     weeklyMessage('');
   }catch(e){if(w)w.close();weeklyMessage(e.message,'bad');}
 }
-async function sendWeeklyNow(){
+const sendWeeklyNow=()=>sendEmailNow('/weekly/send','weeklySendBtn','Send last week\'s email now? It goes to the address set in the Worker, as on Tuesdays.');
+const sendYearlyNow=()=>sendEmailNow('/yearly/send','yearlySendBtn','Send the Look back email now? It goes to the same address as the weekly one.');
+async function sendEmailNow(path,btn,ask){
   if(!hasAdminKey())return;
-  if(!window.confirm('Send last week\'s email now? It goes to the address set in the Worker, as on Tuesdays.'))return;
-  const b=document.getElementById('weeklySendBtn');if(b)b.disabled=true;
+  if(!window.confirm(ask))return;
+  const b=document.getElementById(btn);if(b)b.disabled=true;
   weeklyMessage('Sending…');
   try{
-    const res=await fetch(API_BASE+'/weekly/send',{method:'POST',headers:adminHeaders(),cache:'no-store'});
+    const res=await fetch(API_BASE+path,{method:'POST',headers:adminHeaders(),cache:'no-store'});
     const j=await res.json().catch(()=>({}));
     if(!res.ok||!j.sent)throw new Error(j.error||('The Worker answered '+res.status+'.'));
     weeklyMessage('Sent: '+j.subject,'good');

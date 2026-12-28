@@ -33,6 +33,7 @@ import calc from './calc.js';
 import { syncCalendar, syncCalendarRoute, calendarConfigured, calNotionDate, diaryAround, CAL_DEFAULT_TZ } from './calendar.js';
 import { refreshGarmin, readGarmin, garminConfigured } from './garmin.js';
 import { buildWeekly, weekFor, maybeSendWeekly, sendWeekly, weeklyStatus } from './weekly.js';
+import { buildYearly, yearFor, maybeSendYearly, sendYearly, yearlyStatus } from './yearly.js';
 import { forgetEndpoints } from './jmap.js';
 
 // ---- IMPORTANT: replace this with your actual Worker URL ------------------
@@ -265,6 +266,10 @@ export default {
       ctx.waitUntil(maybeSendWeekly(env, new Date(event.scheduledTime), () => weeklyData(env))
         .then(r => { if (r && !r.skipped) console.log('[weekly] ' + JSON.stringify(r)); })
         .catch(err => console.error('Weekly email failed:', err.message)));
+      // And once a year, on 30 December, the one that says the Look back is ready to post.
+      ctx.waitUntil(maybeSendYearly(env, new Date(event.scheduledTime), () => storedActs(env))
+        .then(r => { if (r && !r.skipped) console.log('[yearly] ' + JSON.stringify(r)); })
+        .catch(err => console.error('Look back email failed:', err.message)));
       return;
     }
     ctx.waitUntil((async () => {
@@ -382,6 +387,30 @@ async function route(request, env, ctx) {
         // Last week, the one the coming Tuesday covers, is marked as sent; any other is not.
         const r = await sendWeekly(env, week, await weeklyData(env), { mark: week.from === weekFor(null, env).from });
         return new Response(JSON.stringify({ sent: true, ...r }), { headers });
+      } catch (err) {
+        return new Response(JSON.stringify({ sent: false, error: err.message }), { status: 502, headers });
+      }
+    }
+    // The Look back email, 30 December. The same three, with the key like the weekly one.
+    case '/yearly/preview': {
+      const no = await admin(); if (no) return no;
+      const { year, today } = yearFor(url.searchParams.get('year'), env);
+      const mail = buildYearly(await storedActs(env), year, today);
+      const asText = url.searchParams.get('format') === 'text';
+      return new Response(asText ? mail.text : mail.html, { headers: { ...CORS,
+        'Content-Type': asText ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8', 'Cache-Control': 'no-store, private' } });
+    }
+    case '/yearly/status': {
+      const no = await admin(); if (no) return no;
+      return new Response(JSON.stringify(await yearlyStatus(env, new Date())), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, private' } });
+    }
+    case '/yearly/send': {
+      if (request.method !== 'POST') return new Response('POST only.', { status: 405, headers: CORS });
+      const no = await admin(); if (no) return no;
+      const headers = { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, private' };
+      try {
+        const { year, today } = yearFor(url.searchParams.get('year'), env);
+        return new Response(JSON.stringify({ sent: true, ...(await sendYearly(env, year, today, await storedActs(env))) }), { headers });
       } catch (err) {
         return new Response(JSON.stringify({ sent: false, error: err.message }), { status: 502, headers });
       }
@@ -2423,12 +2452,14 @@ function splitPolylineExcludingZones(str, zones) {
 // weekly.js decides when and builds it; this is what it reads: the stored activities,
 // Garmin's days and activities, and the Zwift routes (from Notion, or the cached copy
 // if Notion will not answer).
-async function weeklyData(env) {
-  let acts = [];
+async function storedActs(env) {
   try {
     const raw = (await env.CACHE.get(LAST_GOOD_KEY)) || (await env.CACHE.get(CACHE_KEY));
-    acts = (JSON.parse(raw || '{}').data) || [];
-  } catch (e) { acts = []; }
+    return (JSON.parse(raw || '{}').data) || [];
+  } catch (e) { return []; }
+}
+async function weeklyData(env) {
+  const acts = await storedActs(env);
   const g = garminConfigured(env) ? ((await readGarmin(env)) || { days: {} }) : { days: {} };
   let routes = [];
   try { routes = await fetchAllZwiftRoutes(env); } catch (e) {

@@ -10,6 +10,7 @@ on:
       - calendar.js
       - garmin.js
       - weekly.js
+      - yearly.js
       - jmap.js
       - calc.js
       - wrangler.toml

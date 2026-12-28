@@ -72,20 +72,20 @@ function weekLabel(w) {
 // the planner share the accent (#ff385c) and the font (Plus Jakarta Sans), so this
 // reads as the same family. A dark palette in THEME, as the planner has, is applied
 // by clients that honour prefers-color-scheme; the chart colours hold on either.
-const P = {
+export const P = {
   ink: '#222222', body: '#222222', muted: '#6b6b6b', faint: '#8a8a8a',
   canvas: '#ffffff', card: '#f7f7f7', surface: '#ffffff', edge: '#e3e3e3', hair: '#ececec', track: '#e9e9e9',
   hero: '#222222', heroText: '#ffffff', heroMuted: '#cfcfd4', heroAccent: '#ffb3c1',
   accent: '#ff385c', accentSoft: '#ffeef1', accentText: '#d70466',
   good: '#1a7f43', warn: '#9a6410', bad: '#c92a2a',
 };
-const SPORT = { Ride: '#0a46b9', Virtual: '#9b6cf0', Run: '#d33a3c', Walk: '#0d9488', Swim: '#0891b2', Other: '#94a3b8' };
+export const SPORT = { Ride: '#0a46b9', Virtual: '#9b6cf0', Run: '#d33a3c', Walk: '#0d9488', Swim: '#0891b2', Other: '#94a3b8' };
 const ZONE = ['#94a3b8', '#0ea5e9', '#22c55e', '#f59e0b', '#ef4444'];
 const TE_COL = { RECOVERY: '#94a3b8', AEROBIC_BASE: '#38bdf8', TEMPO: '#22c55e', LACTATE_THRESHOLD: '#f59e0b', VO2MAX: '#f97316', ANAEROBIC_CAPACITY: '#ef4444', SPRINT: '#a855f7', NO_BENEFIT: '#cbd5e1' };
 const FONT = `'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const FONT_URL = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
-const f = (size, weight = 400, lh = 1.5) => `font-family:${FONT};font-size:${size}px;font-weight:${weight};line-height:${lh};`;
-const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const f = (size, weight = 400, lh = 1.5) => `font-family:${FONT};font-size:${size}px;font-weight:${weight};line-height:${lh};`;
+export const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const R_CARD = 6, R_ROW = 4;
 const THEME = `
   a.lk { color:${P.ink}; text-decoration:underline; text-decoration-color:${P.accent}; text-underline-offset:2px; }
@@ -124,11 +124,11 @@ function iconBox(name, box = 26, size = 16) {
 const SECTION_ICON = {
   Training: 'directions_bike', 'Day by day': 'calendar_month', 'Every activity': 'format_list_bulleted',
   'Heart-rate zones': 'favorite', 'What kind of training it was': 'bolt', Power: 'electric_bolt', Sleep: 'bedtime',
-  Recovery: 'monitor_heart', Running: 'directions_run', 'Zwift routes': 'route',
+  Recovery: 'monitor_heart', Running: 'directions_run', 'Zwift routes': 'route', 'How to post it': 'photo_library',
 };
 // One card per section: its label and icon over a hairline, a line saying what it
 // shows, then the content in a white row.
-function card(title, sub, inner) {
+export function card(title, sub, inner) {
   const ic = SECTION_ICON[title] || 'trending_up';
   return `<tr><td style="padding:0 0 12px 0;">
 <div class="card tx" style="background:${P.card};color:${P.ink};border:1px solid ${P.edge};border-radius:${R_CARD}px;padding:14px 16px 14px 16px;">
@@ -139,13 +139,14 @@ ${sub ? `<div class="mu" style="${f(12.5, 400, 1.45)}color:${P.muted};margin:0 0
 <div class="sf tx" style="background:${P.surface};color:${P.ink};border:1px solid ${P.edge};border-radius:${R_ROW}px;padding:14px 14px 12px 14px;">${inner}</div>
 </div></td></tr>`;
 }
-// A row of big figures, each with a label and an optional line under it.
-function figures(items) {
-  const cells = items.filter(Boolean).map((x) => `<td valign="top" style="padding:0 16px 8px 0;">
+// Big figures side by side, each with a label and an optional line under it. Blocks rather
+// than cells: four across on a computer, and two on a phone instead of off the edge of it.
+export function figures(items) {
+  const cells = items.filter(Boolean).map((x) => `<div style="display:inline-block;vertical-align:top;width:120px;padding:0 12px 8px 0;">
 <div class="${x.col ? '' : 'tx'}" style="${f(22, 800, 1.15)}color:${x.col || P.ink};white-space:nowrap;letter-spacing:-0.3px;">${x.n}</div>
 <div class="mu" style="${f(12, 600, 1.35)}color:${P.muted};">${esc(x.label)}</div>
-${x.sub ? `<div style="${f(11.5, 500, 1.35)}color:${x.subCol || P.faint};margin-top:2px;">${x.sub}</div>` : ''}</td>`).join('');
-  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr>${cells}</tr></table>`;
+${x.sub ? `<div style="${f(11.5, 500, 1.35)}color:${x.subCol || P.faint};margin-top:2px;">${x.sub}</div>` : ''}</div>`).join('');
+  return `<div>${cells}</div>`;
 }
 // Vertical bars, one a column, each a stack of { v, col } from the bottom up, with a
 // figure above and a label below. `max` sets the scale; a column of nothing is a gap.
@@ -164,7 +165,7 @@ function vbars(cols, { height = 96, max } = {}) {
 <tr style="height:${height + 18}px;">${cells}</tr><tr>${labels}</tr></table>`;
 }
 // One bar split into coloured parts by share, with a key under it.
-function split(parts) {
+export function split(parts) {
   const total = parts.reduce((a, p) => a + (p.v || 0), 0);
   if (!total) return '';
   const shown = parts.filter((p) => p.v > 0);
@@ -173,13 +174,13 @@ function split(parts) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;"><tr>${cells}</tr></table>
 <div class="tx" style="${f(12, 500, 1.9)}color:${P.body};margin-top:8px;">${key}</div>`;
 }
-function note(text) { return text ? `<div class="tx" style="${f(13, 400, 1.55)}color:${P.body};margin-top:12px;">${text}</div>` : ''; }
+export function note(text) { return text ? `<div class="tx" style="${f(13, 400, 1.55)}color:${P.body};margin-top:12px;">${text}</div>` : ''; }
 function table(head, rows) {
   const th = head.map((h) => `<td class="mu hair" style="${f(11, 700, 1.3)}color:${P.muted};padding:0 10px 6px 0;border-bottom:1px solid ${P.edge};">${h}</td>`).join('');
   const tr = rows.map((r) => `<tr>${r.map((c, i) => `<td valign="top" class="tx hair" style="${f(13, i ? 400 : 600, 1.4)}color:${P.ink};padding:8px 10px 8px 0;border-bottom:1px solid ${P.hair};">${c}</td>`).join('')}</tr>`).join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${th}</tr>${tr}</table>`;
 }
-function delta(now, before, { unit = '', better = 'up', fmt = (v) => String(Math.round(v)) } = {}) {
+export function delta(now, before, { unit = '', better = 'up', fmt = (v) => String(Math.round(v)) } = {}) {
   if (now == null || before == null || !before) return null;
   const pct = Math.round((now - before) / before * 100);
   if (Math.abs(pct) < 3) return { text: 'level with', col: P.faint };
@@ -187,14 +188,41 @@ function delta(now, before, { unit = '', better = 'up', fmt = (v) => String(Math
   return { text: `${pct > 0 ? '+' : ''}${pct}%${unit} on`, col: better === 'none' ? P.muted : good ? P.good : P.warn };
 }
 
+// The page round the sections: the ink header, the button and the small print. The Look back
+// email (yearly.js) is drawn with it too.
+export function page({ subject, eyebrow, headline, sections, button, url, foot }) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>
+<link href="${FONT_URL}" rel="stylesheet">
+<style>:root { color-scheme: light dark; supported-color-schemes: light dark; } @import url('${FONT_URL}');${THEME}</style></head>
+<body style="margin:0;padding:0;background:${P.canvas};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="page" style="background:${P.canvas};"><tr><td align="center" style="padding:12px 10px 28px 10px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+<tr><td style="padding:2px 0 12px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="hero" style="background:${P.hero};border:1px solid ${P.hero};border-radius:${R_CARD}px;"><tr>
+<td style="width:44px;vertical-align:middle;padding:18px 0 18px 16px;">
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:44px;height:44px;border-radius:${R_ROW}px;background:#ffffff;"><tr>
+<td align="center" valign="middle" style="width:44px;height:44px;line-height:0;"><div style="display:inline-block;width:18px;height:18px;background:${P.accent};font-size:0;line-height:0;">&nbsp;</div></td></tr></table></td>
+<td style="vertical-align:middle;padding:18px 16px 18px 14px;">
+<div style="${f(12, 700, 1.4)}color:${P.heroAccent};">${esc(eyebrow)}</div>
+<div style="${f(20, 800, 1.25)}color:${P.heroText};letter-spacing:-0.3px;margin-top:2px;">${esc(headline)}</div>
+</td></tr></table></td></tr>
+${sections.join('\n')}
+<tr><td align="center" style="padding:10px 2px 0 2px;">
+<a class="btn" href="${esc(url)}" style="display:inline-block;background:${P.ink};color:#ffffff;${f(13, 700, 1.2)}text-decoration:none;padding:12px 20px;border-radius:${R_CARD}px;">${esc(button)}</a>
+<div class="mu" style="${f(12, 400, 1.6)}color:${P.muted};margin-top:14px;">
+${foot}
+</div></td></tr></table></td></tr></table></body></html>`;
+}
+
 // ── Formatting ───────────────────────────────────────────────────────────────
-const mi = (v) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-GB');
-const hrs = (s) => fmtTime(Math.round(s));
+export const mi = (v) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-GB');
+export const hrs = (s) => fmtTime(Math.round(s));
 const sum = (xs, f) => xs.reduce((a, x) => a + (f(x) || 0), 0);
 const avg = (xs) => (xs.length ? xs.reduce((a, c) => a + c, 0) / xs.length : null);
-const plural = (n, w, pl) => `${n} ${n === 1 ? w : pl || w + 's'}`;
+export const plural = (n, w, pl) => `${n} ${n === 1 ? w : pl || w + 's'}`;
 
-function totals(acts) {
+export function totals(acts) {
   return { time: sum(acts, (a) => a.mt), dist: sum(acts, (a) => a.dist_mi), elv: sum(acts, (a) => a.elv), n: acts.length };
 }
 
@@ -457,30 +485,9 @@ export function buildWeekly(data, week, opts = {}) {
   }
 
   const subject = `Your week, ${weekLabel(week)}: ` + (t.n ? `${hrs(t.time)}, ${mi(t.dist)} mi` : 'a rest week');
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>
-<link href="${FONT_URL}" rel="stylesheet">
-<style>:root { color-scheme: light dark; supported-color-schemes: light dark; } @import url('${FONT_URL}');${THEME}</style></head>
-<body style="margin:0;padding:0;background:${P.canvas};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="page" style="background:${P.canvas};"><tr><td align="center" style="padding:12px 10px 28px 10px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
-<tr><td style="padding:2px 0 12px 0;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="hero" style="background:${P.hero};border:1px solid ${P.hero};border-radius:${R_CARD}px;"><tr>
-<td style="width:44px;vertical-align:middle;padding:18px 0 18px 16px;">
-<table role="presentation" cellpadding="0" cellspacing="0" style="width:44px;height:44px;border-radius:${R_ROW}px;background:#ffffff;"><tr>
-<td align="center" valign="middle" style="width:44px;height:44px;line-height:0;"><div style="display:inline-block;width:18px;height:18px;background:${P.accent};font-size:0;line-height:0;">&nbsp;</div></td></tr></table></td>
-<td style="vertical-align:middle;padding:18px 16px 18px 14px;">
-<div style="${f(12, 700, 1.4)}color:${P.heroAccent};">Your week · ${esc(weekLabel(week))}</div>
-<div style="${f(20, 800, 1.25)}color:${P.heroText};letter-spacing:-0.3px;margin-top:2px;">${esc(headline)}</div>
-</td></tr></table></td></tr>
-${sections.join('\n')}
-<tr><td align="center" style="padding:10px 2px 0 2px;">
-<a class="btn" href="${DASHBOARD_URL}" style="display:inline-block;background:${P.ink};color:#ffffff;${f(13, 700, 1.2)}text-decoration:none;padding:12px 20px;border-radius:${R_CARD}px;">Open the dashboard</a>
-<div class="mu" style="${f(12, 400, 1.6)}color:${P.muted};margin-top:14px;">
-Every chart behind this is on <a class="lk" href="${DASHBOARD_URL}" style="color:${P.muted};text-decoration:underline;text-decoration-color:${P.accent};">the dashboard</a>.<br>
+  const html = page({ subject, eyebrow: `Your week · ${weekLabel(week)}`, headline, sections, button: 'Open the dashboard', url: DASHBOARD_URL, foot: `Every chart behind this is on <a class="lk" href="${DASHBOARD_URL}" style="color:${P.muted};text-decoration:underline;text-decoration-color:${P.accent};">the dashboard</a>.<br>
 Training from Strava; recovery, zones, Training Effect, power and what you logged from Garmin.<br>
-Sent every Tuesday for the Monday to Sunday before · fitness weekly email ${WEEKLY_CODE}
-</div></td></tr></table></td></tr></table></body></html>`;
+Sent every Tuesday for the Monday to Sunday before · fitness weekly email ${WEEKLY_CODE}` });
   return { subject, html, text: `${subject}\n\n${text.join('\n')}\n\n${DASHBOARD_URL}\n\nFitness weekly email ${WEEKLY_CODE}\n` };
 }
 
@@ -496,7 +503,7 @@ const WEEKLY_HOUR = 7;
 const WEEKLY_TRIES = 3;
 const DEFAULT_TZ = 'Europe/London';
 
-function ownerClock(env, at) {
+export function ownerClock(env, at) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: env.ZWIFT_TZ || DEFAULT_TZ, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
   }).formatToParts(at).map((x) => [x.type, x.value]));
@@ -510,7 +517,7 @@ export function weekFor(param, env, at = new Date()) {
   }
   return lastWeek(ownerClock(env, at).day);
 }
-function weeklyTo(env) {
+export function weeklyTo(env) {
   return String(env.WEEKLY_TO || '').split(',').map((x) => x.trim()).filter(Boolean).map((email) => ({ email }));
 }
 

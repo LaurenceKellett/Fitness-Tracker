@@ -2864,6 +2864,7 @@ async function main() {
           perfChips: ['powercurve', 'fitness', 'runform'].map((k) => document.getElementById(k + 'Chips').textContent).join(' | '),
           felt: /How it felt/.test(modal) && /6\/10/.test(modal) && /Strong/.test(modal) && /Sweet spot/.test(modal),
           weekly: (openSettings(), !document.getElementById('settingsWeeklySec').hidden),
+          yearly: seen('yearlySendBtn'),
           anyVisible: garminZones.some(seen),
           chips,
           verdict: document.getElementById('readinessVerdict').textContent,
@@ -2909,6 +2910,7 @@ async function main() {
         assert(/best 20 min/.test(state.perfChips) && /VO2 max, rides now/.test(state.perfChips) && /spm/.test(state.perfChips), `the chips read "${state.perfChips}"`);
         assert(state.felt, 'no "How it felt" with the RPE, feel and workout in the activity');
         assert(state.weekly, 'the weekly email controls are not offered with a key');
+        assert(state.yearly, 'the Look back email controls are not offered with a key');
       });
       await check('the data check is a tab only while there is something on it', async () => {
         const tab = () => page.evaluate(() => { const b = document.getElementById('tabbtn-check'); return b.offsetParent !== null ? b.textContent : ''; });

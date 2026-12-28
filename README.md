@@ -33,6 +33,7 @@ The Worker holds all secrets and does all the heavy work. The Pages frontend is 
 | `index.html` | Dashboard frontend — all CSS, HTML, and the app's own JS |
 | `garmin.js` | Reads the owner's Garmin health numbers (sleep, HRV, resting HR, steps) and activities, back to 2013, for the admin-only `/health` (see **Recovery (Garmin)**) |
 | `weekly.js`, `jmap.js` | The Tuesday email: what it says, and sending it through Fastmail (see **Weekly email**) |
+| `yearly.js` | The 30 December email: the Look back is ready to post (see **Look back email**) |
 | `calendar.js` | Planned Zwift rides ↔ Google Calendar, both ways (see **Google Calendar sync**). Imported by `worker.js`; imports `calc.js` for the route estimates |
 | `calc.js` | The pure derivations and formatters, split out of `index.html` so they can be unit-tested. Loaded as a classic script before the inline one, so its top-level declarations share the same global scope and every existing call site works unchanged |
 | `review.js` | The Look back tab: the cards, the story player and the pictures. Fetched the first time it is wanted (see **Look back**) |
@@ -41,11 +42,11 @@ The Worker holds all secrets and does all the heavy work. The Pages frontend is 
 | `test/calc.test.js` | Vitest unit tests for `calc.js` |
 | `test/calendar.test.js` | Unit tests for the calendar sync's decisions, and the 15-minute cron end to end against a stubbed Google and Notion |
 | `test/together.test.js`, `test/notes.test.js` | Everything Garmin and Strava say together (load, shoes, recovery, builds, targets, dips, the backup), and the notes record and diary lookup through the Worker |
-| `test/garmin.test.js`, `test/weekly.test.js` | The Garmin reads against a stubbed Garmin, and the weekly email: what it says, when it goes (against a stubbed Fastmail), and that it needs the key |
+| `test/garmin.test.js`, `test/weekly.test.js`, `test/yearly.test.js` | The Garmin reads against a stubbed Garmin, and the weekly email: what it says, when it goes (against a stubbed Fastmail), and that it needs the key |
 | `test/smoke.mjs` | Playwright smoke test — boots the real page against a stubbed Worker and drives every tab |
 | `.github/workflows/test.yml` | Runs both suites on every push |
 | `wrangler.toml` | Wrangler config for the Worker |
-| `.github/workflows/deploy-worker.yml` | Auto-deploys the Worker to Cloudflare on every push that touches `worker.js`, `calendar.js`, `garmin.js`, `weekly.js`, `jmap.js`, `calc.js` or `wrangler.toml` |
+| `.github/workflows/deploy-worker.yml` | Auto-deploys the Worker to Cloudflare on every push that touches `worker.js`, `calendar.js`, `garmin.js`, `weekly.js`, `yearly.js`, `jmap.js`, `calc.js` or `wrangler.toml` |
 | `activities.csv` | **Not committed** (in `.gitignore`) — personal Strava export, never goes to GitHub |
 
 ---
@@ -402,6 +403,7 @@ This repository is public, so the Worker's address is public. **Reading is open*
 | `GET /notes`, `PUT /notes` | **Need the admin key.** What you have said about your training: `{ events, goals, seen, updatedAt }`. A write is `{ notes, base }`, where `base` is the `updatedAt` it was made from; if the record is newer, the answer is 409 with the newer copy. See **Notes** |
 | `POST /calendar-around` | **Needs the admin key.** `{ ranges: [{ from, to }] }`, twelve at most: names and dates of what your main Google calendar has around those days. Read only, never stored |
 | `GET /weekly/preview`, `GET /weekly/status`, `POST /weekly/send` | **Need the admin key.** The Tuesday email: see **Weekly email** |
+| `GET /yearly/preview`, `GET /yearly/status`, `POST /yearly/send` | **Need the admin key.** The 30 December email: see **Look back email** |
 | `GET /calendar-sync` | **Needs the admin key.** Reconciles planned rides with Google Calendar now and answers with what it did (it also runs every 15 minutes). See **Google Calendar sync** |
 | `GET /whoami` | Open. Is the key in `X-Admin-Key` a good admin key? `{ level: 'admin', label: 'PHONE' }` or `{ level: 'none' }`. Names only the key it was just given, never another, and is never cached |
 | `GET /refresh-status` | What the current or last pull from Strava is doing: `{ state, stage, page, fetched, expectedPages, expectedTotal, lastDurationMs, startedAt, updatedAt }`, `state` one of `idle`, `running`, `done`, `failed`. Written by the refresh as it goes, one KV write every 1.2 s at most; `Cache-Control: no-store` |
@@ -2271,7 +2273,7 @@ so a send whose mark failed to save cannot repeat every quarter hour.
 `WEEKLY_FROM` and `WEEKLY_TO` are in `wrangler.toml` (`hello@laurencekellett.co.uk`); the
 first must be an address the token may send as, the second is comma-separated.
 
-**Checking it**, all with the admin key, and from Settings → Weekly email on a device that
+**Checking it**, all with the admin key, and from Settings → Emails on a device that
 holds it (*Preview last week* opens it in a new tab; *Send it now* sends):
 
 | Route | What |
@@ -2289,6 +2291,30 @@ holds it (*Preview last week* opens it in a new tab; *Send it now* sends):
 | `Fastmail session 401` | The token is wrong, expired or lacks Mail scope |
 | `Fastmail has no identity for …` | `WEEKLY_FROM` is not an address the account sends as; the error lists the ones it can |
 | Nothing arrived | `/weekly/status`: not yet Tuesday 07:00 London, no token, or `last` holds the error |
+
+## Look back email
+
+Every **30 December from 10:00 London**, one email saying the year's Look back is ready to
+post, with a button that opens it (`/?tab=review&year=2026&type=All`: the sport is in the link,
+because without it the page opens on whichever was picked last). `yearly.js` builds and sends
+it, on the weekly email's page, cron, addresses and token, so there is nothing to set up.
+
+10:00 because the 09:00 sync has brought in the morning's outing by then. A 30th that failed
+is caught up on the 31st. The mark is `yearly_email_v1` in KV, three tries at most.
+
+It carries the link and not the pictures: they are drawn by the page, on the phone that saves
+them, and a Worker has nothing to draw with. The year is not over on the 30th, so the pictures
+say "so far"; from the 31st the page counts it as whole, and the email says so. The figures are
+Strava's only, nothing from Garmin, since what it is about gets posted.
+
+| Route, with the admin key | What |
+|---|---|
+| `GET /yearly/preview` | The email in the browser; sends nothing. `?year=2025`, `&format=text` |
+| `GET /yearly/status` | When it goes next, who to, and the last try |
+| `POST /yearly/send` | Sends now. On the 30th or 31st it counts as that year's; on any other day it does not |
+
+The same two buttons are in Settings, *Emails*. It carries `X-Fitness-Yearly:
+fitness-look-back-email` and ends with `FT-LOOKBACK`.
 
 ## To do: Zwift Routes data in Notion
 
